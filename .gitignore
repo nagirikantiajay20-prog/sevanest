@@ -56,3 +56,8 @@ splash_redesign_standalone/
 node_modules/
 package.json
 package-lock.json
+
+# Local tooling and scratch output
+.claude/
+.code-review-graph/
+tool/shots/

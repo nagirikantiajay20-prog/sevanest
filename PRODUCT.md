@@ -26,7 +26,7 @@ Mobile-first, used in short sessions. Flow: Splash, Login/OTP, profile setup, Ho
 ## Capabilities and Constraints
 - Android + iOS, Flutter; phone format +91, currency in rupees.
 - English plus Hindi/Telugu localisation (l10n in repo).
-- Backend-driven statuses, quotes and allowed actions; many product rules still open (see `OPEN_QUESTIONS.md`: fees, refunds, trial rules, what "verified" means).
+- Backend-driven statuses, quotes and allowed actions; many product rules still open (see `docs/OPEN_QUESTIONS.md`: fees, refunds, trial rules, what "verified" means).
 - Do not copy competitor branding, assets or copy.
 
 ## Brand Commitments

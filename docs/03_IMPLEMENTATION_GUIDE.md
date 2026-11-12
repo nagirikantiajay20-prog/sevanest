@@ -8,7 +8,7 @@
 2. Create domain entity → DTO + mapper → repository interface → remote impl **and** mock impl → notifier → screens (see §Feature template).
 3. Add tests listed in the step.
 4. Run `dart format . && flutter analyze && flutter test`. Fix all.
-5. Update `docs/PROGRESS.md` (tick step) and `OPEN_QUESTIONS.md` (new unknowns).
+5. Update `docs/PROGRESS.md` (tick step) and `docs/OPEN_QUESTIONS.md` (new unknowns).
 6. Only then continue.
 
 ## Feature template (apply to every feature)

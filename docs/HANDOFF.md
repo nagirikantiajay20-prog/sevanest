@@ -6,7 +6,7 @@ For an AI agent (or developer) taking over this project in a new Claude Code acc
 - **Product:** SevaNest — "Verified Help. Trusted Homes." Customers in Hyderabad, India find, interview, book and pay verified household workers (maids, cooks, etc.).
 - **This repo:** the **Customer mobile app** (Flutter, Android + iOS). Package `sevanest_customer`, app id `com.sevanest.customer` (provisional). V1 target: 16 weeks.
 - **Git:** remote `https://github.com/nagirikantiajay20-prog/sevanest.git`, working branch `master` (PR base `main`), 88 commits (2026-10-12 → 2026-11-02).
-- **Backend:** separate team. REST API at `https://sevanest-backend.onrender.com/api/v1` (all flavors currently). OpenAPI snapshots: `docs/backend_openapi_2026-10-12.json`, `..._10-13.json`. Swagger has no success-response schemas, so the app maps defensively.
+- **Backend:** separate team. REST API at `https://sevanest-backend.onrender.com/api/v1` (all flavors currently). OpenAPI snapshot: `docs/backend_openapi_2026-10-13.json`. Swagger has no success-response schemas, so the app maps defensively.
 
 ## 2. Stack (approved, see docs/02)
 Flutter 3.44 / Dart ^3.12 · Riverpod 3 (+generator) · go_router 18 · dio 5 · freezed + json_serializable · flutter_secure_storage · Firebase (core, messaging, analytics, crashlytics) · Razorpay behind a `PaymentService` abstraction · geolocator/geocoding behind `LocationService` · l10n via ARB (`lib/l10n`, English only, i18n-ready) · fonts Inter + SourceSerif4 · tests: flutter_test + mocktail + integration_test.
@@ -22,7 +22,7 @@ Mock repositories sit behind the dev-menu API toggle; live repositories hit the 
 - An interview/trial is a *state of a booking* (deployed API), not a separate `/interviews` resource.
 - Booking actions are derived from backend `allowedActions`; no hardcoded refund/cancel/replacement rules; render backend order for matching.
 - Never invent data when the API lacks it — show nothing / "not available".
-- Don't copy competitor branding. Unresolved items go to `OPEN_QUESTIONS.md`; deviations go to `docs/DECISIONS.md`; progress ticks go to `docs/PROGRESS.md`.
+- Don't copy competitor branding. Unresolved items go to `docs/OPEN_QUESTIONS.md`; deviations go to `docs/DECISIONS.md`; progress ticks go to `docs/PROGRESS.md`.
 
 ## 5. Timeline (git history)
 - **Oct 12–15** Foundation + modules 1–14 wired to live API: auth/OTP, profile & addresses, home, discovery, worker search/detail, favourites, interviews, bookings, payments (Razorpay), active service/history/rating, replacement, support/safety/push, account/settings, hardening, force-update/maintenance.
@@ -41,7 +41,7 @@ Mock repositories sit behind the dev-menu API toggle; live repositories hit the 
 - `CLAUDE.md` (in `C:\Users\DELL\`) says to prefer the code-review-graph MCP tools for code exploration.
 
 ## 7. Known gaps / open items
-- Backend questions & requests: `OPEN_QUESTIONS.md`, `docs/BACKEND_REQUESTS.md` (e.g. worker reviews endpoint for customers, status enums, payment confirmation, refund rules, legal URLs return null).
+- Backend questions & requests: `docs/OPEN_QUESTIONS.md`, `docs/BACKEND_REQUESTS.md` (e.g. worker reviews endpoint for customers, status enums, payment confirmation, refund rules, legal URLs return null).
 - Not done: iOS schemes/xcconfig (needs Mac), per-flavor Firebase files, release keystore, map pin (no provider approved), real SMS (DLT pending).
 - Store listing notes: `docs/store/`.
 
@@ -60,7 +60,7 @@ Mock repositories sit behind the dev-menu API toggle; live repositories hit the 
 Full raw transcripts (every message/tool call) are in the bundled `sessions.zip` (see section 10); the repo docs above are the distilled version.
 
 ## 9. Read order for a new agent
-1. This file → 2. `AGENTS.md` → 3. `docs/02_TECH_STACK_AND_SETUP.md` → 4. `docs/03_IMPLEMENTATION_GUIDE.md` → 5. `docs/modules/00_README_HOW_TO_USE.md` and modules 01–09 (+15 route map if present) → 6. `docs/PROGRESS.md`, `docs/DECISIONS.md` (newest first), `OPEN_QUESTIONS.md`, `docs/BACKEND_REQUESTS.md` → 7. `design/tokens.md`, `design/SCREENS.md`, `design/screens/` → 8. `git log --oneline` and `git status`.
+1. This file → 2. `AGENTS.md` → 3. `docs/02_TECH_STACK_AND_SETUP.md` → 4. `docs/03_IMPLEMENTATION_GUIDE.md` → 5. `docs/modules/00_README_HOW_TO_USE.md` and modules 01–09 (+15 route map if present) → 6. `docs/PROGRESS.md`, `docs/DECISIONS.md` (newest first), `docs/OPEN_QUESTIONS.md`, `docs/BACKEND_REQUESTS.md` → 7. `design/tokens.md`, `design/SCREENS.md`, `design/screens/` → 8. `git log --oneline` and `git status`.
 Then run: `flutter pub get`, `dart run build_runner build -d`, `flutter gen-l10n`, `flutter analyze`, `flutter test`.
 
 ## 10. Moving to the new account

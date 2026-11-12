@@ -11,7 +11,7 @@ The design says how each screen looks. `AGENTS.md` (PRD) and `docs/modules/00..1
 ## SOURCES
 - Design screenshots: `design/screens/NN_*.jpg` (prototype https://growth-glory-58907994.figma.site/, 325 px wide, so build responsive and safe-area-aware layouts, not pixel copies). No separate V2 design exists.
 - Tokens: `design/tokens.md`. Coverage matrix, decisions, per-screen status: `design/SCREENS.md` (update it after every screen).
-- Backend gaps: `docs/BACKEND_REQUESTS.md`. Decisions: `docs/DECISIONS.md`. Progress: `docs/PROGRESS.md`. Open questions: `OPEN_QUESTIONS.md`.
+- Backend gaps: `docs/BACKEND_REQUESTS.md`. Decisions: `docs/DECISIONS.md`. Progress: `docs/PROGRESS.md`. Open questions: `docs/OPEN_QUESTIONS.md`.
 
 ## DECISIONS ALREADY MADE (still apply)
 - Fee and tax on Confirm booking: one typed `BookingQuote` service function, a clearly marked mock until the backend has a quote endpoint. No hard-coded numbers in screens. Log it as a backend dependency.

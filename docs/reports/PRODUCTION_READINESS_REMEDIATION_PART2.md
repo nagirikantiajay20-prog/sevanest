@@ -1,6 +1,6 @@
 # Production readiness remediation, part 2 (security audit follow-up)
 
-Companion to `docs/PRODUCTION_READINESS_REMEDIATION.md`, which another session owns and which covers F1 to F15 (config, offline guard, retry, `listOf`, freezed, and so on). This file covers the security-audit findings and the items this session took. Source audit: `C:\Users\DELL\security-audit-skill\SevaNest\run-1\` (source-only, tree of 2026-11-08, 76 modified files).
+Companion to `docs/reports/PRODUCTION_READINESS_REMEDIATION.md`, which another session owns and which covers F1 to F15 (config, offline guard, retry, `listOf`, freezed, and so on). This file covers the security-audit findings and the items this session took. Source audit: `C:\Users\DELL\security-audit-skill\SevaNest\run-1\` (source-only, tree of 2026-11-08, 76 modified files).
 
 Statuses: FIXED (code change plus passing test), PARTIALLY FIXED, BLOCKED, NEEDS VALIDATION, NOT STARTED. Nothing here was run on a device or emulator.
 

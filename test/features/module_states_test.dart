@@ -1,7 +1,7 @@
 // QA gap closure: the loading / success / empty / error / retry states of Favourites, and the
 // Workers search states that the other suites do not reach (no query yet, query change, filters
 // that match nobody, clearing them). Notifications, Support, Transactions and Addresses already
-// have these states in their own suites; see CUSTOMER_APP_MODULE_STATUS.md for where.
+// have these states in their own suites; see docs/reports/CUSTOMER_APP_MODULE_STATUS.md for where.
 import 'dart:async';
 
 import 'package:dio/dio.dart';
