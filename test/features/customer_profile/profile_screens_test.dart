@@ -65,21 +65,57 @@ void main() {
   });
 
   group('Profile setup (screen 2.1)', () {
-    testWidgets('PROF-02 Continue stays disabled until the name is valid', (
-      t,
-    ) async {
-      await launch(t, complete: false);
-      expect(find.byKey(_continue), findsOneWidget);
-      expect(fb(t, _continue).onPressed, isNull);
+    testWidgets(
+      'PROF-02 Continue stays disabled until name and 18+ age confirmation are valid (BUG-CUST-003)',
+      (t) async {
+        await launch(t, complete: false);
+        expect(find.byKey(_continue), findsOneWidget);
+        expect(fb(t, _continue).onPressed, isNull);
 
-      await t.enterText(find.byKey(_name), 'P');
-      await t.pump();
-      expect(fb(t, _continue).onPressed, isNull);
+        await t.enterText(find.byKey(_name), 'P');
+        await t.pump();
+        expect(fb(t, _continue).onPressed, isNull);
 
-      await t.enterText(find.byKey(_name), 'Priya Sharma');
-      await t.pump();
-      expect(fb(t, _continue).onPressed, isNotNull);
-    });
+        await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.pump();
+        // Name is valid, but age checkbox is not yet checked
+        expect(fb(t, _continue).onPressed, isNull);
+
+        // Check the 18+ confirmation checkbox
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+        await t.pump();
+        expect(fb(t, _continue).onPressed, isNotNull);
+
+        // Unchecking disables Continue again
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+        await t.pump();
+        expect(fb(t, _continue).onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'Profile progress increases smoothly without jumping (BUG-CUST-004)',
+      (t) async {
+        await launch(t, complete: false);
+        // Base progress with default language selected is 10%
+        expect(find.text('Profile 10% complete'), findsOneWidget);
+
+        // Name adds +15% (smooth transition to 25%, not 45%)
+        await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.pump();
+        expect(find.text('Profile 25% complete'), findsOneWidget);
+
+        // Email adds +15% (reaching 40%)
+        await t.enterText(find.byKey(_email), 'priya@example.com');
+        await t.pump();
+        expect(find.text('Profile 40% complete'), findsOneWidget);
+
+        // 18+ confirmation adds +10% (reaching 50%)
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+        await t.pump();
+        expect(find.text('Profile 50% complete'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'tapping the photo offers Gallery (and Camera when available)',
@@ -94,18 +130,32 @@ void main() {
       },
     );
 
-    testWidgets('English is selectable; other languages are disabled', (
+    testWidgets('All preferred languages are selectable (BUG-CUST-001)', (
       t,
     ) async {
       await launch(t, complete: false);
-      final hindi = t.widget<InkWell>(
+      for (final code in ['en', 'hi', 'te', 'ta', 'kn', 'mr']) {
+        final chip = t.widget<InkWell>(
+          find.byKey(Key('profile_language_chip_$code')),
+        );
+        expect(chip.onTap, isNotNull, reason: 'Language $code must be selectable');
+      }
+
+      // Tap Hindi and verify selection updates
+      await t.tap(find.byKey(const Key('profile_language_chip_hi')));
+      await t.pumpAndSettle();
+      final hindiSemantics = t.getSemantics(
         find.byKey(const Key('profile_language_chip_hi')),
       );
-      expect(hindi.onTap, isNull);
-      final english = t.widget<InkWell>(
-        find.byKey(const Key('profile_language_chip_en')),
+      expect(hindiSemantics.isSelected, isTrue);
+
+      // Tap Telugu and verify selection updates
+      await t.tap(find.byKey(const Key('profile_language_chip_te')));
+      await t.pumpAndSettle();
+      final teluguSemantics = t.getSemantics(
+        find.byKey(const Key('profile_language_chip_te')),
       );
-      expect(english.onTap, isNotNull);
+      expect(teluguSemantics.isSelected, isTrue);
     });
 
     testWidgets(

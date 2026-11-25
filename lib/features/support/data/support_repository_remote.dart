@@ -39,12 +39,26 @@ class SupportRepositoryRemote implements SupportRepository {
     String? bookingId,
     required String idempotencyKey,
   }) async {
+    var resolvedCatId = categoryId;
+    if (resolvedCatId == defaultSafetyCategory.id) {
+      try {
+        final list = await categories();
+        final realSafety = list
+            .where((c) => c.isSafety && c.id != defaultSafetyCategory.id)
+            .firstOrNull;
+        if (realSafety != null) {
+          resolvedCatId = realSafety.id;
+        }
+      } catch (_) {
+        // use original
+      }
+    }
     final res = await guarded(
       () => _dio.post<dynamic>(
         '/support/tickets',
         options: _key(idempotencyKey),
         data: {
-          'categoryId': categoryId,
+          'categoryId': resolvedCatId,
           'description': description.trim(),
           if (bookingId != null && bookingId.isNotEmpty) 'bookingId': bookingId,
         },

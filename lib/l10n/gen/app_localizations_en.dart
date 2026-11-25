@@ -473,7 +473,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addressLabelLabel => 'Label (optional)';
 
   @override
-  String get addressLabelHint => 'Home, Parents\' home';
+  String get addressLabelHint => 'Home, Parent\'s Home';
 
   @override
   String get houseLabel => 'House / flat no.';
@@ -1038,7 +1038,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addressLabelHome => 'Home';
 
   @override
-  String get addressLabelParents => 'Parents\' home';
+  String get addressLabelParents => 'Parent\'s Home';
 
   @override
   String get addressLabelOffice => 'Office';
@@ -3481,6 +3481,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tkNewCategoryHint => 'Choose a category';
+
+  @override
+  String get tkNewOtherReasonLabel => 'Other Help Reason';
+
+  @override
+  String get tkNewOtherReasonHint => 'Specify reason or help topic';
+
+  @override
+  String get tkNewBookingRequiredHint =>
+      'Please link a booking to report a booking issue.';
 
   @override
   String get tkNewMore => 'Tell us more';

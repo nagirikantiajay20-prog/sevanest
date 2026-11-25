@@ -52,6 +52,7 @@ class NewTicketScreen extends ConsumerStatefulWidget {
 
 class _State extends ConsumerState<NewTicketScreen> {
   final _text = TextEditingController();
+  final _otherReason = TextEditingController();
   String? _category;
   String? _picked;
   var _unlinked = false;
@@ -68,10 +69,13 @@ class _State extends ConsumerState<NewTicketScreen> {
   @override
   void dispose() {
     _text.dispose();
+    _otherReason.dispose();
     super.dispose();
   }
 
-  bool get _dirty => _created == null && _text.text.trim().isNotEmpty;
+  bool get _dirty =>
+      _created == null &&
+      (_text.text.trim().isNotEmpty || _otherReason.text.trim().isNotEmpty);
 
   /// The booking the ticket will name: picked by hand, or the one the entry point linked.
   String? _bookingId() {
@@ -143,13 +147,14 @@ class _State extends ConsumerState<NewTicketScreen> {
   }
 
   /// The ticket may exist although the answer was lost: look for it before offering a retry.
-  Future<Ticket?> _findLost(String category, DateTime since) async {
+  Future<Ticket?> _findLost(String category, DateTime since, String desc) async {
     try {
       final page = await ref.read(supportRepositoryProvider).list();
       for (final t in page.items) {
         final at = t.createdAt;
         if (t.category.id == category &&
-            t.description.trim() == _text.text.trim() &&
+            (t.description.trim() == desc ||
+                t.description.trim() == _text.text.trim()) &&
             (at == null ||
                 at.isAfter(since.subtract(const Duration(minutes: 1))))) {
           return t;
@@ -161,10 +166,15 @@ class _State extends ConsumerState<NewTicketScreen> {
     return null;
   }
 
-  Future<void> _submit(String category, String? booking) async {
+  Future<void> _submit(String category, String? booking, SupportCategory? selectedCat) async {
     if (_sending) return;
     final l10n = AppLocalizations.of(context);
     final since = DateTime.now();
+    final otherReasonText = _otherReason.text.trim();
+    final effectiveDesc =
+        (otherReasonText.isNotEmpty && (selectedCat?.isOther ?? false))
+            ? '[$otherReasonText]\n\n${_text.text.trim()}'
+            : _text.text.trim();
     setState(() {
       _sending = true;
       _failed = false;
@@ -176,7 +186,7 @@ class _State extends ConsumerState<NewTicketScreen> {
           .read(supportRepositoryProvider)
           .create(
             categoryId: category,
-            description: _text.text,
+            description: effectiveDesc,
             bookingId: booking,
             idempotencyKey: _key,
           );
@@ -201,7 +211,7 @@ class _State extends ConsumerState<NewTicketScreen> {
         });
       }
     } on Object catch (e) {
-      final lost = await _findLost(category, since);
+      final lost = await _findLost(category, since, effectiveDesc);
       if (!mounted) return;
       if (lost != null) {
         _done(lost);
@@ -240,14 +250,23 @@ class _State extends ConsumerState<NewTicketScreen> {
     final len = _text.text.trim().length;
     final category = cats.hasValue ? _selected(cats.requireValue) : null;
     final tooShort = len > 0 && len < _min;
-    final valid = category != null && len >= _min && len <= max;
+    final selectedCat = cats.hasValue && category != null
+        ? cats.requireValue.firstWhere((c) => c.id == category)
+        : null;
+    final isOther = selectedCat?.isOther ?? false;
+    final otherReasonText = _otherReason.text.trim();
+    final otherValid = !isOther || otherReasonText.isNotEmpty;
+    final isBooking = selectedCat?.isBooking ?? false;
+    final bookingValid = !isBooking || (booking != null && booking.isNotEmpty);
+    final valid = category != null &&
+        len >= _min &&
+        len <= max &&
+        otherValid &&
+        bookingValid;
     final linked = booking != null && (_linkedByRoute || _picked != null);
     final dup = booking == null
         ? null
         : ref.watch(openTicketForBookingProvider(booking)).value;
-    final selectedCat = cats.hasValue && category != null
-        ? cats.requireValue.firstWhere((c) => c.id == category)
-        : null;
     final created = _created;
     return PopScope(
       canPop: !_dirty || _sending,
@@ -287,7 +306,7 @@ class _State extends ConsumerState<NewTicketScreen> {
                       radius: 18,
                       height: 58,
                       onPressed: valid && !_sending && !_offline
-                          ? () => _submit(category, booking)
+                          ? () => _submit(category, booking, selectedCat)
                           : null,
                     ),
                   ),
@@ -295,7 +314,7 @@ class _State extends ConsumerState<NewTicketScreen> {
                     TextButton(
                       key: const Key('ticket_offline_retry_btn'),
                       onPressed: valid && !_sending
-                          ? () => _submit(category, booking)
+                          ? () => _submit(category, booking, selectedCat)
                           : null,
                       child: Text(l10n.retry),
                     ),
@@ -324,6 +343,57 @@ class _State extends ConsumerState<NewTicketScreen> {
                 children: [
                   SupportLabel(l10n.tkNewCategory),
                   _categoryField(l10n, cats, category, selectedCat),
+                  if (selectedCat != null && selectedCat.isOther) ...[
+                    const SizedBox(height: 14),
+                    SupportLabel(l10n.tkNewOtherReasonLabel),
+                    TextField(
+                      key: const Key('ticket_other_reason_field'),
+                      controller: _otherReason,
+                      enabled: !_sending,
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLength: 120,
+                      onChanged: (_) => _edited(() {}),
+                      style: AppText.body.copyWith(
+                        fontSize: 15,
+                        color: dsNavy,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: l10n.tkNewOtherReasonHint,
+                        hintStyle: AppText.body.copyWith(
+                          fontSize: 15,
+                          color: dsMuted,
+                        ),
+                        counterText: '',
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: AppColors.sky1B3354A20,
+                            width: 1.5,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: AppColors.sky1B3354A20,
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: dsNavy,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   SupportLabel(l10n.tkNewRelatedTo),
                   if (linked)
@@ -343,6 +413,21 @@ class _State extends ConsumerState<NewTicketScreen> {
                       text: null,
                       placeholder: l10n.tkNewRelatedHint,
                       onTap: _sending ? null : _pickBooking,
+                    ),
+                  if (selectedCat != null &&
+                      selectedCat.isBooking &&
+                      (booking == null || booking.isEmpty))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l10n.tkNewBookingRequiredHint,
+                        key: const Key('ticket_booking_required_hint'),
+                        style: AppText.body.copyWith(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.rose700,
+                        ),
+                      ),
                     ),
                   if (selectedCat != null && selectedCat.isSafety)
                     Padding(

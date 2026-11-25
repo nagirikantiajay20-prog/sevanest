@@ -83,7 +83,7 @@ class _PromoCarouselState extends State<PromoCarousel> {
         const Alignment(0.0, -0.1),
       ),
       _Promo(
-        'nanny',
+        'babysitter',
         'assets/home/babysitter.jpg',
         l10n.homePromoBabyEyebrow,
         l10n.homePromoBabyTitle,

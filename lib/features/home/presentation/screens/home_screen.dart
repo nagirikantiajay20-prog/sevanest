@@ -74,11 +74,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Promo CTA: start with the matching service when the catalogue has one, else the full flow.
   void _promoCta(String? serviceId) {
+    final targetId = serviceId == 'nanny' ? 'babysitter' : serviceId;
     final has =
-        ref.read(categoriesProvider).value?.any((c) => c.id == serviceId) ??
+        ref.read(categoriesProvider).value?.any((c) => c.id == targetId) ??
         false;
     if (has) {
-      _startWithService(serviceId!);
+      _startWithService(targetId!);
     } else {
       _startHire();
     }

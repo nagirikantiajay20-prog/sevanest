@@ -8,6 +8,7 @@ import 'package:sevanest_customer/features/service_discovery/domain/timing.dart'
 class RequirementDraft {
   const RequirementDraft({
     this.serviceId,
+    this.customServiceDescription,
     this.engagement,
     this.address,
     this.timing,
@@ -16,6 +17,9 @@ class RequirementDraft {
   });
 
   final String? serviceId;
+
+  /// Custom description when serviceId is 'other' (BUG-CUST-014).
+  final String? customServiceDescription;
   final EngagementType? engagement;
 
   /// Snapshot of the chosen address (kept so Review works offline and survives an app restart).
@@ -26,6 +30,7 @@ class RequirementDraft {
 
   bool get isEmpty =>
       serviceId == null &&
+      customServiceDescription == null &&
       engagement == null &&
       address == null &&
       timing == null &&
@@ -39,8 +44,23 @@ class RequirementDraft {
   bool get skipsStartDateStep => variant == TimingVariant.hourly;
 
   /// A new service invalidates everything that depended on it (engagement, timing, budget).
-  RequirementDraft withService(String id) =>
-      RequirementDraft(serviceId: id, address: address);
+  RequirementDraft withService(String id, [String? customDesc]) =>
+      RequirementDraft(
+        serviceId: id,
+        customServiceDescription: customDesc ?? (id == serviceId ? customServiceDescription : null),
+        address: address,
+      );
+
+  RequirementDraft withCustomServiceDescription(String? desc) =>
+      RequirementDraft(
+        serviceId: serviceId,
+        customServiceDescription: desc,
+        engagement: engagement,
+        address: address,
+        timing: timing,
+        startDate: startDate,
+        budget: budget,
+      );
 
   /// Timing the new variant can't use is dropped; a budget priced for another engagement is
   /// dropped too, so old guidance never lingers (its period / range no longer apply).
@@ -51,6 +71,7 @@ class RequirementDraft {
         timingVariantFor(engagement!) == timingVariantFor(e);
     return RequirementDraft(
       serviceId: serviceId,
+      customServiceDescription: customServiceDescription,
       engagement: e,
       address: address,
       timing: sameVariant ? timing : null,
@@ -60,6 +81,7 @@ class RequirementDraft {
 
   RequirementDraft withAddress(Address a) => RequirementDraft(
     serviceId: serviceId,
+    customServiceDescription: customServiceDescription,
     engagement: engagement,
     address: a,
     timing: timing,
@@ -69,6 +91,7 @@ class RequirementDraft {
 
   RequirementDraft withTiming(Timing? t) => RequirementDraft(
     serviceId: serviceId,
+    customServiceDescription: customServiceDescription,
     engagement: engagement,
     address: address,
     timing: t,
@@ -78,6 +101,7 @@ class RequirementDraft {
 
   RequirementDraft withStartDate(DateTime? d) => RequirementDraft(
     serviceId: serviceId,
+    customServiceDescription: customServiceDescription,
     engagement: engagement,
     address: address,
     timing: timing,
@@ -87,6 +111,7 @@ class RequirementDraft {
 
   RequirementDraft withBudget(Budget? b) => RequirementDraft(
     serviceId: serviceId,
+    customServiceDescription: customServiceDescription,
     engagement: engagement,
     address: address,
     timing: timing,
@@ -96,6 +121,7 @@ class RequirementDraft {
 
   Map<String, Object?> toJson() => {
     'serviceId': serviceId,
+    'customServiceDescription': customServiceDescription,
     'engagement': engagement?.name,
     'address': address == null
         ? null
@@ -122,6 +148,7 @@ class RequirementDraft {
     final d = j['startDate'] as String?;
     return RequirementDraft(
       serviceId: j['serviceId'] as String?,
+      customServiceDescription: j['customServiceDescription'] as String?,
       engagement: e == null ? null : EngagementType.values.byName(e),
       address: a == null
           ? null

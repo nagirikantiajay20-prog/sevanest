@@ -229,80 +229,46 @@ class _Cell extends StatelessWidget {
         color: dsNavy,
       ),
     );
-    final pencil = Container(
-      width: 22,
-      height: 22,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.teal.withValues(alpha: 0.12),
-      ),
-      child: const Icon(Icons.edit_outlined, size: 14, color: AppColors.teal),
-    );
-    return Semantics(
-      button: true,
-      label: cell.semanticLabel,
-      excludeSemantics: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: cell.changeKey,
-          borderRadius: BorderRadius.circular(20),
-          onTap: cell.onChange,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Stack(
-              children: [
-                Padding(
-                  padding: grid
-                      ? const EdgeInsets.fromLTRB(10, 8, 36, 8)
-                      : single
-                      ? const EdgeInsets.fromLTRB(10, 6, 48, 6)
-                      : const EdgeInsets.fromLTRB(6, 6, 6, 4),
-                  child: row
-                      ? Row(
-                          children: [
-                            avatar,
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [caption, name],
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            avatar,
-                            const SizedBox(height: 3),
-                            caption,
-                            name,
-                          ],
-                        ),
-                ),
-                Positioned(
-                  top: row ? 0 : 4,
-                  bottom: row ? 0 : null,
-                  right: grid
-                      ? 8
-                      : single
-                      ? 12
-                      : 6,
-                  child: row ? Center(child: pencil) : pencil,
-                ),
-              ],
-            ),
-          ),
-        ),
+    // Read-only summary presentation without redundant per-step edit controls (BUG-CUST-005).
+    // Users rely on standard Back navigation to revisit or change earlier choices.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Padding(
+        padding: grid
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+            : single
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+            : const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: row
+            ? Row(
+                children: [
+                  avatar,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [caption, name],
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  avatar,
+                  const SizedBox(height: 3),
+                  caption,
+                  name,
+                ],
+              ),
       ),
     );
   }
 }
 
-/// "Your choices so far" for steps 5-6 (design: Find a Worker 5-6): a two-column ticket, dashed
-/// tear lines between cells, punched notches on the sides and top; an odd last cell spans both.
+/// "Your choices so far" for steps 5-6 (design: Find a Worker 5-6).
+/// Rendered cleanly as a concise read-only summary without redundant Edit controls (BUG-CUST-005).
 class ChoicesGrid extends StatelessWidget {
   const ChoicesGrid({required this.cells, super.key});
   final List<TicketCell> cells;

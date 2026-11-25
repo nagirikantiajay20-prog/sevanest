@@ -49,7 +49,23 @@ class SupportCategory {
   final String name;
 
   /// Safety-type categories get the emergency notice (design "Urgent"). The code is the backend's.
-  bool get isSafety => code.toUpperCase().contains('SAFETY');
+  bool get isSafety =>
+      code.toUpperCase().contains('SAFETY') ||
+      name.toUpperCase().contains('SAFETY') ||
+      id == 'safety_concern';
+
+  /// "Something else" / other categories require a dedicated topic/reason (BUG-CUST-016).
+  bool get isOther =>
+      code.toUpperCase().contains('OTHER') ||
+      name.toUpperCase().contains('OTHER') ||
+      name.toLowerCase().contains('something else') ||
+      id == 'c7' ||
+      id == 'c4';
+
+  /// Booking categories require a selected booking (BUG-CUST-019).
+  bool get isBooking =>
+      code.toUpperCase().contains('BOOKING') ||
+      name.toUpperCase().contains('BOOKING');
 
   static SupportCategory? fromJson(Object? json) {
     final j = _obj(json);
@@ -59,6 +75,13 @@ class SupportCategory {
     return SupportCategory(id: id, code: _s(j['code']) ?? '', name: name);
   }
 }
+
+/// Fallback safety category when remote backend category catalog lacks an explicit safety entry.
+const defaultSafetyCategory = SupportCategory(
+  id: 'safety_concern',
+  code: 'SAFETY',
+  name: 'Safety or trust concern',
+);
 
 /// `TicketEventView`: what happened and when. Only status changes are shown.
 class TicketEvent {

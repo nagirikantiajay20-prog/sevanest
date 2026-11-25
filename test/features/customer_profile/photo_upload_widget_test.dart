@@ -62,6 +62,11 @@ void main() {
     await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
     await t.pump();
     await t.pump();
+    final confirmFinder = find.byKey(const Key('profile_photo_confirm_btn'));
+    if (confirmFinder.evaluate().isNotEmpty) {
+      await t.tap(confirmFinder);
+      await t.pumpAndSettle();
+    }
   }
 
   group('profile photo', () {
@@ -80,6 +85,70 @@ void main() {
       expect(find.text(_tooBig), findsOneWidget);
       expect(repo.uploads, 0);
     });
+
+    testWidgets(
+      'picker sheet displays explicit max 5MB file size guidance (BUG-CUST-008)',
+      (t) async {
+        await pumpProfile(t);
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('profile_photo_size_hint')), findsOneWidget);
+        expect(find.text('Max file size: 5 MB · JPEG or PNG'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'photo framing dialog appears in normal flow; cancelling uploads nothing (BUG-CUST-009)',
+      (t) async {
+        expect(debugSkipFramingDialog, isFalse);
+
+        await pumpProfile(t);
+        debugPickProfilePhoto = (_) async => XFile.fromData(_png());
+        addTearDown(() => debugPickProfilePhoto = null);
+
+        // Open picker and choose gallery
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
+        await t.pumpAndSettle();
+
+        // Framing dialog appears in normal app path
+        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsOneWidget);
+        expect(find.text('Adjust Profile Photo'), findsOneWidget);
+        expect(find.byKey(const Key('profile_photo_confirm_btn')), findsOneWidget);
+        expect(find.byKey(const Key('profile_photo_cancel_btn')), findsOneWidget);
+
+        // Cancelling dismisses dialog and does not upload
+        await t.tap(find.byKey(const Key('profile_photo_cancel_btn')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsNothing);
+        expect(repo.uploads, 0);
+      },
+    );
+
+    testWidgets(
+      'photo framing dialog confirm captures framed bytes and proceeds to upload (BUG-CUST-009)',
+      (t) async {
+        expect(debugSkipFramingDialog, isFalse);
+
+        await pumpProfile(t);
+        debugPickProfilePhoto = (_) async => XFile.fromData(_png());
+        addTearDown(() => debugPickProfilePhoto = null);
+
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
+        await t.pumpAndSettle();
+
+        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsOneWidget);
+
+        // Confirm photo
+        await t.tap(find.byKey(const Key('profile_photo_confirm_btn')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsNothing);
+        expect(repo.uploads, 1);
+      },
+    );
 
     testWidgets('backing out of the picker uploads nothing, says nothing', (
       t,

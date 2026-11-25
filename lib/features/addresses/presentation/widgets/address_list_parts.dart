@@ -10,7 +10,7 @@ import 'package:sevanest_customer/features/worker_search/presentation/widgets/gl
     show showGlassSheet;
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
-/// Accent of a card (design: teal Home, blue Parents' home, amber Office), cycled by position.
+/// Accent of a card (design: teal Home, blue Parent's Home, amber Office), cycled by position.
 typedef _Accent = ({Color bar, Color icon, Color tile, IconData glyph});
 
 const List<_Accent> _accents = [

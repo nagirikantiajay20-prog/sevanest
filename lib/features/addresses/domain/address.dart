@@ -27,7 +27,7 @@ class Address {
   /// Building / street.
   final String? line2;
 
-  /// "Home", "Parents' home" (what the customer calls it).
+  /// "Home", "Parent's Home", "Office" (what the customer calls it).
   final String? label;
   final String? state;
   final String area;

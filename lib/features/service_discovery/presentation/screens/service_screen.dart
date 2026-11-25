@@ -31,6 +31,7 @@ class ServiceScreen extends ConsumerStatefulWidget {
 
 class _ServiceScreenState extends ConsumerState<ServiceScreen> {
   final _search = TextEditingController();
+  final _otherDesc = TextEditingController();
   final _focus = FocusNode();
   Timer? _debounce;
   String _query = '';
@@ -39,6 +40,11 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
   void initState() {
     super.initState();
     _focus.addListener(() => setState(() {}));
+    final initialDesc =
+        ref.read(requirementDraftProvider).customServiceDescription;
+    if (initialDesc != null && initialDesc.isNotEmpty) {
+      _otherDesc.text = initialDesc;
+    }
     if (widget.searchFirst) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focus.requestFocus();
@@ -50,6 +56,7 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
+    _otherDesc.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -71,14 +78,20 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final categories = ref.watch(categoriesProvider);
-    final selectedId = ref.watch(requirementDraftProvider).serviceId;
+    final draft = ref.watch(requirementDraftProvider);
+    final selectedId = draft.serviceId;
     final selected = ref.watch(selectedCategoryProvider);
+    final isOther = selectedId == 'other';
+    if (isOther &&
+        _otherDesc.text.isEmpty &&
+        (draft.customServiceDescription?.isNotEmpty ?? false)) {
+      _otherDesc.text = draft.customServiceDescription!;
+    }
+    final otherValid = !isOther || _otherDesc.text.trim().isNotEmpty;
 
     final list = categories.value;
     Widget results;
-    if (widget.searchFirst && _query.trim().isEmpty) {
-      results = const SliverToBoxAdapter(child: SizedBox.shrink());
-    } else if (categories.hasError && list == null) {
+    if (categories.hasError && list == null) {
       results = SliverToBoxAdapter(
         child: StepErrorCard(
           title: l10n.serviceLoadFailedTitle,
@@ -116,14 +129,104 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
           : SliverList.separated(
               itemCount: shown.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (_, i) => _ServiceRow(
-                index: i,
-                category: shown[i],
-                selected: shown[i].id == selectedId,
-                onTap: () => ref
-                    .read(requirementDraftProvider.notifier)
-                    .setService(shown[i].id),
-              ),
+              itemBuilder: (_, i) {
+                final cat = shown[i];
+                final isSelected = cat.id == selectedId;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ServiceRow(
+                      index: i,
+                      category: cat,
+                      selected: isSelected,
+                      onTap: () {
+                        ref
+                            .read(requirementDraftProvider.notifier)
+                            .setService(cat.id);
+                        setState(() {});
+                      },
+                    ),
+                    if (cat.id == 'other' && isSelected) ...[
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: DiscoverGlass(
+                          radius: 18,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Describe what help you need *',
+                                  style: AppText.body.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: dsNavy,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  key: const Key(
+                                    'discover_other_service_description_field',
+                                  ),
+                                  controller: _otherDesc,
+                                  maxLength: 300,
+                                  maxLines: 3,
+                                  style: AppText.body.copyWith(
+                                    fontSize: 14,
+                                    color: dsNavy,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        'Please describe the specific tasks or service you require...',
+                                    hintStyle: AppText.body.copyWith(
+                                      fontSize: 13.5,
+                                      color: AppColors.slate400,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.surface,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: BorderSide(
+                                        color: dsNavy.withValues(alpha: 0.15),
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.teal,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    filled: true,
+                                    fillColor: AppColors.whiteA70xB3,
+                                    contentPadding: const EdgeInsets.all(12),
+                                  ),
+                                  onChanged: (text) {
+                                    ref
+                                        .read(
+                                          requirementDraftProvider.notifier,
+                                        )
+                                        .setCustomServiceDescription(
+                                          text.trim(),
+                                        );
+                                    setState(() {});
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             );
     }
 
@@ -131,10 +234,10 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
       step: 1,
       title: l10n.discoverTitle,
       confirmBack: true,
-      continueLabel: selected == null
+      continueLabel: selected == null || !otherValid
           ? null
           : l10n.discoverContinueWith(selected.name),
-      onContinue: selected == null
+      onContinue: selected == null || !otherValid
           ? null
           : () => discoverContinue(
               context,

@@ -19,7 +19,8 @@ import 'package:sevanest_customer/shared/models/paged_state.dart';
 
 /// `/favourites` tab (module 06, screen 6.1): the customer's shortlist.
 class FavouritesScreen extends ConsumerStatefulWidget {
-  const FavouritesScreen({super.key});
+  const FavouritesScreen({this.fromAccount = false, super.key});
+  final bool fromAccount;
 
   @override
   ConsumerState<FavouritesScreen> createState() => _FavouritesScreenState();
@@ -97,9 +98,21 @@ class _FavouritesScreenState extends ConsumerState<FavouritesScreen> {
     // The floating nav pill sits over the page (Scaffold extendBody).
     final navClear = MediaQuery.paddingOf(context).bottom + 16;
 
-    return FindGlassPage(
+    final showBack = widget.fromAccount || context.canPop();
+
+    Widget content = FindGlassPage(
       title: l10n.favsTitle,
       subtitle: l10n.favsSubtitle,
+      backLabel: showBack ? l10n.back : '',
+      onBack: showBack
+          ? () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(Routes.account);
+              }
+            }
+          : null,
       body: AsyncValueView<PagedState<FavouriteEntry>>(
         value: list,
         onRetry: notifier.refresh,
@@ -186,6 +199,21 @@ class _FavouritesScreenState extends ConsumerState<FavouritesScreen> {
         },
       ),
     );
+    if (showBack) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(Routes.account);
+          }
+        },
+        child: content,
+      );
+    }
+    return content;
   }
 
   Widget _card(BuildContext context, FavouriteEntry e) {

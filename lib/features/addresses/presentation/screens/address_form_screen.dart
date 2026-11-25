@@ -212,6 +212,17 @@ class _AddressFormState extends ConsumerState<_AddressForm>
   late PickedPhoto? _photo = widget.initialPhoto;
   bool _photoRemoved = false;
 
+  bool get _isPresetLabel {
+    final t = _label.text.trim().toLowerCase();
+    return t == 'home' ||
+        t == "parent's home" ||
+        t == "parents' home" ||
+        t == 'office';
+  }
+
+  late bool _otherLabelSelected =
+      _label.text.trim().isNotEmpty && !_isPresetLabel;
+
   Address? get _initial => widget.initial;
   bool get _isEdit => _initial != null;
 
@@ -335,9 +346,13 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     final resolved = match ?? await resolveFoundArea(ref, found);
     if (!mounted) return;
     setState(() {
-      _area.text = known.isEmpty && resolved == null
-          ? found.area
-          : (resolved?.name ?? '');
+      if (_house.text.trim().isEmpty && found.line.isNotEmpty) {
+        _house.text = found.line;
+      }
+      if (_street.text.trim().isEmpty && (found.line2?.isNotEmpty ?? false)) {
+        _street.text = found.line2!;
+      }
+      _area.text = resolved?.name ?? found.area;
       final city = resolved?.city ?? found.city;
       if (city.isNotEmpty) _city.text = city;
       _pincode.text = found.pincode;
@@ -348,7 +363,17 @@ class _AddressFormState extends ConsumerState<_AddressForm>
   }
 
   Future<void> _save() async {
-    if (!_valid) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!_valid) {
+      final msg = !_hasPhoto
+          ? l10n.homePhotoRequired
+          : (!_fieldsValid ? l10n.fixErrors : l10n.fixErrors);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+      return;
+    }
     if (widget.collect) {
       Navigator.of(context).pop((
         input: AddressInput(
@@ -501,26 +526,37 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                     ],
                     const SizedBox(height: 18),
                   ],
-                  LabeledField(
-                    fill: _fill,
-                    name: 'address_label_field',
-                    label: l10n.addressLabelName,
-                    optionalInline: l10n.labelOptional,
-                    prefixIcon: Icons.home_outlined,
-                    hint: l10n.addressLabelHint,
-                    controller: _label,
-                    enabled: !form.busy,
-                    maxLength: 40,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 10),
                   AddressLabelChips(
                     current: _label.text,
+                    isOther: _otherLabelSelected,
                     onPick: form.busy
                         ? null
-                        : (t) => setState(() => _label.text = t),
+                        : (t) => setState(() {
+                            if (t == l10n.other || t.toLowerCase() == 'other') {
+                              _otherLabelSelected = true;
+                              if (_isPresetLabel) _label.clear();
+                            } else {
+                              _otherLabelSelected = false;
+                              _label.text = t;
+                            }
+                          }),
                   ),
+                  if (_otherLabelSelected) ...[
+                    const SizedBox(height: 10),
+                    LabeledField(
+                      fill: _fill,
+                      name: 'address_label_field',
+                      label: l10n.addressLabelName,
+                      optionalInline: l10n.labelOptional,
+                      prefixIcon: Icons.edit_outlined,
+                      hint: l10n.addressLabelHint,
+                      controller: _label,
+                      enabled: !form.busy,
+                      maxLength: 40,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   LabeledField(
                     fill: _fill,
@@ -665,13 +701,28 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                           : l10n.setAsDefaultSub,
                     ),
                     value: _default,
-                    // The API can't unset a default: another address must be made default instead.
-                    onChanged: form.busy || (_initial?.isDefault ?? false)
+                    // Active toggle with clear user feedback if attempting to unset default (BUG-CUST-012)
+                    onChanged: form.busy
                         ? null
-                        : (v) => setState(() {
-                            _default = v;
-                            _defaultTouched = true;
-                          }),
+                        : (v) {
+                            if ((_initial?.isDefault ?? false) && !v) {
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    key: const Key(
+                                      'address_default_cannot_unset_notice',
+                                    ),
+                                    content: Text(l10n.alreadyDefault),
+                                  ),
+                                );
+                              return;
+                            }
+                            setState(() {
+                              _default = v;
+                              _defaultTouched = true;
+                            });
+                          },
                   ),
                   if (general != null) ...[
                     const SizedBox(height: AppSpacing.md),

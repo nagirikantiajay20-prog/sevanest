@@ -71,10 +71,17 @@ class GeolocatorLocationService implements LocationService {
       final area = (m.subLocality?.isNotEmpty ?? false)
           ? m.subLocality!
           : (m.locality ?? '');
+      final name = m.name?.trim() ?? '';
+      final street = m.street?.trim() ?? (m.thoroughfare?.trim() ?? '');
+      final line1 = (name.isNotEmpty && name != street && name != area)
+          ? name
+          : street;
+      final line2 = (line1 != street && street.isNotEmpty) ? street : '';
       return LocationResult(
         LocationOutcome.found,
         AddressInput(
-          line: '',
+          line: line1,
+          line2: line2,
           area: area,
           city: m.locality ?? '',
           pincode: m.postalCode ?? '',

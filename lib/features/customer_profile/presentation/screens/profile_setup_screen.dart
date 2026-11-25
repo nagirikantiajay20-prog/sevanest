@@ -85,6 +85,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
   String _language = 'en';
   bool _nameTouched = false;
   bool _emailTouched = false;
+  bool _ageConfirmed = false;
 
   /// Home address typed on this screen; saved right after the profile (it needs the profile first).
   AddressInput? _address;
@@ -155,7 +156,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
       _emailTouched = true;
     });
     final address = _address;
-    if (!isValidName(_name.text) || !isValidEmail(_email.text)) return;
+    if (!isValidName(_name.text) ||
+        !isValidEmail(_email.text) ||
+        !_ageConfirmed) {
+      return;
+    }
     setState(() {
       _saving = true;
       _addressFailure = null;
@@ -253,6 +258,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
       emailOk: filledEmail,
       hasAddress: _address != null,
       hasPhoto: _photo != null,
+      ageConfirmed: _ageConfirmed,
     );
     final hint = !nameOk
         ? l10n.profileHintName
@@ -321,16 +327,31 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                               ),
                               _AvatarIn(
                                 clock: _clock,
-                                child: ProfileAvatarHalo(
-                                  clock: _clock,
-                                  child: ProfilePhotoAvatar(
-                                    radius: 50,
-                                    initials: profileInitials(_name.text),
-                                    localBytes: _photo?.bytes,
-                                    onPicked: (p) {
-                                      if (!busy) setState(() => _photo = p);
-                                    },
-                                  ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ProfileAvatarHalo(
+                                      clock: _clock,
+                                      child: ProfilePhotoAvatar(
+                                        radius: 50,
+                                        initials: profileInitials(_name.text),
+                                        localBytes: _photo?.bytes,
+                                        onPicked: (p) {
+                                          if (!busy) setState(() => _photo = p);
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Max 5 MB · JPG/PNG',
+                                      key: const Key('profile_setup_avatar_help'),
+                                      style: AppText.body.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.slate700,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -521,7 +542,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                   Align(
                     child: TextButton(
                       key: const Key('profile_skip_address_btn'),
-                      onPressed: busy ? null : _submit,
+                      onPressed: busy || !_ageConfirmed ? null : _submit,
                       child: Text(l10n.skipForNow),
                     ),
                   ),
@@ -551,6 +572,46 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  InkWell(
+                    key: const Key('profile_age_confirm_checkbox'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: busy
+                        ? null
+                        : () => setState(() => _ageConfirmed = !_ageConfirmed),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 4,
+                        horizontal: 2,
+                      ),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            key: const Key('profile_age_checkbox_widget'),
+                            value: _ageConfirmed,
+                            onChanged: busy
+                                ? null
+                                : (v) => setState(
+                                      () => _ageConfirmed = v ?? false,
+                                    ),
+                            activeColor: AppColors.teal,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              l10n.ageConfirm,
+                              style: AppText.body.copyWith(
+                                fontSize: 12.5,
+                                color: AppColors.slate700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   AuthCta(
                     key: const Key('profile_continue_btn'),
                     clock: _clock,
@@ -560,16 +621,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                     label: l10n.continueLabel,
                     loadingLabel: l10n.saving,
                     loading: busy,
-                    onPressed: nameOk && !busy ? _submit : null,
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    l10n.ageConfirm,
-                    textAlign: TextAlign.center,
-                    style: AppText.body.copyWith(
-                      fontSize: 12.5,
-                      color: AppColors.slate700,
-                    ),
+                    onPressed: nameOk && _ageConfirmed && !busy ? _submit : null,
                   ),
                 ],
               ),

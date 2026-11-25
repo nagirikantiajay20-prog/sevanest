@@ -96,10 +96,38 @@ void main() {
       },
     );
 
-    testWidgets('contact stays disabled while support.phone / email are null', (
+    testWidgets(
+      'contact row provides feedback when phone/email are null (BUG-CUST-018)',
+      (t) async {
+        await open(
+          t,
+          '/support',
+          overrides: [
+            supportContactProvider.overrideWith(
+              (ref) async => const SupportContact(),
+            ),
+          ],
+        );
+        expect(t.widget<InkWell>(k('support_call_btn')).onTap, isNotNull);
+        expect(t.widget<InkWell>(k('support_email_btn')).onTap, isNotNull);
+        expect(find.text('Not available right now'), findsNWidgets(2));
+        await tapKey(t, 'support_call_btn');
+        expect(find.text('Not available right now'), findsWidgets);
+      },
+    );
+
+    testWidgets('contact stays disabled when phone / email are explicitly null', (
       t,
     ) async {
-      await open(t, '/support');
+      await open(
+        t,
+        '/support',
+        overrides: [
+          supportContactProvider.overrideWith(
+            (ref) async => const SupportContact(),
+          ),
+        ],
+      );
       expect(t.widget<InkWell>(k('support_call_btn')).onTap, isNull);
       expect(t.widget<InkWell>(k('support_email_btn')).onTap, isNull);
       expect(find.text('Not available right now'), findsNWidgets(2));
@@ -224,6 +252,33 @@ void main() {
       );
       expect(k('ticket_safety_card'), findsOneWidget);
     });
+
+    testWidgets(
+      'BUG-CUST-017: safety category synthesized and preselected when backend has none',
+      (t) async {
+        // Backend categories without any safety entry (like seed-demo)
+        repo.cats = const [
+          SupportCategory(id: 'c1', code: 'BOOKING_ISSUE', name: 'Booking issue'),
+          SupportCategory(id: 'c2', code: 'PAYMENT_ISSUE', name: 'Payment issue'),
+          SupportCategory(id: 'c3', code: 'WORKER_CONDUCT', name: 'Worker conduct'),
+          SupportCategory(id: 'c4', code: 'OTHER', name: 'Other'),
+        ];
+        await open(t, '/support/new?safety=true');
+        expect(
+          find.descendant(
+            of: k('ticket_category_field'),
+            matching: find.text('Safety or trust concern'),
+          ),
+          findsOneWidget,
+        );
+        expect(k('ticket_safety_card'), findsOneWidget);
+
+        // Verify it is also visible in category picker dropdown
+        await tapKey(t, 'ticket_category_field');
+        expect(k('ticket_category_safety_concern'), findsOneWidget);
+        expect(find.text('Safety or trust concern'), findsWidgets);
+      },
+    );
 
     testWidgets('a tickets error keeps the page and offers Retry', (t) async {
       repo.listFail = const ServerFailure();
@@ -613,6 +668,65 @@ void main() {
       expect(find.text('Discard changes?'), findsNothing);
       expect(env.where, isNot('/support/new'));
     });
+
+    testWidgets(
+      'BUG-CUST-016: Selecting Other category displays dedicated Other Help Reason field and requires it',
+      (t) async {
+        await open(t, '/support/new');
+        bool enabled() =>
+            t
+                .widget<FilledButton>(
+                  find.descendant(
+                    of: k('ticket_submit_btn'),
+                    matching: find.byType(FilledButton),
+                  ),
+                )
+                .onPressed !=
+            null;
+
+        await pickCat(t, 'c4'); // c4 is 'Something else' (OTHER)
+        expect(k('ticket_other_reason_field'), findsOneWidget);
+        expect(find.text('Other Help Reason'), findsOneWidget);
+
+        await typeIn(t, 'ticket_description_field', longText);
+        expect(enabled(), isFalse); // other reason still empty
+
+        await typeIn(t, 'ticket_other_reason_field', 'App navigation issue');
+        expect(enabled(), isTrue);
+
+        await tapKey(t, 'ticket_submit_btn');
+        expect(k('ticket_created'), findsOneWidget);
+        expect(repo.lastDescription, contains('[App navigation issue]'));
+      },
+    );
+
+    testWidgets(
+      'BUG-CUST-019: Booking issue ticket requires a booking to be linked',
+      (t) async {
+        await open(t, '/support/new');
+        bool enabled() =>
+            t
+                .widget<FilledButton>(
+                  find.descendant(
+                    of: k('ticket_submit_btn'),
+                    matching: find.byType(FilledButton),
+                  ),
+                )
+                .onPressed !=
+            null;
+
+        await pickCat(t, 'c1'); // c1 is 'Booking issue' (BOOKING)
+        await typeIn(t, 'ticket_description_field', longText);
+
+        // No booking is linked initially
+        expect(k('ticket_booking_required_hint'), findsOneWidget);
+        expect(
+          find.text('Please link a booking to report a booking issue.'),
+          findsOneWidget,
+        );
+        expect(enabled(), isFalse);
+      },
+    );
   });
 
   group('Ticket detail (screen 29)', () {

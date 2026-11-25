@@ -239,13 +239,35 @@ void main() {
   });
 
   group('Legal and About', () {
-    testWidgets('no URL from /app-config: "not available yet", nothing opens', (
+    testWidgets('unconfigured legal URLs display unavailable message', (
       t,
     ) async {
       final opened = <String>[];
       await open(
         t,
         overrides: [
+          openInAppBrowserProvider.overrideWithValue((u) async {
+            opened.add(u);
+            return true;
+          }),
+        ],
+      );
+      await t.tap(k('account_terms_btn'));
+      await t.pump();
+      expect(k('account_legal_unavailable'), findsOneWidget);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('null URL from /app-config: "not available yet", nothing opens', (
+      t,
+    ) async {
+      final opened = <String>[];
+      await open(
+        t,
+        overrides: [
+          accountConfigProvider.overrideWith(
+            (ref) async => const AccountConfig(termsUrl: null, privacyUrl: null),
+          ),
           openInAppBrowserProvider.overrideWithValue((u) async {
             opened.add(u);
             return true;
@@ -309,5 +331,27 @@ void main() {
       await open(t);
       expect(find.textContaining('Delete', findRichText: true), findsNothing);
     });
+
+    testWidgets(
+      'BUG-CUST-020: My Activity screens have in-app back buttons when navigated from Account and return to Account',
+      (t) async {
+        final activityKeys = [
+          ('account_bookings_btn', '/bookings'),
+          ('account_favourites_btn', '/favourites'),
+          ('account_interviews_btn', '/interviews'),
+          ('account_history_btn', '/services/history'),
+        ];
+        for (final (btnKey, route) in activityKeys) {
+          final env = await open(t);
+          await env.tapKey(btnKey);
+          expect(env.where, route);
+          expect(k('app_back_btn'), findsOneWidget);
+          await env.tapKey('app_back_btn');
+          expect(env.where, '/account');
+          await t.pumpWidget(const SizedBox());
+          await t.pump(const Duration(seconds: 1));
+        }
+      },
+    );
   });
 }

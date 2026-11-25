@@ -121,7 +121,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.favourites,
-                builder: (context, state) => const FavouritesScreen(),
+                builder: (context, state) => FavouritesScreen(
+                  fromAccount:
+                      state.uri.queryParameters['from'] == 'account' ||
+                          state.extra == 'account',
+                ),
               ),
             ],
           ),
@@ -129,7 +133,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.bookings,
-                builder: (context, state) => const BookingsListScreen(),
+                builder: (context, state) => BookingsListScreen(
+                  fromAccount:
+                      state.uri.queryParameters['from'] == 'account' ||
+                          state.extra == 'account',
+                ),
               ),
             ],
           ),
@@ -196,7 +204,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // `new` must come before `:id`.
       GoRoute(
         path: Routes.interviews,
-        builder: (context, state) => const InterviewsListScreen(),
+        builder: (context, state) => InterviewsListScreen(
+          fromAccount: state.uri.queryParameters['from'] == 'account' ||
+              state.extra == 'account',
+        ),
       ),
       GoRoute(
         path: Routes.interviewNew,
@@ -252,7 +263,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.serviceHistory,
-        builder: (context, state) => const ServiceHistoryScreen(),
+        builder: (context, state) => ServiceHistoryScreen(
+          fromAccount: state.uri.queryParameters['from'] == 'account' ||
+              state.extra == 'account',
+        ),
       ),
       GoRoute(
         path: Routes.rating,

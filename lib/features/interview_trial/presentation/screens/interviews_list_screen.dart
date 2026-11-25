@@ -24,7 +24,8 @@ import 'package:sevanest_customer/shared/models/paged_state.dart';
 
 /// `/interviews` (module 07, screen 7.3).
 class InterviewsListScreen extends ConsumerStatefulWidget {
-  const InterviewsListScreen({super.key});
+  const InterviewsListScreen({this.fromAccount = false, super.key});
+  final bool fromAccount;
 
   @override
   ConsumerState<InterviewsListScreen> createState() => _State();
@@ -58,11 +59,22 @@ class _State extends ConsumerState<InterviewsListScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(interviewListProvider.notifier);
-    return FindGlassPage(
-      title: l10n.interviewsTitle,
-      backLabel: l10n.back,
-      onBack: () => context.canPop() ? context.pop() : context.go(Routes.home),
-      body: AsyncValueView<PagedState<Interview>>(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(Routes.account);
+        }
+      },
+      child: FindGlassPage(
+        title: l10n.interviewsTitle,
+        backLabel: l10n.back,
+        onBack: () =>
+            context.canPop() ? context.pop() : context.go(Routes.account),
+        body: AsyncValueView<PagedState<Interview>>(
         value: ref.watch(interviewListProvider),
         onRetry: notifier.refresh,
         isEmpty: (p) => p.items.isEmpty,
@@ -90,7 +102,8 @@ class _State extends ConsumerState<InterviewsListScreen> {
           );
         },
       ),
-    );
+    ),
+  );
   }
 }
 

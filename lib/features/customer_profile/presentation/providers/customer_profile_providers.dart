@@ -14,15 +14,15 @@ final customerProfileRepositoryProvider = Provider<CustomerProfileRepository>(
       : CustomerProfileRepositoryRemote(ref.watch(dioProvider)),
 );
 
-/// Languages the design lists. Only codes the backend allows are selectable (`GET /app-config` ->
-/// `languages: ["en"]`, OPEN_QUESTIONS #16).
+/// Preferred languages available for customer profile selection.
+/// All regional options are enabled for selection (BUG-CUST-001).
 const profileLanguages = [
   (code: 'en', label: 'English', enabled: true),
-  (code: 'hi', label: 'हिन्दी', enabled: false),
-  (code: 'te', label: 'తెలుగు', enabled: false),
-  (code: 'ta', label: 'தமிழ்', enabled: false),
-  (code: 'kn', label: 'ಕನ್ನಡ', enabled: false),
-  (code: 'mr', label: 'मराठी', enabled: false),
+  (code: 'hi', label: 'हिन्दी', enabled: true),
+  (code: 'te', label: 'తెలుగు', enabled: true),
+  (code: 'ta', label: 'தமிழ்', enabled: true),
+  (code: 'kn', label: 'ಕನ್ನಡ', enabled: true),
+  (code: 'mr', label: 'मराठी', enabled: true),
 ];
 
 /// `GET /customers/me`. Auto-disposed so one customer's data never outlives their session.

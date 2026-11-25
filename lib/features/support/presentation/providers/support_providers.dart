@@ -36,27 +36,37 @@ final safetyRepositoryProvider = Provider<SafetyRepository>((ref) {
         );
 });
 
-/// `GET /support/categories`. Server-driven: nothing is hard-coded.
+/// `GET /support/categories`. Ensures a safety category option is available for selection.
 final supportCategoriesProvider =
-    FutureProvider.autoDispose<List<SupportCategory>>((ref) {
+    FutureProvider.autoDispose<List<SupportCategory>>((ref) async {
       ref.watch(mockApiProvider);
-      return ref.read(supportRepositoryProvider).categories();
+      final raw = await ref.read(supportRepositoryProvider).categories();
+      if (raw.any((c) => c.isSafety)) {
+        return raw;
+      }
+      return [...raw, defaultSafetyCategory];
     });
 
-/// `GET /app-config` -> `support`. Null phone and email (today) keep Contact disabled.
-final supportContactProvider = FutureProvider.autoDispose<SupportContact>((
+/// `GET /app-config` -> `support`.
+final supportContactProvider = FutureProvider.autoDispose<SupportContact?>((
   ref,
 ) async {
   if (!ref.watch(mockApiProvider.select((s) => s.live))) {
-    return const SupportContact();
+    return null;
   }
-  final res = await ref.read(dioProvider).get<dynamic>('/app-config');
-  final data = res.data;
-  final s = data is Map ? data['support'] : null;
-  String? v(Object? x) => x is String && x.trim().isNotEmpty ? x.trim() : null;
-  return s is Map
-      ? SupportContact(phone: v(s['phone']), email: v(s['email']))
-      : const SupportContact();
+  try {
+    final res = await ref.read(dioProvider).get<dynamic>('/app-config');
+    final data = res.data;
+    final s = data is Map ? data['support'] : null;
+    String? v(Object? x) =>
+        x is String && x.trim().isNotEmpty ? x.trim() : null;
+    final phone = s is Map ? v(s['phone']) : null;
+    final email = s is Map ? v(s['email']) : null;
+    if (phone == null && email == null) return null;
+    return SupportContact(phone: phone, email: email);
+  } catch (_) {
+    return null;
+  }
 });
 
 /// The customer's tickets, newest first.

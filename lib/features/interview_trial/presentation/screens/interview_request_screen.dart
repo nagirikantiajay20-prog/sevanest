@@ -186,14 +186,20 @@ class _State extends ConsumerState<InterviewRequestScreen> {
           idempotencyKey: _key,
         );
       } else {
+        final draft = ref.read(requirementDraftProvider);
+        final customDesc = draft.customServiceDescription;
+        final userNote = _note.text.trim();
+        final effectiveNote = (customDesc != null && customDesc.isNotEmpty)
+            ? (userNote.isNotEmpty ? '[$customDesc] $userNote' : customDesc)
+            : (userNote.isNotEmpty ? userNote : null);
         result = await repo.create(
           InterviewRequest(
             workerId: widget.workerId,
             type: _type,
             date: date,
             slot: slot,
-            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            requirement: ref.read(requirementDraftProvider),
+            note: effectiveNote,
+            requirement: draft,
           ),
           idempotencyKey: _key,
         );

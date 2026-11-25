@@ -105,7 +105,9 @@ class SupportRepositoryMock implements SupportRepository {
   }) => mockCall(_state(), () {
     final prior = _keys[idempotencyKey];
     if (prior != null) return _tickets[_index(prior)];
-    final cat = categoriesSeed.where((c) => c.id == categoryId);
+    final cat = categoriesSeed.where(
+      (c) => c.id == categoryId || (categoryId == defaultSafetyCategory.id && c.isSafety),
+    );
     if (cat.isEmpty) {
       throw const ValidationFailure(null, {}, 'SUPPORT_CATEGORY_INVALID');
     }

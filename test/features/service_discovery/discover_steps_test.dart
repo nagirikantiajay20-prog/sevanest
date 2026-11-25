@@ -265,6 +265,94 @@ void main() {
     });
 
     testWidgets(
+      'BUG-CUST-013: opening with search=true renders services list when query is empty',
+      (t) async {
+        await launch(t);
+        // Open with search=true (as Home search bar does)
+        GoRouter.of(t.element(find.byType(Scaffold).first)).push(
+          '/discover/category?search=true',
+        );
+        await t.pumpAndSettle();
+
+        // Services are visible even before user types
+        expect(find.byKey(const Key('discover_category_tile_cook')), findsOneWidget);
+        expect(find.byKey(const Key('discover_category_tile_maid')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'BUG-CUST-005: redundant per-step edit controls are absent from choices display and back preserves selections',
+      (t) async {
+        await launch(t);
+        await start(t);
+
+        // Pick Cook and advance to engagement
+        await tapKey(t, 'discover_category_tile_cook');
+        await next(t);
+        expect(where(t), '/discover/engagement');
+
+        // Verify no redundant edit pencil controls are present in choices display
+        expect(find.byIcon(Icons.edit_outlined), findsNothing);
+        expect(find.byKey(const Key('discover_change_service')), findsNothing);
+
+        // Standard back returns to category and preserves previously selected service
+        await back(t);
+        expect(where(t), '/discover/category');
+        expect(container.read(requirementDraftProvider).serviceId, 'cook');
+      },
+    );
+
+    testWidgets(
+      'BUG-CUST-014: Others category reveals mandatory custom description field and preserves input',
+      (t) async {
+        await launch(t);
+        await start(t);
+
+        // Others category is available in list
+        expect(
+          find.byKey(const Key('discover_category_tile_other')),
+          findsOneWidget,
+        );
+
+        // Tap Others -> custom description field is displayed
+        await tapKey(t, 'discover_category_tile_other');
+        expect(container.read(requirementDraftProvider).serviceId, 'other');
+
+        final descField = find.byKey(
+          const Key('discover_other_service_description_field'),
+        );
+        expect(descField, findsOneWidget);
+
+        // Blank or whitespace-only description keeps continue disabled
+        expect(nextEnabled(t), isFalse);
+        await t.enterText(descField, '   ');
+        await t.pump();
+        expect(nextEnabled(t), isFalse);
+
+        // Entering valid text enables continue
+        await t.enterText(descField, 'Specialized elder rehabilitation support');
+        await t.pump();
+        expect(nextEnabled(t), isTrue);
+        expect(
+          container.read(requirementDraftProvider).customServiceDescription,
+          'Specialized elder rehabilitation support',
+        );
+
+        // Advance to Step 2
+        await next(t);
+        expect(where(t), '/discover/engagement');
+
+        // Back navigation to Step 1 preserves the entered description
+        await back(t);
+        expect(where(t), '/discover/category');
+        expect(
+          container.read(requirementDraftProvider).customServiceDescription,
+          'Specialized elder rehabilitation support',
+        );
+      },
+    );
+
+    testWidgets(
       'DISC-07 close asks, cancel stays, confirm clears and goes Home',
       (t) async {
         await launch(t);

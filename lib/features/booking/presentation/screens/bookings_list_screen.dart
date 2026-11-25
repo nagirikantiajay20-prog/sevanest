@@ -21,7 +21,8 @@ import 'package:sevanest_customer/shared/models/paged_state.dart';
 
 /// `/bookings` tab (module 08, screen 8.2): Current | Past.
 class BookingsListScreen extends ConsumerStatefulWidget {
-  const BookingsListScreen({super.key});
+  const BookingsListScreen({this.fromAccount = false, super.key});
+  final bool fromAccount;
 
   @override
   ConsumerState<BookingsListScreen> createState() => _State();
@@ -56,8 +57,19 @@ class _State extends ConsumerState<BookingsListScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(bookingListProvider.notifier);
-    return FindGlassPage(
+    final showBack = widget.fromAccount || context.canPop();
+    Widget content = FindGlassPage(
       title: l10n.bookingsTitle,
+      backLabel: showBack ? l10n.back : '',
+      onBack: showBack
+          ? () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(Routes.account);
+              }
+            }
+          : null,
       body: AsyncValueView<PagedState<Booking>>(
         value: ref.watch(bookingListProvider),
         onRetry: notifier.refresh,
@@ -127,6 +139,21 @@ class _State extends ConsumerState<BookingsListScreen> {
         },
       ),
     );
+    if (showBack) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(Routes.account);
+          }
+        },
+        child: content,
+      );
+    }
+    return content;
   }
 }
 

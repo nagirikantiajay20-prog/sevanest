@@ -55,6 +55,10 @@ class RequirementDraftNotifier extends Notifier<RequirementDraft> {
     if (state.serviceId != id) _set(state.withService(id));
   }
 
+  /// Sets custom service requirement description when service is 'other' (BUG-CUST-014).
+  void setCustomServiceDescription(String desc) =>
+      _set(state.withCustomServiceDescription(desc));
+
   /// Drops an engagement the chosen service doesn't offer (stale resumed draft).
   void clearEngagement() {
     final id = state.serviceId;

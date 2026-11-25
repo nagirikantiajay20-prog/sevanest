@@ -511,23 +511,62 @@ void main() {
       expect(find.byKey(const Key('address_default_tag_o1')), findsOneWidget);
     });
 
-    testWidgets('the default address cannot be un-defaulted from the form', (
-      t,
-    ) async {
-      addresses.items = [_home];
-      await launch(t);
-      await openList(t);
-      await t.tap(find.byKey(const Key('address_card_h1')));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widget<SwitchListTile>(
-              find.byKey(const Key('address_default_switch')),
-            )
-            .onChanged,
-        isNull,
-      );
-    });
+    testWidgets(
+      'the default address switch informs user when attempted to un-default (BUG-CUST-012)',
+      (t) async {
+        addresses.items = [_home];
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('address_card_h1')));
+        await t.pumpAndSettle();
+
+        // Switch has an active onChanged callback (not dead/null)
+        final sw = t.widget<SwitchListTile>(
+          find.byKey(const Key('address_default_switch')),
+        );
+        expect(sw.onChanged, isNotNull);
+
+        // Tapping it informs the user via notice snackbar
+        await t.tap(find.byKey(const Key('address_default_switch')));
+        await t.pump();
+        expect(
+          find.byKey(const Key('address_default_cannot_unset_notice')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Address preset chips and conditional custom label field (BUG-CUST-010, BUG-CUST-011)',
+      (t) async {
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('addresses_add_btn')));
+        await t.pumpAndSettle();
+
+        // Preset chips are displayed including corrected "Parent's Home" and "Other"
+        expect(find.byKey(const Key('address_label_chip_Home')), findsOneWidget);
+        expect(
+          find.byKey(const Key("address_label_chip_Parent's Home")),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('address_label_chip_Office')), findsOneWidget);
+        expect(find.byKey(const Key('address_label_chip_Other')), findsOneWidget);
+
+        // Custom label text field is initially hidden
+        expect(find.byKey(const Key('address_label_field')), findsNothing);
+
+        // Tapping "Other" conditionally displays the custom text field
+        await t.tap(find.byKey(const Key('address_label_chip_Other')));
+        await t.pump();
+        expect(find.byKey(const Key('address_label_field')), findsOneWidget);
+
+        // Tapping a preset chip hides the custom text field
+        await t.tap(find.byKey(const Key('address_label_chip_Home')));
+        await t.pump();
+        expect(find.byKey(const Key('address_label_field')), findsNothing);
+      },
+    );
 
     testWidgets('ADDR-09 back with unsaved edits asks to discard', (t) async {
       addresses.items = [_home];

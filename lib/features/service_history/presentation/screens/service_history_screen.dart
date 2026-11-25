@@ -28,7 +28,8 @@ import 'package:sevanest_customer/shared/models/paged_state.dart';
 /// `/services/history` (module doc 10.2) on `GET /customers/me/booking-history`, filtered by year,
 /// service, status and a search text. Sections follow the booking status; nothing is derived locally.
 class ServiceHistoryScreen extends ConsumerStatefulWidget {
-  const ServiceHistoryScreen({super.key});
+  const ServiceHistoryScreen({this.fromAccount = false, super.key});
+  final bool fromAccount;
 
   @override
   ConsumerState<ServiceHistoryScreen> createState() => _State();
@@ -81,19 +82,30 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final value = ref.watch(historyProvider(_filter));
-    return FindGlassPage(
-      title: l10n.historyTitle,
-      backLabel: l10n.back,
-      onBack: () =>
-          context.canPop() ? context.pop() : context.go(Routes.account),
-      // The search box and the filters stay put while a new filter loads.
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-          children: [..._controls(l10n), ..._results(l10n, value)],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(Routes.account);
+        }
+      },
+      child: FindGlassPage(
+        title: l10n.historyTitle,
+        backLabel: l10n.back,
+        onBack: () =>
+            context.canPop() ? context.pop() : context.go(Routes.account),
+        // The search box and the filters stay put while a new filter loads.
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+            children: [..._controls(l10n), ..._results(l10n, value)],
+          ),
         ),
       ),
     );

@@ -245,6 +245,26 @@ void main() {
       await tapKey(t, 'home_support_btn');
       expect(location(t), '/support');
     });
+
+    testWidgets(
+      'BUG-CUST-015: Babysitter promo CTA maps to babysitter service category and opens step 2',
+      (t) async {
+        final c = await launch(t);
+        // Scroll to promo carousel
+        await t.scrollUntilVisible(
+          find.text('Find a babysitter'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.text('Find a babysitter'));
+        await t.pumpAndSettle();
+
+        // Advances directly to Step 2 (/discover/engagement) with babysitter preset
+        expect(location(t), '/discover/engagement');
+        expect(c.read(requirementDraftProvider).serviceId, 'babysitter');
+      },
+    );
   });
 
   group('states', () {

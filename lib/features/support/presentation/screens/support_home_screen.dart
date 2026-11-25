@@ -138,12 +138,26 @@ class _State extends ConsumerState<SupportHomeScreen>
             ),
             ContactCard(
               contact: contact,
-              onCall: contact?.phone == null
-                  ? null
-                  : () => _open(Uri(scheme: 'tel', path: contact!.phone)),
-              onEmail: contact?.email == null
-                  ? null
-                  : () => _open(Uri(scheme: 'mailto', path: contact!.email)),
+              onCall: () {
+                final phone = contact?.phone;
+                if (phone != null && phone.isNotEmpty) {
+                  _open(Uri(scheme: 'tel', path: phone));
+                } else {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(l10n.supContactNA)));
+                }
+              },
+              onEmail: () {
+                final email = contact?.email;
+                if (email != null && email.isNotEmpty) {
+                  _open(Uri(scheme: 'mailto', path: email));
+                } else {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(l10n.supContactNA)));
+                }
+              },
             ),
           ],
         ),

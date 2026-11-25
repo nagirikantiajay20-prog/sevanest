@@ -450,29 +450,66 @@ class AddressAreaList extends StatelessWidget {
   }
 }
 
-/// Quick label pills (Home, Parents' home, Office) under the label field.
+/// Quick label pills (Home, Parent's Home, Office, Other).
 class AddressLabelChips extends StatelessWidget {
   const AddressLabelChips({
     required this.current,
     required this.onPick,
+    this.isOther = false,
     super.key,
   });
   final String current;
   final ValueChanged<String>? onPick;
+  final bool isOther;
+
+  static bool isParentsLabel(String s) {
+    final lower = s.trim().toLowerCase();
+    return lower == "parent's home" ||
+        lower == "parents' home" ||
+        lower == "parent's" ||
+        lower == "parents'";
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    final parentsText = l10n.addressLabelParents;
+
+    bool isSelected(String t) {
+      if (t == parentsText) {
+        return !isOther && isParentsLabel(current);
+      }
+      if (t == l10n.other) {
+        return isOther;
+      }
+      return !isOther && current.trim().toLowerCase() == t.toLowerCase();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final t in [
-          l10n.addressLabelHome,
-          l10n.addressLabelParents,
-          l10n.addressLabelOffice,
-        ])
-          _chip(t, current.trim().toLowerCase() == t.toLowerCase()),
+        Text(
+          l10n.addressLabelName,
+          style: AppText.label.copyWith(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+            color: authNavy,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final t in [
+              l10n.addressLabelHome,
+              parentsText,
+              l10n.addressLabelOffice,
+              l10n.other,
+            ])
+              _chip(t, isSelected(t)),
+          ],
+        ),
       ],
     );
   }

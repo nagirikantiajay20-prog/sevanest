@@ -68,24 +68,30 @@ final accountConfigProvider = FutureProvider.autoDispose<AccountConfig>((
   if (!ref.watch(mockApiProvider.select((s) => s.live))) {
     return const AccountConfig();
   }
-  final res = await ref.read(dioProvider).get<dynamic>('/app-config');
-  final data = res.data;
-  if (data is! Map) return const AccountConfig();
-  String? url(Object? doc) {
-    final u = doc is Map ? doc['url'] : null;
-    return u is String ? parseAllowedUri(u)?.toString() : null;
-  }
+  try {
+    final res = await ref.read(dioProvider).get<dynamic>('/app-config');
+    final data = res.data;
+    if (data is! Map) return const AccountConfig();
+    String? url(Object? doc) {
+      final u = doc is Map ? doc['url'] : null;
+      return u is String ? parseAllowedUri(u)?.toString() : null;
+    }
 
-  final legal = data['legal'];
-  final langs = data['languages'];
-  return AccountConfig(
-    termsUrl: url(legal is Map ? legal['terms'] : null),
-    privacyUrl: url(legal is Map ? legal['privacy'] : null),
-    languages: langs is List && langs.isNotEmpty
-        ? [for (final l in langs) l.toString()]
-        : const ['en'],
-    policy: PolicyConfig.from(data['policy']),
-  );
+    final legal = data['legal'];
+    final langs = data['languages'];
+    final terms = url(legal is Map ? legal['terms'] : null);
+    final privacy = url(legal is Map ? legal['privacy'] : null);
+    return AccountConfig(
+      termsUrl: terms,
+      privacyUrl: privacy,
+      languages: langs is List && langs.isNotEmpty
+          ? [for (final l in langs) l.toString()]
+          : const ['en'],
+      policy: PolicyConfig.from(data['policy']),
+    );
+  } catch (_) {
+    return const AccountConfig();
+  }
 });
 
 /// Opens [url] in an in-app browser; false if it could not be opened. Overridden in tests.

@@ -24,18 +24,20 @@ const setupGlassShadow = [
   ),
 ];
 
-/// Share of the profile that is filled in: name 35, valid email 15, language 10, address 30, photo 10.
+/// Share of the profile that is filled in: language 10, name 15, valid email 15, age confirm 10, address 30, photo 20.
 int profileProgress({
   required bool nameOk,
   required bool emailOk,
   required bool hasAddress,
   required bool hasPhoto,
+  bool ageConfirmed = false,
 }) =>
-    (nameOk ? 35 : 0) +
-    (emailOk ? 15 : 0) +
     10 +
+    (nameOk ? 15 : 0) +
+    (emailOk ? 15 : 0) +
+    (ageConfirmed ? 10 : 0) +
     (hasAddress ? 30 : 0) +
-    (hasPhoto ? 10 : 0);
+    (hasPhoto ? 20 : 0);
 
 /// Frosted pill: progress ring, "Profile N% complete" and the next thing to fill in.
 class ProfileProgressPill extends StatelessWidget {

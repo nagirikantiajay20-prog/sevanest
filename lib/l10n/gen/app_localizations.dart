@@ -6424,6 +6424,18 @@ abstract class AppLocalizations {
   /// **'Choose a category'**
   String get tkNewCategoryHint;
 
+  /// In en, this message translates to:
+  /// **'Other Help Reason'**
+  String get tkNewOtherReasonLabel;
+
+  /// In en, this message translates to:
+  /// **'Specify reason or help topic'**
+  String get tkNewOtherReasonHint;
+
+  /// In en, this message translates to:
+  /// **'Please link a booking to report a booking issue.'**
+  String get tkNewBookingRequiredHint;
+
   /// No description provided for @tkNewMore.
   ///
   /// In en, this message translates to:

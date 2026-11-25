@@ -3,7 +3,7 @@ import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 
-/// Language pills from the design. Languages the backend doesn't accept yet are shown but disabled.
+/// Language pills from the design. Users can freely select any available preferred language (BUG-CUST-001).
 class LanguageChips extends StatelessWidget {
   const LanguageChips({
     required this.selected,
