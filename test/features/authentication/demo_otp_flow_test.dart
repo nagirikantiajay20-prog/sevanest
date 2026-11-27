@@ -76,6 +76,8 @@ void main() {
       );
       await t.pump();
       await addHomeAddress(t);
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+      await t.pump();
       await t.tap(find.byKey(const Key('profile_continue_btn')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('home_find_worker_btn')), findsOneWidget);

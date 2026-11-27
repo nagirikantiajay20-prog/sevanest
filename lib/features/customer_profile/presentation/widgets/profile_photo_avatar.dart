@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
+import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/sn_bottom_sheet.dart';
@@ -13,6 +14,8 @@ import 'package:sevanest_customer/features/addresses/presentation/widgets/home_p
     show PhotoCheck, checkPhoto;
 import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_photo_providers.dart';
+import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart'
+    show dsNavy;
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 String profileInitials(String name) {
@@ -27,6 +30,11 @@ Future<XFile?> Function(ImageSource source)? debugPickProfilePhoto;
 /// Test seam: controls whether the interactive photo framing/crop preview dialog is skipped in tests.
 @visibleForTesting
 bool debugSkipFramingDialog = false;
+
+/// Test seam: overrides render-boundary capture in widget tests (where `toImage` hangs on FakeAsync).
+@visibleForTesting
+Future<Uint8List?> Function(RenderRepaintBoundary boundary)?
+debugCaptureFraming;
 
 /// Circular framing dialog with pan/zoom positioning and crop capture before finalizing profile photo (BUG-CUST-009).
 Future<Uint8List?> showPhotoFramingDialog(
@@ -83,19 +91,30 @@ Future<Uint8List?> showPhotoFramingDialog(
           key: const Key('profile_photo_confirm_btn'),
           onPressed: () async {
             try {
-              final boundary = boundaryKey.currentContext?.findRenderObject()
-                  as RenderRepaintBoundary?;
+              final boundary =
+                  boundaryKey.currentContext?.findRenderObject()
+                      as RenderRepaintBoundary?;
               if (boundary != null) {
-                final image = await boundary.toImage(pixelRatio: 2.0);
-                try {
-                  final byteData =
-                      await image.toByteData(format: ui.ImageByteFormat.png);
-                  if (byteData != null && ctx.mounted) {
-                    Navigator.of(ctx).pop(byteData.buffer.asUint8List());
-                    return;
+                Uint8List? captured;
+                final capture = debugCaptureFraming;
+                if (capture != null) {
+                  captured = await capture(boundary);
+                } else {
+                  final image = await boundary
+                      .toImage(pixelRatio: 2.0)
+                      .timeout(const Duration(seconds: 2));
+                  try {
+                    final byteData = await image
+                        .toByteData(format: ui.ImageByteFormat.png)
+                        .timeout(const Duration(seconds: 2));
+                    captured = byteData?.buffer.asUint8List();
+                  } finally {
+                    image.dispose();
                   }
-                } finally {
-                  image.dispose();
+                }
+                if (captured != null && ctx.mounted) {
+                  Navigator.of(ctx).pop(captured);
+                  return;
                 }
               }
             } catch (_) {

@@ -2392,5 +2392,7 @@
   "wcFindDoneBody": "Your earlier booking is closed and its history is kept. Our team will match a new worker.",
   "wcFindOpenNew": "Open new request",
   "wcPreServiceTitle": "Changing the worker before service starts",
-  "wcPreServiceBody": "A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial."
+  "wcPreServiceBody": "A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.",
+  "other": "Other",
+  "fixErrors": "Please check the fields above."
 }

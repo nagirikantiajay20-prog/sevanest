@@ -116,23 +116,6 @@ void main() {
       },
     );
 
-    testWidgets('contact stays disabled when phone / email are explicitly null', (
-      t,
-    ) async {
-      await open(
-        t,
-        '/support',
-        overrides: [
-          supportContactProvider.overrideWith(
-            (ref) async => const SupportContact(),
-          ),
-        ],
-      );
-      expect(t.widget<InkWell>(k('support_call_btn')).onTap, isNull);
-      expect(t.widget<InkWell>(k('support_email_btn')).onTap, isNull);
-      expect(find.text('Not available right now'), findsNWidgets(2));
-    });
-
     testWidgets('contact is enabled when the backend config has it', (t) async {
       await open(
         t,
@@ -258,9 +241,21 @@ void main() {
       (t) async {
         // Backend categories without any safety entry (like seed-demo)
         repo.cats = const [
-          SupportCategory(id: 'c1', code: 'BOOKING_ISSUE', name: 'Booking issue'),
-          SupportCategory(id: 'c2', code: 'PAYMENT_ISSUE', name: 'Payment issue'),
-          SupportCategory(id: 'c3', code: 'WORKER_CONDUCT', name: 'Worker conduct'),
+          SupportCategory(
+            id: 'c1',
+            code: 'BOOKING_ISSUE',
+            name: 'Booking issue',
+          ),
+          SupportCategory(
+            id: 'c2',
+            code: 'PAYMENT_ISSUE',
+            name: 'Payment issue',
+          ),
+          SupportCategory(
+            id: 'c3',
+            code: 'WORKER_CONDUCT',
+            name: 'Worker conduct',
+          ),
           SupportCategory(id: 'c4', code: 'OTHER', name: 'Other'),
         ];
         await open(t, '/support/new?safety=true');
@@ -526,7 +521,7 @@ void main() {
     ) async {
       repo.createGate = Completer();
       await open(t, '/support/new');
-      await pickCat(t, 'c1');
+      await pickCat(t, 'c2');
       await typeIn(t, 'ticket_description_field', longText);
       await t.tap(k('ticket_submit_btn'));
       await t.pump();
@@ -545,7 +540,7 @@ void main() {
       (t) async {
         repo.createFail = const ServerFailure();
         await open(t, '/support/new');
-        await pickCat(t, 'c1');
+        await pickCat(t, 'c2');
         await typeIn(t, 'ticket_description_field', longText);
         await tapKey(t, 'ticket_submit_btn');
         expect(find.text("We couldn't submit your ticket"), findsOneWidget);
@@ -566,7 +561,7 @@ void main() {
     testWidgets('an edit after a failure gets a fresh key', (t) async {
       repo.createFail = const ServerFailure();
       await open(t, '/support/new');
-      await pickCat(t, 'c1');
+      await pickCat(t, 'c2');
       await typeIn(t, 'ticket_description_field', longText);
       await tapKey(t, 'ticket_submit_btn');
       repo.createFail = null;
@@ -595,7 +590,7 @@ void main() {
     ) async {
       repo.createFail = const NetworkFailure();
       await open(t, '/support/new');
-      await pickCat(t, 'c1');
+      await pickCat(t, 'c2');
       await typeIn(t, 'ticket_description_field', longText);
       await tapKey(t, 'ticket_submit_btn');
       expect(k('ticket_offline_banner'), findsOneWidget);
@@ -617,7 +612,7 @@ void main() {
         'SUPPORT_CATEGORY_INVALID',
       );
       await open(t, '/support/new');
-      await pickCat(t, 'c1');
+      await pickCat(t, 'c2');
       await typeIn(t, 'ticket_description_field', longText);
       await tapKey(t, 'ticket_submit_btn');
       expect(

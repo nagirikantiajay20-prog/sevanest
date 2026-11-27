@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
@@ -23,7 +25,10 @@ void main() {
       );
 
       for (final l in profileLanguages) {
-        expect(find.byKey(Key('profile_language_chip_${l.code}')), findsOneWidget);
+        expect(
+          find.byKey(Key('profile_language_chip_${l.code}')),
+          findsOneWidget,
+        );
         expect(find.text(l.label), findsOneWidget);
       }
 
@@ -31,7 +36,7 @@ void main() {
       final enSemantics = t.getSemantics(
         find.byKey(const Key('profile_language_chip_en')),
       );
-      expect(enSemantics.isSelected, isTrue);
+      expect(enSemantics.flagsCollection.isSelected, Tristate.isTrue);
 
       // Tap Hindi
       await t.tap(find.byKey(const Key('profile_language_chip_hi')));
@@ -41,7 +46,7 @@ void main() {
       final hiSemantics = t.getSemantics(
         find.byKey(const Key('profile_language_chip_hi')),
       );
-      expect(hiSemantics.isSelected, isTrue);
+      expect(hiSemantics.flagsCollection.isSelected, Tristate.isTrue);
 
       // Tap Telugu
       await t.tap(find.byKey(const Key('profile_language_chip_te')));
@@ -82,7 +87,10 @@ void main() {
       );
 
       for (final l in profileLanguages) {
-        expect(find.byKey(Key('profile_language_chip_${l.code}')), findsOneWidget);
+        expect(
+          find.byKey(Key('profile_language_chip_${l.code}')),
+          findsOneWidget,
+        );
         expect(find.text(l.label), findsOneWidget);
       }
 

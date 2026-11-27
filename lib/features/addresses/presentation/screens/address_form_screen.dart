@@ -366,9 +366,7 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     if (!_valid) {
-      final msg = !_hasPhoto
-          ? l10n.homePhotoRequired
-          : (!_fieldsValid ? l10n.fixErrors : l10n.fixErrors);
+      final msg = !_hasPhoto ? l10n.homePhotoRequired : l10n.fixErrors;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(msg)));
@@ -391,7 +389,6 @@ class _AddressFormState extends ConsumerState<_AddressForm>
       ));
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     final savedText = AppLocalizations.of(context).addressSaved;
     final photoFailedText = AppLocalizations.of(context).homePhotoUploadFailed;
     final saved = await ref

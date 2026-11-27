@@ -1,5 +1,6 @@
 // WIDGET tests: real app + router + profile screens, with in-memory fake repositories (no network).
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -138,7 +139,11 @@ void main() {
         final chip = t.widget<InkWell>(
           find.byKey(Key('profile_language_chip_$code')),
         );
-        expect(chip.onTap, isNotNull, reason: 'Language $code must be selectable');
+        expect(
+          chip.onTap,
+          isNotNull,
+          reason: 'Language $code must be selectable',
+        );
       }
 
       // Tap Hindi and verify selection updates
@@ -147,7 +152,7 @@ void main() {
       final hindiSemantics = t.getSemantics(
         find.byKey(const Key('profile_language_chip_hi')),
       );
-      expect(hindiSemantics.isSelected, isTrue);
+      expect(hindiSemantics.flagsCollection.isSelected, Tristate.isTrue);
 
       // Tap Telugu and verify selection updates
       await t.tap(find.byKey(const Key('profile_language_chip_te')));
@@ -155,7 +160,7 @@ void main() {
       final teluguSemantics = t.getSemantics(
         find.byKey(const Key('profile_language_chip_te')),
       );
-      expect(teluguSemantics.isSelected, isTrue);
+      expect(teluguSemantics.flagsCollection.isSelected, Tristate.isTrue);
     });
 
     testWidgets(
@@ -163,6 +168,7 @@ void main() {
       (t) async {
         await launch(t, complete: false);
         await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
         await t.pump();
         await t.tap(find.byKey(_continue));
         await t.pump();
@@ -194,6 +200,8 @@ void main() {
         await t.pump();
         await addHomeAddress(t);
         expect(find.text('Home \u00b7 Madhapur'), findsOneWidget);
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+        await t.pump();
         await t.tap(find.byKey(_continue));
         await t.pumpAndSettle();
 
@@ -212,6 +220,7 @@ void main() {
       await launch(t, complete: false);
       await t.enterText(find.byKey(_name), 'Priya Sharma');
       await t.enterText(find.byKey(_email), 'priya@example.com');
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
       await t.pump();
       await t.ensureVisible(find.byKey(const Key('profile_skip_address_btn')));
       await t.tap(find.byKey(const Key('profile_skip_address_btn')));
@@ -224,6 +233,7 @@ void main() {
     testWidgets('empty email shows "required"; Skip is blocked too', (t) async {
       await launch(t, complete: false);
       await t.enterText(find.byKey(_name), 'Priya Sharma');
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
       await t.pump();
       await t.ensureVisible(find.byKey(const Key('profile_skip_address_btn')));
       await t.tap(find.byKey(const Key('profile_skip_address_btn')));
@@ -267,6 +277,8 @@ void main() {
         await t.enterText(find.byKey(_email), 'priya@example.com');
         await t.pump();
         await addHomeAddress(t);
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+        await t.pump();
         await t.tap(find.byKey(_continue));
         await t.pumpAndSettle();
         expect(profiles.createCalls, 1);
@@ -290,6 +302,8 @@ void main() {
       await t.enterText(find.byKey(_email), 'priya@example.com');
       await t.pump();
       await addHomeAddress(t);
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+      await t.pump();
       await t.tap(find.byKey(_continue));
       await t.pumpAndSettle();
 
@@ -307,6 +321,8 @@ void main() {
       await t.enterText(find.byKey(_email), 'priya@example.com');
       await t.pump();
       await addHomeAddress(t);
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+      await t.pump();
       await t.tap(find.byKey(_continue));
       await t.pumpAndSettle();
 
@@ -327,6 +343,8 @@ void main() {
       await t.enterText(find.byKey(_email), 'priya@example.com');
       await t.pump();
       await addHomeAddress(t);
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+      await t.pump();
       await t.tap(find.byKey(_continue));
       await t.pump();
       await t.tap(find.byKey(_continue), warnIfMissed: false);
@@ -346,6 +364,8 @@ void main() {
       await t.enterText(find.byKey(_email), 'priya@example.com');
       await t.pump();
       await addHomeAddress(t);
+      await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+      await t.pump();
       await t.tap(find.byKey(_continue));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('nav_home')), findsOneWidget);

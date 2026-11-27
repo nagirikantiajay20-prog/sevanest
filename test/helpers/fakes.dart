@@ -465,8 +465,8 @@ const flowCatalogue = [
     ],
   ),
   ServiceCategory(
-    id: 'nanny',
-    name: 'Nanny',
+    id: 'babysitter',
+    name: 'Babysitter',
     description: 'Childcare at home',
     icon: Icons.child_care_outlined,
     engagements: _everyEngagement,

@@ -132,7 +132,7 @@ void main() {
       expect(env.addresses.lastInput?.longitude, 78.39);
     });
 
-    testWidgets('an area outside the service list is left for the picker', (
+    testWidgets('an area outside the service list keeps the GPS area name', (
       t,
     ) async {
       final env = await open(t);
@@ -152,7 +152,7 @@ void main() {
             .widget<TextField>(find.byKey(const Key('address_area_field')))
             .controller!
             .text,
-        '',
+        'Nowhere',
       );
     });
 

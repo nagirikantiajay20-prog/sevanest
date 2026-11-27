@@ -100,7 +100,7 @@ class _FavouritesScreenState extends ConsumerState<FavouritesScreen> {
 
     final showBack = widget.fromAccount || context.canPop();
 
-    Widget content = FindGlassPage(
+    final Widget content = FindGlassPage(
       title: l10n.favsTitle,
       subtitle: l10n.favsSubtitle,
       backLabel: showBack ? l10n.back : '',

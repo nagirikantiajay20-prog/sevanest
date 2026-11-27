@@ -748,7 +748,7 @@ void main() {
       await settle(t);
       await env.tapKey('account_history_btn');
       await settle(t);
-      expect(where(t), '/services/history');
+      expect(where(t), '/services/history?from=account');
       expect(k('history_card_c2'), findsOneWidget);
     });
   });
@@ -1045,7 +1045,7 @@ void main() {
         await settle(t);
         await env.tapKey('account_history_btn');
         await settle(t);
-        expect(where(t), '/services/history');
+        expect(where(t), '/services/history?from=account');
         expect(k('history_card_bk_2048'), findsOneWidget);
         expect(k('history_section_current'), findsOneWidget);
         expect(k('history_section_completed'), findsOneWidget);

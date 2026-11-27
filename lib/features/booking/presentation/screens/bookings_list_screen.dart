@@ -58,7 +58,7 @@ class _State extends ConsumerState<BookingsListScreen> {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(bookingListProvider.notifier);
     final showBack = widget.fromAccount || context.canPop();
-    Widget content = FindGlassPage(
+    final Widget content = FindGlassPage(
       title: l10n.bookingsTitle,
       backLabel: showBack ? l10n.back : '',
       onBack: showBack

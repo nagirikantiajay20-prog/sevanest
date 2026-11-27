@@ -1,6 +1,7 @@
 // WIDGET tests: both photo uploads (profile photo, address home photo) share `checkPhoto`.
 // Limits (JPEG/PNG, 5 MB) are provisional client rules until the backend confirms them.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,8 +15,15 @@ import 'package:sevanest_customer/features/customer_profile/presentation/widgets
 
 import '../../helpers/fakes.dart';
 
-Uint8List _png([int len = 64]) =>
-    Uint8List(len)..setAll(0, [0x89, 0x50, 0x4E, 0x47]);
+final _validPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
+Uint8List _png([int len = 0]) {
+  if (len <= _validPng.length) return Uint8List.fromList(_validPng);
+  return Uint8List(len)..setAll(0, _validPng);
+}
+
 final _gif = Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 1, 2]);
 const _timeout =
     "We're taking a little longer than expected. Please try again.";
@@ -41,7 +49,11 @@ class _Photos implements CustomerPhotoRepository {
 
 void main() {
   late _Photos repo;
-  setUp(() => repo = _Photos());
+  setUp(() {
+    repo = _Photos();
+    debugCaptureFraming = (_) async => null;
+    addTearDown(() => debugCaptureFraming = null);
+  });
 
   Future<void> pumpProfile(WidgetTester t) async {
     await t.pumpWidget(
@@ -60,12 +72,13 @@ void main() {
     await t.tap(find.byKey(const Key('profile_photo_btn')));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
-    await t.pump();
-    await t.pump();
+    await t.pumpAndSettle();
     final confirmFinder = find.byKey(const Key('profile_photo_confirm_btn'));
     if (confirmFinder.evaluate().isNotEmpty) {
       await t.tap(confirmFinder);
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump();
     }
   }
 
@@ -92,7 +105,10 @@ void main() {
         await pumpProfile(t);
         await t.tap(find.byKey(const Key('profile_photo_btn')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('profile_photo_size_hint')), findsOneWidget);
+        expect(
+          find.byKey(const Key('profile_photo_size_hint')),
+          findsOneWidget,
+        );
         expect(find.text('Max file size: 5 MB · JPEG or PNG'), findsOneWidget);
       },
     );
@@ -113,15 +129,27 @@ void main() {
         await t.pumpAndSettle();
 
         // Framing dialog appears in normal app path
-        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsOneWidget);
+        expect(
+          find.byKey(const Key('profile_photo_framing_dialog')),
+          findsOneWidget,
+        );
         expect(find.text('Adjust Profile Photo'), findsOneWidget);
-        expect(find.byKey(const Key('profile_photo_confirm_btn')), findsOneWidget);
-        expect(find.byKey(const Key('profile_photo_cancel_btn')), findsOneWidget);
+        expect(
+          find.byKey(const Key('profile_photo_confirm_btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('profile_photo_cancel_btn')),
+          findsOneWidget,
+        );
 
         // Cancelling dismisses dialog and does not upload
         await t.tap(find.byKey(const Key('profile_photo_cancel_btn')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsNothing);
+        expect(
+          find.byKey(const Key('profile_photo_framing_dialog')),
+          findsNothing,
+        );
         expect(repo.uploads, 0);
       },
     );
@@ -140,12 +168,18 @@ void main() {
         await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
         await t.pumpAndSettle();
 
-        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsOneWidget);
+        expect(
+          find.byKey(const Key('profile_photo_framing_dialog')),
+          findsOneWidget,
+        );
 
         // Confirm photo
         await t.tap(find.byKey(const Key('profile_photo_confirm_btn')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('profile_photo_framing_dialog')), findsNothing);
+        expect(
+          find.byKey(const Key('profile_photo_framing_dialog')),
+          findsNothing,
+        );
         expect(repo.uploads, 1);
       },
     );

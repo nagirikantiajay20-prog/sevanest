@@ -4788,4 +4788,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get wcPreServiceBody =>
       'A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.';
+
+  @override
+  String get other => 'Other';
+
+  @override
+  String get fixErrors => 'Please check the fields above.';
 }

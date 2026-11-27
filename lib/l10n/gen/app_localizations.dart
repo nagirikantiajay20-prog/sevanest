@@ -8667,6 +8667,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.'**
   String get wcPreServiceBody;
+
+  /// No description provided for @other.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get other;
+
+  /// No description provided for @fixErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the fields above.'**
+  String get fixErrors;
 }
 
 class _AppLocalizationsDelegate

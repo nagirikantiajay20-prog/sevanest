@@ -24,11 +24,6 @@ class EngagementScreen extends ConsumerStatefulWidget {
 class _EngagementScreenState extends ConsumerState<EngagementScreen> {
   bool _checked = false;
 
-  /// "Change" service: the draft may lose its engagement, which is then re-picked on this screen.
-  Future<void> _changeService() async {
-    await context.push<Object?>('${Routes.discoverCategory}?edit=true');
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -121,9 +116,7 @@ class _EngagementScreenState extends ConsumerState<EngagementScreen> {
                 name: category.name,
                 photo: AppPhotos.forService('${category.id} ${category.name}'),
                 icon: category.icon,
-                semanticLabel: '${l10n.discoverChange}: ${category.name}',
-                changeKey: const Key('discover_change_service'),
-                onChange: _changeService,
+                semanticLabel: category.name,
               ),
             ),
           const SizedBox(height: 16),

@@ -11,7 +11,8 @@ import 'package:sevanest_customer/features/service_discovery/presentation/provid
 const otherServiceCategory = ServiceCategory(
   id: 'other',
   name: 'Others',
-  description: 'Need an unlisted service? Tap to specify your custom requirement.',
+  description:
+      'Need an unlisted service? Tap to specify your custom requirement.',
   icon: Icons.more_horiz_rounded,
   engagements: [
     EngagementOption(EngagementType.fullTime),
@@ -29,13 +30,13 @@ final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
       : CatalogRepositoryMock(() => ref.read(mockApiProvider));
 });
 
-/// `GET /catalog/categories`. Ensures "Others" option is present (BUG-CUST-014).
+/// `GET /catalog/categories`. Ensures "Others" option is present when catalog has services (BUG-CUST-014).
 final categoriesProvider = FutureProvider.autoDispose<List<ServiceCategory>>((
   ref,
 ) async {
   ref.watch(mockApiProvider);
   final raw = await ref.read(catalogRepositoryProvider).categories();
-  if (raw.any((c) => c.id == 'other')) return raw;
+  if (raw.isEmpty || raw.any((c) => c.id == 'other')) return raw;
   return [...raw, otherServiceCategory];
 });
 

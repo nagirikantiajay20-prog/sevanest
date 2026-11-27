@@ -250,11 +250,12 @@ void main() {
       'BUG-CUST-015: Babysitter promo CTA maps to babysitter service category and opens step 2',
       (t) async {
         final c = await launch(t);
-        // Scroll to promo carousel
-        await t.scrollUntilVisible(
+        await t.ensureVisible(find.byKey(const Key('home_promo_carousel')));
+        await t.pumpAndSettle();
+        await t.dragUntilVisible(
           find.text('Find a babysitter'),
-          300,
-          scrollable: find.byType(Scrollable).first,
+          find.byKey(const Key('home_promo_carousel')),
+          const Offset(-300, 0),
         );
         await t.pumpAndSettle();
         await t.tap(find.text('Find a babysitter'));

@@ -533,8 +533,8 @@ Future<bool> showDiscoverDiscard(
   return yes ?? false;
 }
 
-/// "Your choice so far" strip under the header: the chosen service as a photo, caption and name,
-/// with a pencil to change it. A soft sheen sweeps across it.
+/// "Your choice so far" strip under the header: read-only summary of the chosen service
+/// (BUG-CUST-005). A soft sheen sweeps across it.
 class ServiceTicket extends StatelessWidget {
   const ServiceTicket({
     required this.caption,
@@ -542,8 +542,6 @@ class ServiceTicket extends StatelessWidget {
     required this.photo,
     required this.icon,
     required this.semanticLabel,
-    required this.onChange,
-    this.changeKey,
     super.key,
   });
 
@@ -552,8 +550,6 @@ class ServiceTicket extends StatelessWidget {
   final String? photo;
   final IconData icon;
   final String semanticLabel;
-  final VoidCallback onChange;
-  final Key? changeKey;
 
   @override
   Widget build(BuildContext context) {
@@ -597,94 +593,70 @@ class ServiceTicket extends StatelessWidget {
             ),
           ),
           Semantics(
-            button: true,
             label: semanticLabel,
             excludeSemantics: true,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: changeKey,
-                onTap: onChange,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.pillActive,
-                            border: Border.all(
-                              color: AppColors.surface,
-                              width: 2,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 14, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.pillActive,
+                        border: Border.all(color: AppColors.surface, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: dsNavy.withValues(alpha: 0.18),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: photo == null
+                          ? Icon(icon, size: 22, color: AppColors.teal)
+                          : Image.asset(
+                              photo!,
+                              fit: BoxFit.cover,
+                              cacheWidth: 140,
+                              errorBuilder: (_, _, _) =>
+                                  Icon(icon, color: AppColors.teal),
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: dsNavy.withValues(alpha: 0.18),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: photo == null
-                              ? Icon(icon, size: 22, color: AppColors.teal)
-                              : Image.asset(
-                                  photo!,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 140,
-                                  errorBuilder: (_, _, _) =>
-                                      Icon(icon, color: AppColors.teal),
-                                ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                caption,
-                                style: AppText.body.copyWith(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.6,
-                                  height: 1.2,
-                                  color: dsMuted,
-                                ),
-                              ),
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.body.copyWith(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.25,
-                                  color: dsNavy,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.teal.withValues(alpha: 0.12),
-                          ),
-                          child: const Icon(
-                            Icons.edit_outlined,
-                            size: 14,
-                            color: AppColors.teal,
-                          ),
-                        ),
-                      ],
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            caption,
+                            style: AppText.body.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.6,
+                              height: 1.2,
+                              color: dsMuted,
+                            ),
+                          ),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              height: 1.25,
+                              color: dsNavy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

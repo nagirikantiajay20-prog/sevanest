@@ -410,6 +410,8 @@ void main() {
         );
         await t.pump();
         await addHomeAddress(t);
+        await t.tap(find.byKey(const Key('profile_age_confirm_checkbox')));
+        await t.pump();
         await t.tap(find.byKey(const Key('profile_continue_btn')));
         await t.pumpAndSettle();
 
@@ -527,6 +529,8 @@ void main() {
         expect(sw.onChanged, isNotNull);
 
         // Tapping it informs the user via notice snackbar
+        await t.ensureVisible(find.byKey(const Key('address_default_switch')));
+        await t.pump();
         await t.tap(find.byKey(const Key('address_default_switch')));
         await t.pump();
         expect(
@@ -539,19 +543,29 @@ void main() {
     testWidgets(
       'Address preset chips and conditional custom label field (BUG-CUST-010, BUG-CUST-011)',
       (t) async {
+        addresses.items = [_home];
         await launch(t);
         await openList(t);
         await t.tap(find.byKey(const Key('addresses_add_btn')));
         await t.pumpAndSettle();
 
         // Preset chips are displayed including corrected "Parent's Home" and "Other"
-        expect(find.byKey(const Key('address_label_chip_Home')), findsOneWidget);
+        expect(
+          find.byKey(const Key('address_label_chip_Home')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const Key("address_label_chip_Parent's Home")),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('address_label_chip_Office')), findsOneWidget);
-        expect(find.byKey(const Key('address_label_chip_Other')), findsOneWidget);
+        expect(
+          find.byKey(const Key('address_label_chip_Office')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('address_label_chip_Other')),
+          findsOneWidget,
+        );
 
         // Custom label text field is initially hidden
         expect(find.byKey(const Key('address_label_field')), findsNothing);

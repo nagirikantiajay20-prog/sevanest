@@ -189,40 +189,49 @@ void main() {
       },
     );
 
-    testWidgets('search-first: empty, focused, filters, no result, cleared', (
-      t,
-    ) async {
-      await launch(t);
-      await t.tap(find.byKey(const Key('home_find_worker_btn')));
-      await t.pumpAndSettle();
-      const field = Key('discover_search_field');
-      const cook = Key('discover_category_tile_cook');
-      expect(find.byKey(cook), findsNothing);
-      expect(
-        t.widget<TextField>(find.byKey(field)).focusNode!.hasFocus,
-        isTrue,
-      );
+    testWidgets(
+      'search-first: shows all, focused, filters, no result, cleared',
+      (t) async {
+        await launch(t);
+        await t.tap(find.byKey(const Key('home_find_worker_btn')));
+        await t.pumpAndSettle();
+        const field = Key('discover_search_field');
+        const cook = Key('discover_category_tile_cook');
+        expect(find.byKey(cook), findsOneWidget);
+        expect(
+          t.widget<TextField>(find.byKey(field)).focusNode!.hasFocus,
+          isTrue,
+        );
 
-      await t.enterText(find.byKey(field), 'cook');
-      await t.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(cook), findsNothing); // still inside the debounce
-      await t.pump(const Duration(milliseconds: 300));
-      await t.pumpAndSettle();
-      expect(find.byKey(cook), findsOneWidget);
+        await t.enterText(find.byKey(field), 'cook');
+        await t.pump(const Duration(milliseconds: 100));
+        expect(
+          find.byKey(const Key('discover_category_tile_maid')),
+          findsOneWidget,
+        ); // still inside the debounce
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.byKey(cook), findsOneWidget);
+        expect(
+          find.byKey(const Key('discover_category_tile_maid')),
+          findsNothing,
+        );
 
-      await t.enterText(find.byKey(field), 'xyz');
-      await t.pump(const Duration(milliseconds: 400));
-      await t.pumpAndSettle();
-      expect(
-        find.text('No services found. Try another search.'),
-        findsOneWidget,
-      );
+        await t.enterText(find.byKey(field), 'xyz');
+        await t.pump(const Duration(milliseconds: 400));
+        await t.pumpAndSettle();
+        expect(
+          find.text('No services found. Try another search.'),
+          findsOneWidget,
+        );
 
-      await t.enterText(find.byKey(field), '');
-      await t.pump();
-      expect(find.byKey(cook), findsNothing);
-      expect(find.byKey(const Key('discover_no_result')), findsNothing);
-    });
+        await t.enterText(find.byKey(field), '');
+        await t.pump(const Duration(milliseconds: 400));
+        await t.pumpAndSettle();
+        expect(find.byKey(cook), findsOneWidget);
+        expect(find.byKey(const Key('discover_no_result')), findsNothing);
+      },
+    );
 
     testWidgets('search-first: Home label reads YOUR SPOT', (t) async {
       await launch(t);
@@ -269,14 +278,22 @@ void main() {
       (t) async {
         await launch(t);
         // Open with search=true (as Home search bar does)
-        GoRouter.of(t.element(find.byType(Scaffold).first)).push(
-          '/discover/category?search=true',
+        unawaited(
+          GoRouter.of(
+            t.element(find.byType(Scaffold).first),
+          ).push<Object?>('/discover/category?search=true'),
         );
         await t.pumpAndSettle();
 
         // Services are visible even before user types
-        expect(find.byKey(const Key('discover_category_tile_cook')), findsOneWidget);
-        expect(find.byKey(const Key('discover_category_tile_maid')), findsOneWidget);
+        expect(
+          find.byKey(const Key('discover_category_tile_cook')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('discover_category_tile_maid')),
+          findsOneWidget,
+        );
       },
     );
 
@@ -288,7 +305,7 @@ void main() {
 
         // Pick Cook and advance to engagement
         await tapKey(t, 'discover_category_tile_cook');
-        await next(t);
+        await tapKey(t, 'discover_next_btn');
         expect(where(t), '/discover/engagement');
 
         // Verify no redundant edit pencil controls are present in choices display
@@ -296,7 +313,7 @@ void main() {
         expect(find.byKey(const Key('discover_change_service')), findsNothing);
 
         // Standard back returns to category and preserves previously selected service
-        await back(t);
+        await tapKey(t, 'app_back_btn');
         expect(where(t), '/discover/category');
         expect(container.read(requirementDraftProvider).serviceId, 'cook');
       },
@@ -308,7 +325,12 @@ void main() {
         await launch(t);
         await start(t);
 
-        // Others category is available in list
+        // Others category is available in list (scroll down if needed)
+        await t.scrollUntilVisible(
+          find.byKey(const Key('discover_category_tile_other')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(
           find.byKey(const Key('discover_category_tile_other')),
           findsOneWidget,
@@ -330,7 +352,10 @@ void main() {
         expect(nextEnabled(t), isFalse);
 
         // Entering valid text enables continue
-        await t.enterText(descField, 'Specialized elder rehabilitation support');
+        await t.enterText(
+          descField,
+          'Specialized elder rehabilitation support',
+        );
         await t.pump();
         expect(nextEnabled(t), isTrue);
         expect(
@@ -339,11 +364,11 @@ void main() {
         );
 
         // Advance to Step 2
-        await next(t);
+        await tapKey(t, 'discover_next_btn');
         expect(where(t), '/discover/engagement');
 
         // Back navigation to Step 1 preserves the entered description
-        await back(t);
+        await tapKey(t, 'app_back_btn');
         expect(where(t), '/discover/category');
         expect(
           container.read(requirementDraftProvider).customServiceDescription,
@@ -481,16 +506,11 @@ void main() {
       await launch(t);
       await toEngagement(t);
       await tapKey(t, 'discover_engagement_partTime');
-      await t.drag(find.byType(ListView), const Offset(0, 600));
-      await t.pumpAndSettle();
-      await tapKey(t, 'discover_change_service');
+      await tapKey(t, 'app_back_btn');
       expect(where(t), '/discover/category');
       await tapKey(t, 'discover_category_tile_maid');
       expect(container.read(requirementDraftProvider).engagement, isNull);
-      await tapKey(
-        t,
-        'discover_next_btn',
-      ); // edit mode: returns instead of pushing
+      await tapKey(t, 'discover_next_btn');
       expect(where(t), '/discover/engagement');
       expect(find.text('Cook'), findsNothing);
       expect(find.text('Maid'), findsOneWidget);
@@ -705,12 +725,12 @@ void main() {
       expect(where(t), '/discover/location');
     });
 
-    testWidgets('Change engagement opens edit mode and Continue returns', (
+    testWidgets('Back to engagement updates the choice and Continue returns', (
       t,
     ) async {
       await launch(t);
       await toLocation(t);
-      await tapKey(t, 'discover_change_engagement');
+      await tapKey(t, 'app_back_btn');
       expect(where(t), '/discover/engagement');
       await tapKey(t, 'discover_engagement_daily');
       await tapKey(t, 'discover_next_btn');
