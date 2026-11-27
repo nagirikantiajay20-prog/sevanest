@@ -10,6 +10,7 @@ import 'package:sevanest_customer/features/customer_profile/domain/customer_prof
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/screens/account_deletion_screen.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/screens/legal_unavailable_screen.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/widgets/account_parts.dart';
 import 'package:sevanest_customer/features/notifications/domain/push_service.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/push_providers.dart';
@@ -73,19 +74,14 @@ class AccountScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String? url,
+    String title,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final unavailable = AppLocalizations.of(context).accountLegalUnavailable;
+    final navigator = Navigator.of(context);
     final opened = url != null && await ref.read(openInAppBrowserProvider)(url);
     if (!opened) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            key: const Key('account_legal_unavailable'),
-            content: Text(unavailable),
-          ),
-        );
+      await navigator.push<void>(
+        MaterialPageRoute(builder: (_) => LegalUnavailableScreen(title: title)),
+      );
     }
   }
 
@@ -227,13 +223,23 @@ class AccountScreen extends ConsumerWidget {
                 'account_terms_btn',
                 Icons.description_outlined,
                 l10n.accountTerms,
-                () => _openLegal(context, ref, config?.termsUrl),
+                () => _openLegal(
+                  context,
+                  ref,
+                  config?.termsUrl,
+                  l10n.accountTerms,
+                ),
               ),
               row(
                 'account_privacy_btn',
                 Icons.shield_outlined,
                 l10n.accountPrivacy,
-                () => _openLegal(context, ref, config?.privacyUrl),
+                () => _openLegal(
+                  context,
+                  ref,
+                  config?.privacyUrl,
+                  l10n.accountPrivacy,
+                ),
               ),
               row(
                 'account_about_btn',

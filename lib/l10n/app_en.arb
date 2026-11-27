@@ -21,7 +21,13 @@
   "errorNotFound": "We couldn't find that. It may have been removed. Go back and try again.",
   "errorRateLimited": "You're trying too fast. Please wait a moment and try again.",
   "errorRateLimitedIn": "You're trying too fast. Please try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.",
-  "@errorRateLimitedIn": {"placeholders": {"seconds": {"type": "int"}}},
+  "@errorRateLimitedIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "errorForbidden": "You don't have access to this.",
   "errorServer": "Our servers are having trouble. Please try again shortly.",
   "staleBanner": "Showing earlier data. Couldn't refresh.",
@@ -216,7 +222,6 @@
   "profileAddAddressTitle": "Add your home address",
   "profileAddAddressSub": "So we can show workers near you.",
   "profileAddressRequired": "Please add your home address to continue.",
-  "skipForNow": "Skip for now",
   "deleteAddress": "Delete address",
   "deleteConfirmTitle": "Delete this address?",
   "deleteConfirmBody": "We will schedule your account and data for deletion. You can cancel the request until it is processed.",
@@ -1211,7 +1216,14 @@
   },
   "bookingPayPaid": "Paid",
   "bookingPayUnpaid": "Unpaid",
-"bookingPayNowAmount": "Pay {amount} now",  "@bookingPayNowAmount": {    "placeholders": {      "amount": {        "type": "String"      }    }  },
+  "bookingPayNowAmount": "Pay {amount} now",
+  "@bookingPayNowAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "bookingPayBannerTitle": "Payment pending",
   "bookingPayBannerBody": "Pay the booking fee to lock it in",
   "bookingHeadPay": "One step left",
@@ -2299,7 +2311,11 @@
   "interviewsTabEmpty": "Nothing here yet",
   "ratingHow": "How was {name}?",
   "@ratingHow": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "ratingWord1": "Poor",
   "ratingWord2": "Fair",
@@ -2314,7 +2330,11 @@
   "repChooseWorkerTitle": "Choose a worker",
   "repBannerReadyFor": "Pick one to replace {name}.",
   "@repBannerReadyFor": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "hintOptional": "(optional)",
   "hintRequired": "(required)",
@@ -2330,7 +2350,16 @@
   "pushDiagIdle": "Tap “Send test push” to check every step from this device to FCM and back.",
   "pushDiagOk": "FCM working end to end",
   "pushDiagFailedAt": "Failed at: {step} [{source}]",
-  "@pushDiagFailedAt": { "placeholders": { "step": { "type": "String" }, "source": { "type": "String" } } },
+  "@pushDiagFailedAt": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "pushDiagSrcFlutter": "FLUTTER/DEVICE",
   "pushDiagSrcNetwork": "NETWORK",
   "pushDiagSrcBackend": "BACKEND",
@@ -2345,5 +2374,23 @@
   "pushDiagStepRegister": "Backend registration",
   "pushDiagStepTrigger": "Trigger test push",
   "pushDiagStepDelivery": "Delivery",
-  "pushDiagStepAck": "Ack"
+  "pushDiagStepAck": "Ack",
+  "wcReasonsError": "We couldn't load the reasons.",
+  "wcReasonsEmpty": "No reasons are available right now. Please try again later.",
+  "wcDescTitle": "Describe what happened",
+  "wcDescHint": "What happened?",
+  "wcErrReasonDisabled": "That reason is no longer available. Please choose another.",
+  "wcErrNotEligible": "A replacement isn't available for this booking right now.",
+  "wcErrKeyReused": "This request changed since it was first sent. Please review it and send it again.",
+  "wcErrInProgress": "Your request is still being processed. Please wait a moment.",
+  "wcErrUncertain": "We couldn't confirm whether your request went through. We're checking its latest status, so please don't send it again yet.",
+  "wcFindTitle": "Find another worker",
+  "wcFindBody": "Tell us why this worker wasn't the right fit. This booking will be closed and a new request opened for our team to match a different worker.",
+  "wcFindPrivacy": "Your reason and notes are for our team only. The previous worker won't see them.",
+  "wcFindSubmit": "Find another worker",
+  "wcFindDoneTitle": "New request created",
+  "wcFindDoneBody": "Your earlier booking is closed and its history is kept. Our team will match a new worker.",
+  "wcFindOpenNew": "Open new request",
+  "wcPreServiceTitle": "Changing the worker before service starts",
+  "wcPreServiceBody": "A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial."
 }

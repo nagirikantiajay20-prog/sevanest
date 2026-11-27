@@ -25,31 +25,6 @@ ReplacementStatus replacementStatusFrom(Object? code) =>
 bool replacementIsOpen(ReplacementStatus s) =>
     s == ReplacementStatus.requested || s == ReplacementStatus.approved;
 
-/// The reasons of design screen 25. The backend takes free text (`reason`, max 1000) and defines no
-/// list (Q-54, BACKEND_REQUESTS 37), so the English [text] is what staff read.
-enum ReplacementReason {
-  notOnTime('Not arriving on time'),
-  frequentAbsences('Frequent absences'),
-  workQuality('Work quality is not good'),
-  behaviour('Behaviour concern'),
-  scheduleChanged('Schedule no longer suits'),
-  workerLeft("Worker left or can't continue"),
-  safety('Safety or trust concern'),
-  other('Other');
-
-  const ReplacementReason(this.text);
-  final String text;
-
-  /// Null when the stored text is the customer's own words (an older or free-text request).
-  static ReplacementReason? fromText(String text) {
-    final t = text.trim().toLowerCase();
-    for (final r in values) {
-      if (r.text.toLowerCase() == t) return r;
-    }
-    return null;
-  }
-}
-
 /// Who made a timeline entry (`actor`). Staff are never named to the customer.
 enum ReplacementActor { customer, staff, system, unknown }
 
@@ -95,9 +70,10 @@ class Replacement {
     required this.bookingId,
     required this.status,
     required this.reason,
+    this.reasonCode,
     this.notes,
     this.neededFrom,
-    this.decisionRemarks,
+    this.decisionMessage,
     this.replacementBookingId,
     this.createdAt,
     this.decidedAt,
@@ -109,11 +85,16 @@ class Replacement {
   final String bookingId;
   final ReplacementStatus status;
   final String reason;
+
+  /// Stable `reasonCode`; null only for a response that lacks it.
+  final String? reasonCode;
   final String? notes;
 
   /// `neededFrom` (`YYYY-MM-DD`): informational only, never changes the replacement booking.
   final String? neededFrom;
-  final String? decisionRemarks;
+
+  /// Customer-facing `decisionMessage`; internal staff remarks are never returned to customers.
+  final String? decisionMessage;
   final String? replacementBookingId;
   final DateTime? createdAt;
   final DateTime? decidedAt;
@@ -156,9 +137,10 @@ class Replacement {
       bookingId: '${j['bookingId']}',
       status: replacementStatusFrom(j['status']),
       reason: s(j['reason']) ?? '',
+      reasonCode: s(j['reasonCode']),
       notes: s(j['notes']),
       neededFrom: s(j['neededFrom']),
-      decisionRemarks: s(j['decisionRemarks']),
+      decisionMessage: s(j['decisionMessage']),
       replacementBookingId: s(j['replacementBookingId']),
       createdAt: d(j['createdAt']),
       decidedAt: d(j['decidedAt']),
@@ -215,13 +197,14 @@ class ChainEntry {
   }
 }
 
-/// `/replacement-requests` of the deployed backend (docs/backend_openapi_2026-10-13.json).
+/// `/replacement-requests` of the deployed backend (docs/openapi.json).
 abstract interface class ReplacementRepository {
   /// `POST /replacement-requests`. One key per form: repeating it returns the first request.
   /// 404 `BOOKING_NOT_FOUND`, 422 `REPLACEMENT_NOT_ELIGIBLE`, 409 `REPLACEMENT_ALREADY_OPEN`.
   Future<Replacement> create({
     required String bookingId,
-    required String reason,
+    required String reasonCode,
+    String? reason,
     String? notes,
     String? neededFrom,
     required String idempotencyKey,

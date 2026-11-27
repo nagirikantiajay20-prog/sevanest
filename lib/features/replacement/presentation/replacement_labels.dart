@@ -21,21 +21,3 @@ SnBadgeTone replacementStatusTone(ReplacementStatus s) => switch (s) {
   ReplacementStatus.cancelled ||
   ReplacementStatus.unknown => SnBadgeTone.neutral,
 };
-
-String replacementReasonLabel(AppLocalizations l, ReplacementReason r) =>
-    switch (r) {
-      ReplacementReason.notOnTime => l.repReasonNotOnTime,
-      ReplacementReason.frequentAbsences => l.repReasonFrequentAbsences,
-      ReplacementReason.workQuality => l.repReasonWorkQuality,
-      ReplacementReason.behaviour => l.repReasonBehaviour,
-      ReplacementReason.scheduleChanged => l.repReasonScheduleChanged,
-      ReplacementReason.workerLeft => l.repReasonWorkerLeft,
-      ReplacementReason.safety => l.repReasonSafety,
-      ReplacementReason.other => l.repReasonOther,
-    };
-
-/// A reason the app sent shows in the customer's language; their own words show as written.
-String replacementReasonText(AppLocalizations l, String stored) {
-  final r = ReplacementReason.fromText(stored);
-  return r == null ? stored : replacementReasonLabel(l, r);
-}

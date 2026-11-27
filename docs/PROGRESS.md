@@ -133,3 +133,8 @@ Not verified (at the time of this note; later live runs are in steps 3.1, 3.2, 7
 - Accessibility: 1.3x text checks added for the discovery steps (service, engagement, location, timing, review), new address, new ticket, replacement request and interview request. Found and fixed a category-tile overflow (grid ratio now follows the text scale). Not yet covered at 1.3: OTP, budget, start date, confirm worker. TalkBack / VoiceOver and contrast need a device.
 - Quality gate (2026-10-22): `dart format` clean, `flutter analyze` clean, 981 tests passed, 12 live skipped.
 - Known limitations: no device run (FCM delivery, Razorpay SDK, iOS build, release keystore); live backend checks need a staging test number and OTP and were not run; `integration_test/` is empty; `Colors.white` / `transparent` still used directly; Firebase files untracked; features without backend support stay unbuilt (see BACKEND_REQUESTS).
+
+## 2026-11-09 final-gap pass
+- Terms / Privacy fallback: with no URL (or one that cannot open) Account now opens `LegalUnavailableScreen` (title, "Not available yet", Contact support), no invented legal text. Tests in `account_screen_test.dart`.
+- Worker reviews empty state and 1.3x checks (OTP, budget, start date, confirm worker) already exist in `test/features/text_scale_coverage_test.dart`; the older "not covered" notes above are stale.
+- Replacement / Find another coverage: see docs/WORKER_CHANGE_AND_REPLACEMENT_IMPLEMENTATION.md 9.1.

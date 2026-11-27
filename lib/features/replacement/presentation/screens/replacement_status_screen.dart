@@ -478,7 +478,7 @@ class _State extends ConsumerState<ReplacementStatusScreen>
                 style: line.copyWith(fontWeight: FontWeight.w800),
               ),
               Text(
-                replacementReasonText(l10n, r.reason),
+                r.reason,
                 key: const Key('replacement_reason_value'),
                 style: line,
               ),
@@ -489,14 +489,14 @@ class _State extends ConsumerState<ReplacementStatusScreen>
               padding: const EdgeInsets.only(top: 8),
               child: Text(r.notes!, style: line),
             ),
-          if (r.decisionRemarks != null) ...[
+          if (r.decisionMessage != null) ...[
             const SizedBox(height: 8),
             Text(
               l10n.repTeamNote,
               style: AppText.body.copyWith(fontSize: 13, color: dsMuted),
             ),
             Text(
-              r.decisionRemarks!,
+              r.decisionMessage!,
               key: const Key('replacement_team_note'),
               style: line,
             ),

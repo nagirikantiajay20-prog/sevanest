@@ -4724,4 +4724,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pushDiagStepAck => 'Ack';
+
+  @override
+  String get wcReasonsError => 'We couldn\'t load the reasons.';
+
+  @override
+  String get wcReasonsEmpty =>
+      'No reasons are available right now. Please try again later.';
+
+  @override
+  String get wcDescTitle => 'Describe what happened';
+
+  @override
+  String get wcDescHint => 'What happened?';
+
+  @override
+  String get wcErrReasonDisabled =>
+      'That reason is no longer available. Please choose another.';
+
+  @override
+  String get wcErrNotEligible =>
+      'A replacement isn\'t available for this booking right now.';
+
+  @override
+  String get wcErrKeyReused =>
+      'This request changed since it was first sent. Please review it and send it again.';
+
+  @override
+  String get wcErrInProgress =>
+      'Your request is still being processed. Please wait a moment.';
+
+  @override
+  String get wcErrUncertain =>
+      'We couldn\'t confirm whether your request went through. We\'re checking its latest status, so please don\'t send it again yet.';
+
+  @override
+  String get wcFindTitle => 'Find another worker';
+
+  @override
+  String get wcFindBody =>
+      'Tell us why this worker wasn\'t the right fit. This booking will be closed and a new request opened for our team to match a different worker.';
+
+  @override
+  String get wcFindPrivacy =>
+      'Your reason and notes are for our team only. The previous worker won\'t see them.';
+
+  @override
+  String get wcFindSubmit => 'Find another worker';
+
+  @override
+  String get wcFindDoneTitle => 'New request created';
+
+  @override
+  String get wcFindDoneBody =>
+      'Your earlier booking is closed and its history is kept. Our team will match a new worker.';
+
+  @override
+  String get wcFindOpenNew => 'Open new request';
+
+  @override
+  String get wcPreServiceTitle => 'Changing the worker before service starts';
+
+  @override
+  String get wcPreServiceBody =>
+      'A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.';
 }

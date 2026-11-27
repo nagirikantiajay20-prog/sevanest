@@ -943,7 +943,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressLabelHint.
   ///
   /// In en, this message translates to:
-  /// **'Home, Parents\' home'**
+  /// **'Home, Parent\'s Home'**
   String get addressLabelHint;
 
   /// No description provided for @houseLabel.
@@ -1951,7 +1951,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressLabelParents.
   ///
   /// In en, this message translates to:
-  /// **'Parents\' home'**
+  /// **'Parent\'s Home'**
   String get addressLabelParents;
 
   /// No description provided for @addressLabelOffice.
@@ -6424,14 +6424,20 @@ abstract class AppLocalizations {
   /// **'Choose a category'**
   String get tkNewCategoryHint;
 
+  /// No description provided for @tkNewOtherReasonLabel.
+  ///
   /// In en, this message translates to:
   /// **'Other Help Reason'**
   String get tkNewOtherReasonLabel;
 
+  /// No description provided for @tkNewOtherReasonHint.
+  ///
   /// In en, this message translates to:
   /// **'Specify reason or help topic'**
   String get tkNewOtherReasonHint;
 
+  /// No description provided for @tkNewBookingRequiredHint.
+  ///
   /// In en, this message translates to:
   /// **'Please link a booking to report a booking issue.'**
   String get tkNewBookingRequiredHint;
@@ -8553,6 +8559,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ack'**
   String get pushDiagStepAck;
+
+  /// No description provided for @wcReasonsError.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load the reasons.'**
+  String get wcReasonsError;
+
+  /// No description provided for @wcReasonsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reasons are available right now. Please try again later.'**
+  String get wcReasonsEmpty;
+
+  /// No description provided for @wcDescTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened'**
+  String get wcDescTitle;
+
+  /// No description provided for @wcDescHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened?'**
+  String get wcDescHint;
+
+  /// No description provided for @wcErrReasonDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'That reason is no longer available. Please choose another.'**
+  String get wcErrReasonDisabled;
+
+  /// No description provided for @wcErrNotEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'A replacement isn\'t available for this booking right now.'**
+  String get wcErrNotEligible;
+
+  /// No description provided for @wcErrKeyReused.
+  ///
+  /// In en, this message translates to:
+  /// **'This request changed since it was first sent. Please review it and send it again.'**
+  String get wcErrKeyReused;
+
+  /// No description provided for @wcErrInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request is still being processed. Please wait a moment.'**
+  String get wcErrInProgress;
+
+  /// No description provided for @wcErrUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether your request went through. We\'re checking its latest status, so please don\'t send it again yet.'**
+  String get wcErrUncertain;
+
+  /// No description provided for @wcFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find another worker'**
+  String get wcFindTitle;
+
+  /// No description provided for @wcFindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us why this worker wasn\'t the right fit. This booking will be closed and a new request opened for our team to match a different worker.'**
+  String get wcFindBody;
+
+  /// No description provided for @wcFindPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reason and notes are for our team only. The previous worker won\'t see them.'**
+  String get wcFindPrivacy;
+
+  /// No description provided for @wcFindSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Find another worker'**
+  String get wcFindSubmit;
+
+  /// No description provided for @wcFindDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New request created'**
+  String get wcFindDoneTitle;
+
+  /// No description provided for @wcFindDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earlier booking is closed and its history is kept. Our team will match a new worker.'**
+  String get wcFindDoneBody;
+
+  /// No description provided for @wcFindOpenNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Open new request'**
+  String get wcFindOpenNew;
+
+  /// No description provided for @wcPreServiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the worker before service starts'**
+  String get wcPreServiceTitle;
+
+  /// No description provided for @wcPreServiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.'**
+  String get wcPreServiceBody;
 }
 
 class _AppLocalizationsDelegate

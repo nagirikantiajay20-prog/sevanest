@@ -8,6 +8,7 @@ import 'package:sevanest_customer/features/customer_profile/domain/customer_prof
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/screens/account_screen.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/screens/legal_unavailable_screen.dart';
 import 'package:sevanest_customer/features/notifications/domain/push_service.dart';
 
 import '../../helpers/discover_harness.dart';
@@ -253,7 +254,7 @@ void main() {
         ],
       );
       await t.tap(k('account_terms_btn'));
-      await t.pump();
+      await t.pumpAndSettle(); // the page slides in
       expect(k('account_legal_unavailable'), findsOneWidget);
       expect(opened, isEmpty);
     });
@@ -275,9 +276,75 @@ void main() {
         ],
       );
       await t.tap(k('account_terms_btn'));
-      await t.pump();
+      await t.pumpAndSettle();
       expect(k('account_legal_unavailable'), findsOneWidget);
       expect(opened, isEmpty);
+    });
+
+    testWidgets('no URL: a page titled like the row, never invented text', (
+      t,
+    ) async {
+      await open(t);
+      for (final (btn, title) in [
+        ('account_terms_btn', 'Terms of Service'),
+        ('account_privacy_btn', 'Privacy Policy'),
+      ]) {
+        await t.tap(k(btn));
+        await t.pumpAndSettle();
+        expect(k('account_legal_unavailable'), findsOneWidget, reason: btn);
+        expect(
+          find.descendant(
+            of: find.byType(LegalUnavailableScreen),
+            matching: find.text(title),
+          ),
+          findsOneWidget,
+          reason: btn,
+        );
+        await t.pageBack();
+        await t.pumpAndSettle();
+        expect(k('account_legal_unavailable'), findsNothing);
+      }
+    });
+
+    testWidgets('a URL that cannot be opened shows the same page', (t) async {
+      await open(
+        t,
+        overrides: [
+          accountConfigProvider.overrideWith(
+            (ref) async =>
+                const AccountConfig(termsUrl: 'https://example.test/terms'),
+          ),
+          openInAppBrowserProvider.overrideWithValue((u) async => false),
+        ],
+      );
+      await t.tap(k('account_terms_btn'));
+      await t.pumpAndSettle();
+      expect(k('account_legal_unavailable'), findsOneWidget);
+    });
+
+    testWidgets('the page at text scale 1.3: no overflow, button >= 44 dp', (
+      t,
+    ) async {
+      t.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(t);
+      await t.tap(k('account_privacy_btn'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(
+        t.getSize(k('legal_unavailable_support_btn')).height,
+        greaterThanOrEqualTo(44),
+      );
+    });
+
+    testWidgets('the page offers Contact support', (t) async {
+      final env = await open(t);
+      await t.tap(k('account_terms_btn'));
+      await t.pumpAndSettle();
+      await t.tap(k('legal_unavailable_support_btn'));
+      await t.pumpAndSettle();
+      expect(env.where, '/support');
+      expect(k('account_legal_unavailable'), findsNothing);
     });
 
     testWidgets('URLs from /app-config open in the in-app browser', (t) async {

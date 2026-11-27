@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/replacement/data/replacement_repository_mock.dart';
 import 'package:sevanest_customer/features/replacement/domain/replacement.dart';
@@ -46,6 +47,7 @@ class _Rep implements ReplacementRepository {
   var getCalls = 0;
   final createKeys = <String>[];
   final selectKeys = <String>[];
+  String? lastCode;
   String? lastReason;
   String? lastNotes;
   String? lastNeededFrom;
@@ -57,12 +59,14 @@ class _Rep implements ReplacementRepository {
   @override
   Future<Replacement> create({
     required String bookingId,
-    required String reason,
+    required String reasonCode,
+    String? reason,
     String? notes,
     String? neededFrom,
     required String idempotencyKey,
   }) async {
     createCalls++;
+    lastCode = reasonCode;
     lastNeededFrom = neededFrom;
     createKeys.add(idempotencyKey);
     lastReason = reason;
@@ -72,7 +76,7 @@ class _Rep implements ReplacementRepository {
       id: 'rp_3104',
       bookingId: bookingId,
       status: ReplacementStatus.requested,
-      reason: reason,
+      reason: reason ?? reasonCode,
       notes: notes,
       createdAt: DateTime(2026, 10, 9, 20, 15),
     );
@@ -211,7 +215,7 @@ Replacement _r2({
   status: status,
   reason: reason,
   notes: notes,
-  decisionRemarks: remarks,
+  decisionMessage: remarks,
   replacementBookingId: replacementBookingId,
   createdAt: DateTime(2026, 10, 9, 20, 15),
   decidedAt: DateTime(2026, 10, 9, 21, 40),
@@ -341,28 +345,67 @@ void main() {
           .onPressed !=
       null;
 
-  group('request form (design screen 25)', () {
-    testWidgets('Default: card, eight reasons, submit disabled with a hint', (
-      t,
-    ) async {
+  group('notes 500 / description 1000 limits and counters', () {
+    int lengthOf(WidgetTester t, String key) => t
+        .widget<EditableText>(
+          find.descendant(of: k(key), matching: find.byType(EditableText)),
+        )
+        .controller
+        .text
+        .length;
+
+    testWidgets('notes: 500 kept, 501 cut, counter shown', (t) async {
       await open(t, '/replacements/new?bookingId=b1');
-      expect(k('replacement_booking_card'), findsOneWidget);
-      expect(find.textContaining('Tell us what went wrong'), findsOneWidget);
-      for (final r in ReplacementReason.values) {
-        expect(k('replacement_reason_${r.name}'), findsOneWidget);
-      }
-      expect(find.text('Choose a reason to continue'), findsOneWidget);
-      expect(submitEnabled(t), isFalse);
-      // The backend has no needed-from field, so the design's date question is not offered.
-      expect(find.text('From a date'), findsNothing);
-      expect(find.text('When do you need someone?'), findsNothing);
+      await submitReason(
+        t,
+        'worker_change_reason_WORK_QUALITY',
+        note: 'a' * 499,
+      );
+      expect(lengthOf(t, 'replacement_notes_field'), 499);
+      await submitReason(
+        t,
+        'worker_change_reason_WORK_QUALITY',
+        note: 'a' * 501,
+      );
+      expect(lengthOf(t, 'replacement_notes_field'), 500);
+      expect(find.text('500/500'), findsOneWidget);
     });
+
+    testWidgets('description: 1000 kept, 1001 cut', (t) async {
+      await open(t, '/replacements/new?bookingId=b1');
+      await tapKey(t, 'worker_change_reason_OTHER');
+      await t.ensureVisible(k('worker_change_reason_field'));
+      await t.enterText(k('worker_change_reason_field'), 'a' * 1001);
+      await t.pump();
+      expect(lengthOf(t, 'worker_change_reason_field'), 1000);
+      expect(find.text('1000/1000'), findsOneWidget);
+    });
+  });
+
+  group('request form (design screen 25)', () {
+    testWidgets(
+      'Default: card, six backend reasons, submit disabled with a hint',
+      (t) async {
+        await open(t, '/replacements/new?bookingId=b1');
+        expect(k('replacement_booking_card'), findsOneWidget);
+        expect(find.textContaining('Tell us what went wrong'), findsOneWidget);
+        for (final c in replacementReasonCodes) {
+          expect(k('worker_change_reason_$c'), findsOneWidget);
+        }
+        expect(find.text('Attendance or punctuality'), findsOneWidget);
+        expect(find.text('Choose a reason to continue'), findsOneWidget);
+        expect(submitEnabled(t), isFalse);
+        // The backend has no needed-from field, so the design's date question is not offered.
+        expect(find.text('From a date'), findsNothing);
+        expect(find.text('When do you need someone?'), findsNothing);
+      },
+    );
 
     testWidgets('REP-02 Reason chosen enables Submit; notes are optional', (
       t,
     ) async {
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_workQuality');
+      await submitReason(t, 'worker_change_reason_WORK_QUALITY');
       expect(submitEnabled(t), isTrue);
       expect(find.text('Choose a reason to continue'), findsNothing);
       expect(
@@ -375,14 +418,14 @@ void main() {
       t,
     ) async {
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_other');
+      await submitReason(t, 'worker_change_reason_OTHER');
       expect(find.text('Please tell us what happened'), findsOneWidget);
       expect(find.text('Tell us what happened to continue'), findsOneWidget);
       expect(submitEnabled(t), isFalse);
-      await t.ensureVisible(k('replacement_notes_field'));
-      await t.tap(k('replacement_notes_field'));
+      await t.ensureVisible(k('worker_change_reason_field'));
+      await t.tap(k('worker_change_reason_field'));
       await t.pump();
-      await t.enterText(k('replacement_notes_field'), 'He broke my plates');
+      await t.enterText(k('worker_change_reason_field'), 'He broke my plates');
       await t.pumpAndSettle();
       expect(find.text('Please tell us what happened'), findsNothing);
       expect(submitEnabled(t), isTrue);
@@ -392,23 +435,11 @@ void main() {
       t,
     ) async {
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_other');
-      await t.ensureVisible(k('replacement_notes_field'));
-      await t.enterText(k('replacement_notes_field'), '     ');
+      await submitReason(t, 'worker_change_reason_OTHER');
+      await t.ensureVisible(k('worker_change_reason_field'));
+      await t.enterText(k('worker_change_reason_field'), '     ');
       await t.pumpAndSettle();
       expect(submitEnabled(t), isFalse);
-    });
-
-    testWidgets('Safety concern shows the support card and links to support', (
-      t,
-    ) async {
-      await open(t, '/replacements/new?bookingId=b1');
-      expect(k('replacement_safety_card'), findsNothing);
-      await submitReason(t, 'replacement_reason_safety');
-      expect(k('replacement_safety_card'), findsOneWidget);
-      expect(submitEnabled(t), isTrue);
-      await tapKey(t, 'replacement_safety_support_btn');
-      expect(where(t), '/support/new?bookingId=b1');
     });
 
     testWidgets('REP-01 Not eligible: no replace action locks the form', (
@@ -426,7 +457,7 @@ void main() {
         findsOneWidget,
       );
       expect(k('replacement_booking_card'), findsOneWidget);
-      expect(k('replacement_reason_other'), findsNothing);
+      expect(k('worker_change_reason_OTHER'), findsNothing);
       expect(k('replacement_submit_btn'), findsNothing);
       await tapKey(t, 'replacement_support_btn');
       expect(where(t), '/support/new?bookingId=b1');
@@ -438,7 +469,7 @@ void main() {
       await open(t, '/replacements/new?bookingId=b1');
       await submitReason(
         t,
-        'replacement_reason_workQuality',
+        'worker_change_reason_WORK_QUALITY',
         note: '  Food is undercooked ',
       );
       await tapKey(t, 'replacement_submit_btn');
@@ -446,12 +477,12 @@ void main() {
       expect(rep.createCalls, 0);
       await tapKey(t, 'replacement_confirm_btn');
       expect(rep.createCalls, 1);
-      expect(rep.lastReason, 'Work quality is not good');
+      expect(rep.lastCode, 'WORK_QUALITY');
       expect(rep.lastNotes?.trim(), 'Food is undercooked');
       expect(k('replacement_received'), findsOneWidget);
       expect(find.text('Request received'), findsOneWidget);
       expect(find.text('#P_3104'), findsOneWidget);
-      expect(find.text('Work quality is not good'), findsWidgets);
+      expect(find.text('WORK_QUALITY'), findsWidgets);
       expect(find.text('Under review'), findsOneWidget);
     });
 
@@ -461,7 +492,7 @@ void main() {
       final env = await open(t, '/bookings/b1');
       await tapKey(t, 'booking_replace_btn');
       expect(where(t), '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       await tapKey(t, 'replacement_track_btn');
@@ -469,12 +500,12 @@ void main() {
       expect(k('replacement_banner_review'), findsOneWidget);
       await tapKey(t, 'app_back_btn');
       expect(env.where, '/bookings/b1');
-      expect(k('replacement_reason_other'), findsNothing);
+      expect(k('worker_change_reason_OTHER'), findsNothing);
     });
 
     testWidgets('Back to booking from Request received', (t) async {
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       await t.pump(const Duration(seconds: 6));
@@ -485,11 +516,11 @@ void main() {
 
     testWidgets('Go back in the dialog sends nothing', (t) async {
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'dialog_cancel_btn');
       expect(rep.createCalls, 0);
-      expect(k('replacement_reason_notOnTime'), findsOneWidget);
+      expect(k('worker_change_reason_ATTENDANCE'), findsOneWidget);
     });
 
     testWidgets('Submitting: spinner label, and a second tap sends nothing', (
@@ -497,7 +528,7 @@ void main() {
     ) async {
       rep.gate = Completer<void>();
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await t.tap(k('replacement_confirm_btn'));
       await t.pump();
@@ -518,11 +549,163 @@ void main() {
       rep.items['rp_old'] = _r(id: 'rp_old');
       rep.createFails = const ConflictFailure('x', 'REPLACEMENT_ALREADY_OPEN');
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(where(t), '/replacements/rp_old');
       expect(k('replacement_banner_review'), findsOneWidget);
+    });
+
+    Future<void> sendOnce(WidgetTester t, {String? reasonKey}) async {
+      await submitReason(t, reasonKey ?? 'worker_change_reason_ATTENDANCE');
+      await tapKey(t, 'replacement_submit_btn');
+      await tapKey(t, 'replacement_confirm_btn');
+    }
+
+    testWidgets('422 REPLACEMENT_REASON_DISABLED clears the pick, new key', (
+      t,
+    ) async {
+      rep.createFails = const ValidationFailure(
+        'x',
+        {},
+        'REPLACEMENT_REASON_DISABLED',
+      );
+      await open(t, '/replacements/new?bookingId=b1');
+      await sendOnce(t);
+      expect(find.textContaining('no longer available'), findsOneWidget);
+      expect(k('replacement_error_card'), findsOneWidget);
+      expect(submitEnabled(t), isFalse); // reason cleared, must pick again
+      rep.createFails = null;
+      await tapKey(t, 'worker_change_reason_BEHAVIOUR');
+      await tapKey(t, 'replacement_submit_btn');
+      await tapKey(t, 'replacement_confirm_btn');
+      expect(rep.createCalls, 2);
+      expect(rep.createKeys[0], isNot(rep.createKeys[1]));
+      expect(k('replacement_received'), findsOneWidget);
+    });
+
+    testWidgets('422 IDEMPOTENCY_KEY_REUSED asks to review, sends a new key', (
+      t,
+    ) async {
+      rep.createFails = const ValidationFailure(
+        'x',
+        {},
+        'IDEMPOTENCY_KEY_REUSED',
+      );
+      await open(t, '/replacements/new?bookingId=b1');
+      await sendOnce(t);
+      expect(
+        find.textContaining('changed since it was first sent'),
+        findsOneWidget,
+      );
+      expect(k('replacement_not_eligible'), findsNothing);
+      rep.createFails = null;
+      await tapKey(t, 'replacement_submit_btn');
+      await tapKey(t, 'replacement_confirm_btn');
+      expect(rep.createKeys[0], isNot(rep.createKeys[1]));
+      expect(k('replacement_received'), findsOneWidget);
+    });
+
+    testWidgets('other 422 keeps the form, safe message, new key', (t) async {
+      rep.createFails = const ValidationFailure('Check your answers', {}, 'X');
+      await open(t, '/replacements/new?bookingId=b1');
+      await sendOnce(t);
+      expect(find.text('Check your answers'), findsOneWidget);
+      expect(k('replacement_not_eligible'), findsNothing);
+      expect(k('replacement_submit_btn'), findsOneWidget);
+    });
+
+    testWidgets('409 IDEMPOTENCY_IN_PROGRESS waits and retries with same key', (
+      t,
+    ) async {
+      rep.createFails = const ConflictFailure('x', 'IDEMPOTENCY_IN_PROGRESS');
+      await open(t, '/replacements/new?bookingId=b1');
+      await sendOnce(t);
+      expect(find.textContaining('still being processed'), findsOneWidget);
+      rep.createFails = null;
+      await tapKey(t, 'replacement_submit_btn');
+      await tapKey(t, 'replacement_confirm_btn');
+      expect(rep.createKeys[0], rep.createKeys[1]);
+      expect(rep.createCalls, 2);
+    });
+
+    testWidgets('409 with nothing open stays on the form with the error', (
+      t,
+    ) async {
+      rep.createFails = const ConflictFailure('x', 'SOMETHING_ELSE');
+      await open(t, '/replacements/new?bookingId=b1');
+      await sendOnce(t);
+      expect(k('replacement_error_card'), findsOneWidget);
+      expect(where(t), contains('/replacements/new'));
+    });
+
+    testWidgets('a duplicate Submit while sending creates one request', (
+      t,
+    ) async {
+      rep.gate = Completer<void>();
+      await open(t, '/replacements/new?bookingId=b1');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
+      await tapKey(t, 'replacement_submit_btn');
+      await t.ensureVisible(k('replacement_confirm_btn'));
+      await t.tap(k('replacement_confirm_btn'));
+      await t.pump();
+      expect(submitEnabled(t), isFalse);
+      rep.gate!.complete();
+      await settle(t);
+      expect(rep.createCalls, 1);
+    });
+
+    testWidgets('Needed from: pick sends the ISO date, clear removes it', (
+      t,
+    ) async {
+      await open(t, '/replacements/new?bookingId=b1');
+      expect(k('replacement_needed_from_clear'), findsNothing);
+      await tapKey(t, 'replacement_needed_from_btn');
+      await t.tap(find.text('OK'));
+      await settle(t);
+      expect(k('replacement_needed_from_clear'), findsOneWidget);
+      await tapKey(t, 'replacement_needed_from_clear');
+      expect(k('replacement_needed_from_clear'), findsNothing);
+      await tapKey(t, 'replacement_needed_from_btn');
+      await t.tap(find.text('OK'));
+      await settle(t);
+      await sendOnce(t);
+      expect(rep.lastNeededFrom, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+    });
+
+    testWidgets('Needed from: cancelling the picker changes nothing', (
+      t,
+    ) async {
+      await open(t, '/replacements/new?bookingId=b1');
+      await tapKey(t, 'replacement_needed_from_btn');
+      await t.tap(
+        find.descendant(of: find.byType(Dialog), matching: find.text('Cancel')),
+      );
+      await settle(t);
+      expect(k('replacement_needed_from_clear'), findsNothing);
+    });
+
+    testWidgets('404 on submit locks the form', (t) async {
+      rep.createFails = const NotFoundFailure();
+      await open(t, '/replacements/new?bookingId=b1');
+      await sendOnce(t);
+      expect(k('replacement_not_eligible'), findsOneWidget);
+    });
+
+    testWidgets('a booking that fails to load offers Retry', (t) async {
+      await open(t, '/replacements/new?bookingId=nope');
+      expect(k('error_retry_btn'), findsOneWidget);
+      books.items['nope'] = _booking('nope', BookingStatus.active);
+      await tapKey(t, 'error_retry_btn');
+      expect(k('replacement_submit_btn'), findsOneWidget);
+    });
+
+    testWidgets('REPLACEMENT_REQUESTED with no open request locks the form', (
+      t,
+    ) async {
+      books.items['b1'] = _booking('b1', BookingStatus.replacementRequested);
+      await open(t, '/replacements/new?bookingId=b1');
+      expect(k('replacement_not_eligible'), findsOneWidget);
     });
 
     testWidgets('a booking that already has a request opens it straight away', (
@@ -543,7 +726,7 @@ void main() {
         'REPLACEMENT_NOT_ELIGIBLE',
       );
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(k('replacement_not_eligible'), findsOneWidget);
@@ -554,7 +737,7 @@ void main() {
     testWidgets('403 locks the form too, without the server text', (t) async {
       rep.createFails = const ForbiddenFailure('RAW SERVER TEXT');
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(k('replacement_not_eligible'), findsOneWidget);
@@ -566,7 +749,7 @@ void main() {
     ) async {
       rep.createFails = const ServerFailure('RAW 500 TEXT');
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_workQuality', note: 'Late');
+      await submitReason(t, 'worker_change_reason_WORK_QUALITY', note: 'Late');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(k('replacement_error_card'), findsOneWidget);
@@ -587,7 +770,7 @@ void main() {
     ) async {
       rep.createFails = const NetworkFailure(null, true);
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_workQuality', note: 'Late');
+      await submitReason(t, 'worker_change_reason_WORK_QUALITY', note: 'Late');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(k('replacement_offline_banner'), findsNothing);
@@ -598,11 +781,11 @@ void main() {
     testWidgets('editing after a failure gets a new key', (t) async {
       rep.createFails = const ServerFailure();
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_workQuality');
+      await submitReason(t, 'worker_change_reason_WORK_QUALITY');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       rep.createFails = null;
-      await tapKey(t, 'replacement_reason_behaviour');
+      await tapKey(t, 'worker_change_reason_BEHAVIOUR');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(rep.createKeys[0], isNot(rep.createKeys[1]));
@@ -614,7 +797,7 @@ void main() {
         rep.createFails = const NetworkFailure();
         rep.storeThenFail = true;
         await open(t, '/replacements/new?bookingId=b1');
-        await submitReason(t, 'replacement_reason_notOnTime');
+        await submitReason(t, 'worker_change_reason_ATTENDANCE');
         await tapKey(t, 'replacement_submit_btn');
         await tapKey(t, 'replacement_confirm_btn');
         expect(rep.createCalls, 1);
@@ -629,7 +812,7 @@ void main() {
       rep.createFails = const NetworkFailure();
       rep.listFails = const NetworkFailure();
       await open(t, '/replacements/new?bookingId=b1');
-      await submitReason(t, 'replacement_reason_workQuality', note: 'Late');
+      await submitReason(t, 'worker_change_reason_WORK_QUALITY', note: 'Late');
       await tapKey(t, 'replacement_submit_btn');
       await tapKey(t, 'replacement_confirm_btn');
       expect(k('replacement_offline_banner'), findsOneWidget);
@@ -652,7 +835,7 @@ void main() {
     ) async {
       await open(t, '/bookings/b1');
       await tapKey(t, 'booking_replace_btn');
-      await submitReason(t, 'replacement_reason_notOnTime');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
       await tapKey(t, 'app_back_btn');
       expect(find.text('Discard changes?'), findsOneWidget);
       await tapKey(t, 'dialog_cancel_btn');
@@ -1432,7 +1615,7 @@ void main() {
         expect(k('service_replace_btn'), findsOneWidget);
         await tapKey(t, 'service_replace_btn');
         expect(where(t), '/replacements/new?bookingId=bk_2048');
-        await submitReason(t, 'replacement_reason_workQuality');
+        await submitReason(t, 'worker_change_reason_WORK_QUALITY');
         await tapKey(t, 'replacement_submit_btn');
         await tapKey(t, 'replacement_confirm_btn');
         expect(k('replacement_received'), findsOneWidget);

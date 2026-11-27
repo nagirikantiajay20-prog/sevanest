@@ -1,6 +1,7 @@
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/replacement/domain/replacement.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_mock.dart';
 import 'package:sevanest_customer/features/worker_search/domain/worker_search.dart';
@@ -9,6 +10,16 @@ import 'package:sevanest_customer/features/worker_search/domain/worker_search.da
 /// with [autoApprove] a request becomes APPROVED (with three alternatives) on its second read;
 /// tests switch that off and call [approve] / [reject] themselves. The booking mock is not touched:
 /// a mock booking stays ACTIVE after a request.
+/// Mock-API mode only; production reads `replacementReasons` from `/reference-data`.
+const mockReplacementReasons = [
+  ReasonOption('WORK_QUALITY', 'Quality of work'),
+  ReasonOption('BEHAVIOUR', 'Behaviour'),
+  ReasonOption('ATTENDANCE', 'Attendance or punctuality'),
+  ReasonOption('MISMATCH', 'Not the right match'),
+  ReasonOption('WORKER_UNAVAILABLE', 'Worker unavailable'),
+  ReasonOption('OTHER', 'Other'),
+];
+
 class ReplacementRepositoryMock implements ReplacementRepository {
   ReplacementRepositoryMock(
     this._state, {
@@ -57,9 +68,10 @@ class ReplacementRepositoryMock implements ReplacementRepository {
       bookingId: o.bookingId,
       status: s,
       reason: o.reason,
+      reasonCode: o.reasonCode,
       notes: o.notes,
       neededFrom: o.neededFrom,
-      decisionRemarks: remarks ?? o.decisionRemarks,
+      decisionMessage: remarks ?? o.decisionMessage,
       replacementBookingId: newBooking ?? o.replacementBookingId,
       createdAt: o.createdAt,
       decidedAt:
@@ -98,7 +110,8 @@ class ReplacementRepositoryMock implements ReplacementRepository {
   @override
   Future<Replacement> create({
     required String bookingId,
-    required String reason,
+    required String reasonCode,
+    String? reason,
     String? notes,
     String? neededFrom,
     required String idempotencyKey,
@@ -117,7 +130,8 @@ class ReplacementRepositoryMock implements ReplacementRepository {
       id: 'rp_${++_seq}',
       bookingId: bookingId,
       status: ReplacementStatus.requested,
-      reason: reason.trim(),
+      reason: (reason ?? '').trim().isEmpty ? reasonCode : reason!.trim(),
+      reasonCode: reasonCode,
       notes: notes == null || notes.trim().isEmpty ? null : notes.trim(),
       neededFrom: neededFrom,
       createdAt: _now(),

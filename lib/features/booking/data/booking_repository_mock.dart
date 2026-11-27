@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_mock.dart';
@@ -372,6 +373,57 @@ class BookingRepositoryMock implements BookingRepository {
       clearSchedule: true,
     ),
   );
+
+  final _findKeys = <String, FindAnotherResult>{};
+
+  /// Backend rule: original -> REPLACED (worker kept), successor NEW_REQUEST without a worker.
+  @override
+  Future<FindAnotherResult> findAnotherWorker(
+    String id, {
+    required WorkerChangeInput input,
+    required String idempotencyKey,
+  }) => mockCall(_state(), () {
+    final prior = _findKeys[idempotencyKey];
+    if (prior != null) return prior;
+    final o = _items[_index(id)];
+    final replaced = _move(id, {
+      BookingStatus.interviewTrialCompleted,
+    }, BookingStatus.replaced);
+    final successor = Booking(
+      id: 'bk_${++_seq}',
+      status: BookingStatus.newRequest,
+      categoryCode: o.categoryCode,
+      categoryName: o.categoryName,
+      engagement: o.engagement,
+      areaName: o.areaName,
+      addressId: o.addressId,
+      startDate: o.startDate,
+      budgetMin: o.budgetMin,
+      budgetMax: o.budgetMax,
+      budgetPeriod: o.budgetPeriod,
+      note: o.note,
+      previousBookingId: id,
+      timeline: [BookingTimelineEntry(BookingStatus.newRequest, _now())],
+      actions: derivedBookingActions(BookingStatus.newRequest),
+      createdAt: _now(),
+    );
+    _items.add(successor);
+    return _findKeys[idempotencyKey] = FindAnotherResult(
+      reasonCode: input.reasonCode ?? '',
+      reason: input.reason ?? '',
+      notes: input.notes,
+      original: LinkedBooking(
+        id: replaced.id,
+        status: replaced.status,
+        workerId: replaced.workerId,
+      ),
+      successor: LinkedBooking(
+        id: successor.id,
+        status: successor.status,
+        replacesBookingId: id,
+      ),
+    );
+  });
 
   @override
   Future<Booking> cancel(String id, String reason) => mockCall(

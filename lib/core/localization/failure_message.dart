@@ -19,8 +19,20 @@ String failureMessage(AppLocalizations l10n, Object error) {
 
 String? _known(AppLocalizations l10n, Object error) {
   if (isNotServiceable(error)) return l10n.locationNotServed;
+  if (error is ValidationFailure) {
+    switch (error.code) {
+      case 'REPLACEMENT_NOT_ELIGIBLE':
+        return l10n.wcErrNotEligible;
+      case 'REPLACEMENT_REASON_DISABLED':
+        return l10n.wcErrReasonDisabled;
+      case 'IDEMPOTENCY_KEY_REUSED':
+        return l10n.wcErrKeyReused;
+    }
+  }
   if (error is ConflictFailure) {
     switch (error.code) {
+      case 'IDEMPOTENCY_IN_PROGRESS':
+        return l10n.wcErrInProgress;
       case 'DUPLICATE_BOOKING':
         return l10n.errorDuplicateBooking;
       case 'WORKER_UNAVAILABLE':

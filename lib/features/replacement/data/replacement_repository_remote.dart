@@ -21,7 +21,8 @@ class ReplacementRepositoryRemote implements ReplacementRepository {
   @override
   Future<Replacement> create({
     required String bookingId,
-    required String reason,
+    required String reasonCode,
+    String? reason,
     String? notes,
     String? neededFrom,
     required String idempotencyKey,
@@ -32,7 +33,9 @@ class ReplacementRepositoryRemote implements ReplacementRepository {
         options: _key(idempotencyKey),
         data: {
           'bookingId': bookingId,
-          'reason': reason.trim(),
+          'reasonCode': reasonCode,
+          if (reason != null && reason.trim().isNotEmpty)
+            'reason': reason.trim(),
           if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
           'neededFrom': ?neededFrom,
         },
