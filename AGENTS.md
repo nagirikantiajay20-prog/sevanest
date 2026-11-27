@@ -24,7 +24,7 @@ Before any work, read in this order:
 4. `docs/04_SCREEN_SPECS.md` — screen inventory, components, copy
 5. `docs/05_API_CONTRACT_ASSUMPTIONS.md` — provisional API (superseded by real backend contract when available)
 6. `docs/01_MARKET_RESEARCH.md` — reference-app patterns (context only)
-7. `OPEN_QUESTIONS.md` — unresolved items; update, never hide in code
+7. `docs/OPEN_QUESTIONS.md` — unresolved items; update, never hide in code
 
 Also maintain `docs/PROGRESS.md` (tick each step in doc 03 when its exit criteria pass) and `docs/DECISIONS.md` (any deviation from these docs).
 
@@ -2612,7 +2612,7 @@ Do not block frontend progress unnecessarily. If an API is unavailable, use a cl
 
 # 79. OPEN QUESTIONS TO TRACK
 
-Create a project-level `OPEN_QUESTIONS.md` if one does not already exist.
+Create a project-level `docs/OPEN_QUESTIONS.md` if one does not already exist.
 
 Track at minimum:
 

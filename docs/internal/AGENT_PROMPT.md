@@ -5,7 +5,7 @@ STEP 1 - Read, in this order:
 2. AGENTS.md  (mandatory rules and business invariants)
 3. docs/02_TECH_STACK_AND_SETUP.md, docs/03_IMPLEMENTATION_GUIDE.md
 4. docs/modules/00_README_HOW_TO_USE.md, then docs/modules/01..09
-5. docs/PROGRESS.md, docs/DECISIONS.md (newest first), OPEN_QUESTIONS.md, docs/BACKEND_REQUESTS.md
+5. docs/PROGRESS.md, docs/DECISIONS.md (newest first), docs/OPEN_QUESTIONS.md, docs/BACKEND_REQUESTS.md
 6. design/tokens.md, design/SCREENS.md, design/screens/ (reference screenshots)
 7. Run `git log --oneline -30` and `git status`.
 
@@ -28,6 +28,6 @@ RULES (always):
 - Use Conventional Commits (feat(scope):, fix(scope):, refactor(scope):, chore:).
 - Build only the dev APK: flutter build apk --release --flavor dev -t lib/main_dev.dart. Let it overwrite build/app/outputs/flutter-apk/app-dev-release.apk. Don't build stg or prod, and don't create renamed copies, unless I ask.
 - The server is the source of truth. Payment success is only what the backend confirms. Never invent data the API doesn't provide.
-- Log deviations in docs/DECISIONS.md, tick docs/PROGRESS.md only when analyze is clean and tests pass, and put unresolved items in OPEN_QUESTIONS.md.
+- Log deviations in docs/DECISIONS.md, tick docs/PROGRESS.md only when analyze is clean and tests pass, and put unresolved items in docs/OPEN_QUESTIONS.md.
 - Match the reference designs in design/screens/ closely. Keep widgets split into *_parts.dart files like the existing code.
 - Raw history of the 31 earlier sessions is in sessions.zip (about 315 MB unpacked). Don't load it whole. Grep it only when HANDOFF.md and the docs can't answer a question.

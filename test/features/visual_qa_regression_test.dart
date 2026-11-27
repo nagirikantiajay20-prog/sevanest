@@ -1,5 +1,5 @@
 // Regression tests for the seven defects found in the 2026-11-06 visual QA pass (see
-// CUSTOMER_APP_UI_UX_AUDIT.md "Visual QA pass 3"). Each test checks what a person sees (one-line
+// docs/reports/CUSTOMER_APP_UI_UX_AUDIT.md "Visual QA pass 3"). Each test checks what a person sees (one-line
 // labels, whole words, targets on screen) at 1.3x text, not how it is built. Real fonts are loaded
 // because the default test font is far wider than Inter.
 import 'package:flutter/material.dart';

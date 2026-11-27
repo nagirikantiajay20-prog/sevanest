@@ -1,6 +1,6 @@
 # Requests for the backend team (customer app)
 
-Written 2026-10-13 against `docs/backend_openapi_2026-10-12.json`. Each item says what the app does
+Written 2026-10-13 against the 2026-10-12 OpenAPI snapshot (since replaced by `docs/backend_openapi_2026-10-13.json`). Each item says what the app does
 today and what unblocks it. Priority: **P1** blocks a shipped screen, **P2** blocks a designed
 feature, **P3** polish / confirmation.
 

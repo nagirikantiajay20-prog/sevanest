@@ -50,4 +50,4 @@ Not available / not supported by the backend: password login for customers (`/au
 
 **Enums:** all status enums are **backend-owned**. Client maps via `*StatusMapper` with an `unknown` fallback (AGENTS §30, §34, §39, §46). Never `switch` exhaustively without a default.
 
-**Questions for the backend team** are tracked in `OPEN_QUESTIONS.md`.
+**Questions for the backend team** are tracked in `docs/OPEN_QUESTIONS.md`.
