@@ -27,4 +27,10 @@ class CustomerPhotoRepositoryDemo implements CustomerPhotoRepository {
     final (prefs, key) = await _slot();
     await prefs.setString(key, base64Encode(photo.bytes));
   }
+
+  @override
+  Future<void> remove() async {
+    final (prefs, key) = await _slot();
+    await prefs.remove(key);
+  }
 }

@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
-import 'package:sevanest_customer/core/security/safe_url.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Amber-circle icon + title + message, shown for recoverable problems (design: warning cards).
 class AuthNoticeCard extends StatelessWidget {
@@ -136,28 +135,12 @@ Future<void> openSupport(BuildContext context, WidgetRef ref) async {
   Uri? target;
   try {
     final res = await ref.read(dioProvider).get<dynamic>('/app-config');
-    final data = res.data;
-    final support = data is Map ? data['support'] : null;
-    if (support is Map) {
-      final phone = support['phone'];
-      final email = support['email'];
-      if (phone is String && phone.isNotEmpty) {
-        target = Uri(scheme: 'tel', path: phone);
-      } else if (email is String && email.isNotEmpty) {
-        target = Uri(scheme: 'mailto', path: email);
-      }
-    }
+    target = AccountConfig.from(res.data).preferredSupportUri;
   } on Object {
     target = null;
   }
-  var opened = false;
-  if (target != null && isAllowedUri(target, schemes: contactSchemes)) {
-    try {
-      opened = await launchUrl(target);
-    } on Object {
-      opened = false;
-    }
-  }
+  final opened =
+      target != null && await ref.read(openContactUriProvider)(target);
   if (!opened) {
     messenger
       ..hideCurrentSnackBar()

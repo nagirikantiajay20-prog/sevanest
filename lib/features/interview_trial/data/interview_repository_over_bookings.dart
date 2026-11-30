@@ -3,6 +3,7 @@ import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/requirement_draft.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/worker_search/domain/worker_search.dart';
@@ -60,25 +61,68 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
       from = win?.start ?? '09:00';
       to = win?.end ?? '18:00';
     }
-    final budget = d.budget;
-    final money = budget != null && !budget.flexible && budget.min != null;
     return bookings.create(
-      BookingRequest(
-        category: category,
+      bookingRequest(
+        d,
         areaId: await areaIdFor(d),
-        addressId: address.id,
         startDate:
             d.startDate ?? DateTime(r.date.year, r.date.month, r.date.day),
-        engagement: d.engagement,
-        availableFrom: from,
-        availableTo: to,
+        from: from,
+        to: to,
         workerId: r.workerId,
-        budgetMin: money ? budget.min : null,
-        budgetMax: money ? budget.max : null,
-        budgetPeriod: money ? budget.period : null,
         note: r.note,
       ),
       idempotencyKey: idempotencyKey,
+    );
+  }
+
+  /// Asks staff to find a worker: the same booking with no `workerId` (it starts as NEW_REQUEST).
+  /// A requirement without hours uses the same default window as above.
+  Future<Booking> requestStaffMatch(
+    RequirementDraft d, {
+    required String idempotencyKey,
+  }) async {
+    if (d.address == null || d.serviceId == null || d.startDate == null) {
+      throw const ValidationFailure('Requirement is incomplete');
+    }
+    final (from, to) = _window(d.timing);
+    return bookings.create(
+      bookingRequest(
+        d,
+        areaId: await areaIdFor(d),
+        startDate: d.startDate!,
+        from: from ?? '09:00',
+        to: to ?? '18:00',
+      ),
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  /// `POST /bookings` for a complete requirement. "Others" sends its description as the note.
+  static BookingRequest bookingRequest(
+    RequirementDraft d, {
+    required String areaId,
+    required DateTime startDate,
+    required String from,
+    required String to,
+    String? workerId,
+    String? note,
+  }) {
+    final budget = d.budget;
+    final money = budget != null && !budget.flexible && budget.min != null;
+    return BookingRequest(
+      category: d.serviceId!,
+      areaId: areaId,
+      addressId: d.address!.id,
+      startDate: startDate,
+      engagement: d.engagement,
+      availableFrom: from,
+      availableTo: to,
+      workerId: workerId,
+      budgetMin: money ? budget.min : null,
+      budgetMax: money ? budget.max : null,
+      budgetPeriod: money ? budget.period : null,
+      note: d.serviceId == otherServiceId ? d.description?.trim() : note,
     );
   }
 

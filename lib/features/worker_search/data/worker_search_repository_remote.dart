@@ -47,7 +47,12 @@ class WorkerSearchRepositoryRemote implements WorkerSearchRepository {
     final total = meta is Map && meta['total'] is num
         ? (meta['total'] as num).toInt()
         : 0;
-    return WorkerPage(items, page * pageSize < total ? '${page + 1}' : null);
+    return WorkerPage(
+      items,
+      page * pageSize < total ? '${page + 1}' : null,
+      canRequestAdminMatching:
+          body is Map && body['canRequestAdminMatching'] == true,
+    );
   }
 
   /// `GET /search/workers/count`: the search's filters, answers `{total}` (equals the search's

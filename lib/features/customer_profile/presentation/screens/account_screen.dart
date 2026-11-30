@@ -10,6 +10,7 @@ import 'package:sevanest_customer/features/customer_profile/domain/customer_prof
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/screens/account_deletion_screen.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/screens/legal_unavailable_screen.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/widgets/account_parts.dart';
 import 'package:sevanest_customer/features/notifications/domain/push_service.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/push_providers.dart';
@@ -21,8 +22,8 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 export 'package:sevanest_customer/features/customer_profile/presentation/widgets/account_parts.dart'
     show maskMobile;
 
-/// Screen 33 (design: Find a Worker > Account). Every row is a plain push / tab switch to a
-/// screen another module owns; Log out resets the whole app. Delete account stays hidden until
+/// Screen 33 (design: Find a Worker > Account). Every row is a plain push to a screen another
+/// module owns, so Back returns here; Log out resets the whole app. Delete account stays hidden until
 /// the policy exists (OPEN_QUESTIONS #18).
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -73,19 +74,14 @@ class AccountScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String? url,
+    String title,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final unavailable = AppLocalizations.of(context).accountLegalUnavailable;
+    final navigator = Navigator.of(context);
     final opened = url != null && await ref.read(openInAppBrowserProvider)(url);
     if (!opened) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            key: const Key('account_legal_unavailable'),
-            content: Text(unavailable),
-          ),
-        );
+      await navigator.push<void>(
+        MaterialPageRoute(builder: (_) => LegalUnavailableScreen(title: title)),
+      );
     }
   }
 
@@ -145,13 +141,13 @@ class AccountScreen extends ConsumerWidget {
                 'account_bookings_btn',
                 Icons.calendar_month_outlined,
                 l10n.accountBookings,
-                () => context.go(Routes.bookings),
+                () => context.push(Routes.accountBookings),
               ),
               row(
                 'account_favourites_btn',
                 Icons.favorite_border_rounded,
                 l10n.accountShortlist,
-                () => context.go(Routes.favourites),
+                () => context.push(Routes.accountShortlist),
               ),
               row(
                 'account_interviews_btn',
@@ -227,13 +223,23 @@ class AccountScreen extends ConsumerWidget {
                 'account_terms_btn',
                 Icons.description_outlined,
                 l10n.accountTerms,
-                () => _openLegal(context, ref, config?.termsUrl),
+                () => _openLegal(
+                  context,
+                  ref,
+                  config?.termsUrl,
+                  l10n.accountTerms,
+                ),
               ),
               row(
                 'account_privacy_btn',
                 Icons.shield_outlined,
                 l10n.accountPrivacy,
-                () => _openLegal(context, ref, config?.privacyUrl),
+                () => _openLegal(
+                  context,
+                  ref,
+                  config?.privacyUrl,
+                  l10n.accountPrivacy,
+                ),
               ),
               row(
                 'account_about_btn',

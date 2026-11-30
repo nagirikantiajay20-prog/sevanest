@@ -2,8 +2,12 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sevanest_customer/core/errors/app_failure.dart';
+import 'package:sevanest_customer/features/authentication/data/auth_repository_demo.dart';
+import 'package:sevanest_customer/features/customer_profile/data/customer_photo_repository_demo.dart';
 import 'package:sevanest_customer/features/customer_profile/data/customer_photo_repository_remote.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -63,4 +67,37 @@ void main() {
     found = true;
     expect((await repo.current())?.url, 'https://img.test/a');
   });
+
+  test(
+    'remote remove fails explicitly with PHOTO_DELETE_NOT_SUPPORTED instead of faking deletion',
+    () async {
+      final api = Dio(BaseOptions(baseUrl: 'https://api.test/v1'));
+      final repo = CustomerPhotoRepositoryRemote(api);
+      await expectLater(
+        repo.remove(),
+        throwsA(
+          isA<ValidationFailure>().having(
+            (e) => e.code,
+            'code',
+            'PHOTO_DELETE_NOT_SUPPORTED',
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'demo repository uploads, reads back and deletes the stored photo',
+    () async {
+      SharedPreferences.setMockInitialValues({demoMobileKey: '+919876543210'});
+      final repo = CustomerPhotoRepositoryDemo();
+      final photo = PickedPhoto.fromBytes(
+        Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2]),
+      );
+      await repo.upload(photo);
+      expect((await repo.current())?.bytes, isNotNull);
+      await repo.remove();
+      expect(await repo.current(), isNull);
+    },
+  );
 }

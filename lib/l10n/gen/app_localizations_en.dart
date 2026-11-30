@@ -413,9 +413,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preferredLanguage => 'Preferred language';
 
   @override
-  String get ageConfirm => 'By continuing you confirm you\'re 18 or older.';
-
-  @override
   String profileProgress(int percent) {
     return 'Profile $percent% complete';
   }
@@ -428,6 +425,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileHintEmail => 'Add an email for receipts';
+
+  @override
+  String get profileHintPhoto => 'Add a profile photo';
 
   @override
   String get profileHintDone => 'All set. Tap Continue';
@@ -470,31 +470,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addFirstAddressHelp => 'We need it to find workers near you.';
 
   @override
-  String get addressLabelLabel => 'Label (optional)';
+  String get addressLabelLabel => 'Label';
 
   @override
-  String get addressLabelHint => 'Home, Parents\' home';
+  String get addressLabelHint => 'e.g. Gym, Friend\'s place';
 
   @override
   String get houseLabel => 'House / flat no.';
 
   @override
-  String get houseHint => 'e.g. Flat 402';
+  String get houseHint => 'House or flat number';
 
   @override
   String get streetLabel => 'Building or street';
 
   @override
-  String get streetHint => 'e.g. Sai Residency';
+  String get streetHint => 'Building or street name';
 
   @override
   String get areaLabel => 'Area';
 
   @override
-  String get areaHint => 'Select your area';
+  String get areaHint => 'Enter or select your area';
 
   @override
   String get cityLabel => 'City';
+
+  @override
+  String get cityHint => 'Enter your city';
 
   @override
   String get pincodeLabel => 'Pincode';
@@ -503,13 +506,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pincodeHint => '6 digits';
 
   @override
-  String get pincodeInvalid => 'Enter a 6-digit pincode';
+  String get pincodeInvalid => 'Please enter a valid 6-digit pincode.';
 
   @override
   String get setAsDefault => 'Set as default';
 
   @override
-  String get alreadyDefault => 'This is your default address.';
+  String get alreadyDefault =>
+      'This is your default address. To change it, set another address as default.';
+
+  @override
+  String get alreadyDefaultOnly =>
+      'This is your only address, so it stays the default. Add another address to change it.';
 
   @override
   String get defaultTag => 'Default';
@@ -1031,17 +1039,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addressLocationFound => 'Location found';
 
   @override
-  String get addressLocationFoundSub =>
-      'Area, city and pincode filled in for you';
+  String get addressLocationFoundSub => 'Address details filled in for you';
 
   @override
   String get addressLabelHome => 'Home';
 
   @override
-  String get addressLabelParents => 'Parents\' home';
+  String get addressLabelParents => 'Parent\'s Home';
 
   @override
   String get addressLabelOffice => 'Office';
+
+  @override
+  String get addressLabelOther => 'Other';
 
   @override
   String get locationUseCurrentSub => 'Uses GPS, only while you use the app';
@@ -1450,6 +1460,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gapNoService => 'Choose a service first.';
+
+  @override
+  String get gapNoDescription => 'Describe the service you need.';
+
+  @override
+  String get serviceDescribeLabel => 'Describe the service you need';
+
+  @override
+  String get serviceDescribeHelp =>
+      'Required. Our team uses this to find someone.';
+
+  @override
+  String get serviceDescribeInvalid => 'Remove the < and > characters.';
+
+  @override
+  String get reviewRowDescription => 'Description';
+
+  @override
+  String get resultsStaffRequestBody =>
+      'Send us your request and our team will look for someone.';
+
+  @override
+  String get resultsStaffRequestCta => 'Ask us to find someone';
+
+  @override
+  String get resultsStaffRequestSent =>
+      'Request sent. Our team will look for someone.';
 
   @override
   String get gapNoEngagement => 'Choose how you need them to work.';
@@ -3430,6 +3467,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supContactNA => 'Not available right now';
 
   @override
+  String supContactFailed(String value) {
+    return 'We couldn\'t open an app for $value.';
+  }
+
+  @override
+  String get supContactCopy => 'Copy';
+
+  @override
   String get supYourTickets => 'Your tickets';
 
   @override
@@ -3494,7 +3539,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get tkNewRelatedTo => 'Related to';
+  String get tkNewRelatedTo => 'Related to (optional)';
+
+  @override
+  String get tkNewOtherReason => 'Other help reason (optional)';
+
+  @override
+  String get tkNewOtherReasonHint => 'What do you need help with?';
 
   @override
   String get tkdTitle => 'Ticket';
@@ -3594,6 +3645,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tkNewCategoriesError => 'We couldn\'t load the categories.';
+
+  @override
+  String get tkNewCategoriesSignIn =>
+      'Your sign-in has expired. Sign in again to load the categories.';
+
+  @override
+  String get tkNewSafetyUnavailableTitle => 'Safety category unavailable';
+
+  @override
+  String get tkNewSafetyUnavailableBody =>
+      'If you are in immediate danger, call local emergency services first. To send this ticket you have to choose another category yourself.';
+
+  @override
+  String get interviewCallWorker => 'Call worker';
+
+  @override
+  String get interviewPhoneUnavailable =>
+      'The worker\'s phone number isn\'t available yet.';
 
   @override
   String get tkNewDupTitle =>
@@ -4714,4 +4783,164 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pushDiagStepAck => 'Ack';
+
+  @override
+  String get wcReasonsError => 'We couldn\'t load the reasons.';
+
+  @override
+  String get wcReasonsEmpty =>
+      'No reasons are available right now. Please try again later.';
+
+  @override
+  String get wcDescTitle => 'Describe what happened';
+
+  @override
+  String get wcDescHint => 'What happened?';
+
+  @override
+  String get wcErrReasonDisabled =>
+      'That reason is no longer available. Please choose another.';
+
+  @override
+  String get wcErrNotEligible =>
+      'A replacement isn\'t available for this booking right now.';
+
+  @override
+  String get wcErrKeyReused =>
+      'This request changed since it was first sent. Please review it and send it again.';
+
+  @override
+  String get wcErrInProgress =>
+      'Your request is still being processed. Please wait a moment.';
+
+  @override
+  String get wcErrUncertain =>
+      'We couldn\'t confirm whether your request went through. We\'re checking its latest status, so please don\'t send it again yet.';
+
+  @override
+  String get wcFindTitle => 'Find another worker';
+
+  @override
+  String get wcFindBody =>
+      'Tell us why this worker wasn\'t the right fit. This booking will be closed and a new request opened for our team to match a different worker.';
+
+  @override
+  String get wcFindPrivacy =>
+      'Your reason and notes are for our team only. The previous worker won\'t see them.';
+
+  @override
+  String get wcFindSubmit => 'Find another worker';
+
+  @override
+  String get wcFindDoneTitle => 'New request created';
+
+  @override
+  String get wcFindDoneBody =>
+      'Your earlier booking is closed and its history is kept. Our team will match a new worker.';
+
+  @override
+  String get wcFindOpenNew => 'Open new request';
+
+  @override
+  String get wcPreServiceTitle => 'Changing the worker before service starts';
+
+  @override
+  String get wcPreServiceBody =>
+      'A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.';
+
+  @override
+  String get addressCustomLabelName => 'Custom label';
+
+  @override
+  String get stateLabel => 'State';
+
+  @override
+  String get stateHint => 'Enter your state';
+
+  @override
+  String get homeCityServiceabilityNotice =>
+      'You can explore all our services here. Bookings are currently available only in Hyderabad. We plan to expand to more cities.';
+
+  @override
+  String get profilePhotoMaxSizeHint => 'Maximum image size: 5 MB';
+
+  @override
+  String get profilePhotoTooBig => 'Image size must not exceed 5 MB.';
+
+  @override
+  String get profilePhotoCameraOption => 'Take photo';
+
+  @override
+  String get profilePhotoGalleryOption => 'Choose from gallery';
+
+  @override
+  String get profilePhotoDeleteOption => 'Delete photo';
+
+  @override
+  String get profilePhotoDeleteConfirmTitle => 'Delete photo?';
+
+  @override
+  String get profilePhotoDeleteConfirmBody =>
+      'Your profile photo will be removed and replaced with your initials.';
+
+  @override
+  String get profilePhotoDeleteConfirmBtn => 'Delete';
+
+  @override
+  String get profilePhotoDeleted => 'Photo removed';
+
+  @override
+  String get profilePhotoDeleteUnsupported =>
+      'Deleting a saved photo isn\'t supported by the server yet. You can replace it with another photo.';
+
+  @override
+  String get addressErrCityEmpty => 'Please enter your city to continue.';
+
+  @override
+  String get addressErrAreaEmpty => 'Please enter your area to continue.';
+
+  @override
+  String get addressErrHouseEmpty =>
+      'Please enter your house / flat number to continue.';
+
+  @override
+  String get addressErrStreetEmpty =>
+      'Please enter your building or street to continue.';
+
+  @override
+  String get addressErrPincodeEmpty => 'Please enter your pincode to continue.';
+
+  @override
+  String get addressErrNetwork =>
+      'Unable to connect. Please check your internet connection and try again.';
+
+  @override
+  String get addressErrGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String get addressErrCheckFields =>
+      'Please check the highlighted address fields and try again.';
+
+  @override
+  String get profilePhotoCropTitle => 'Adjust photo';
+
+  @override
+  String get profilePhotoCropHint =>
+      'Drag to reposition and pinch or use the slider to zoom';
+
+  @override
+  String get profilePhotoCropConfirm => 'Use photo';
+
+  @override
+  String get profilePhotoCropCancel => 'Cancel';
+
+  @override
+  String get profilePhotoCropZoomIn => 'Zoom in';
+
+  @override
+  String get profilePhotoCropZoomOut => 'Zoom out';
+
+  @override
+  String get profilePhotoCropFailed =>
+      'We couldn\'t prepare this photo. Please choose another JPG or PNG.';
 }

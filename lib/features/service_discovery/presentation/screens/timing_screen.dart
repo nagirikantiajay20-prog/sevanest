@@ -9,12 +9,10 @@ import 'package:sevanest_customer/features/service_discovery/domain/timing.dart'
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/schedule_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/choices_ticket.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/date_sheet.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_parts.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_scaffold.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/ticket_cells.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/time_picker_sheet.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/timing_widgets.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
@@ -183,11 +181,6 @@ class _TimingScreenState extends ConsumerState<TimingScreen> {
         children: [
           DiscoverRise(
             delayMs: 0,
-            child: ChoicesTicket(cells: flowTicketCells(context, ref)),
-          ),
-          const SizedBox(height: 14),
-          DiscoverRise(
-            delayMs: 80,
             child: StepHeading(
               heading: l10n.timingHeading,
               sub: l10n.timingSub,

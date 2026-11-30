@@ -10,11 +10,13 @@ import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show AuthCta, authSerif;
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/replacement/domain/replacement.dart';
 import 'package:sevanest_customer/features/replacement/presentation/providers/replacement_providers.dart';
 import 'package:sevanest_customer/features/replacement/presentation/replacement_labels.dart';
 import 'package:sevanest_customer/features/replacement/presentation/replacement_widgets.dart';
+import 'package:sevanest_customer/features/replacement/presentation/widgets/worker_change_form.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/support/presentation/widgets/support_glass_parts.dart';
@@ -23,10 +25,6 @@ import 'package:sevanest_customer/features/worker_search/presentation/widgets/gl
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_success_overlay.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 import 'package:uuid/uuid.dart';
-
-/// Longest note the form accepts. The Swagger caps `notes` at 2000 (the design says 500, see
-/// BACKEND_REQUESTS 37); tests and a future config override this provider.
-final replacementNotesMaxProvider = Provider<int>((ref) => 2000);
 
 /// `/replacements/new?bookingId=` (module doc 11.1, design screen 25). Create is one
 /// `POST /replacement-requests` with one Idempotency-Key per form content; the server decides
@@ -42,7 +40,8 @@ class ReplacementRequestScreen extends ConsumerStatefulWidget {
 
 class _State extends ConsumerState<ReplacementRequestScreen> {
   final _notes = TextEditingController();
-  ReplacementReason? _reason;
+  final _description = TextEditingController();
+  String? _code;
   DateTime? _neededFrom;
   var _sending = false;
   var _offline = false;
@@ -61,18 +60,33 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
   @override
   void dispose() {
     _notes.dispose();
+    _description.dispose();
     super.dispose();
   }
 
   bool get _dirty =>
       _created == null &&
-      (_reason != null || _notes.text.trim().isNotEmpty || _neededFrom != null);
+      (_code != null ||
+          _notes.text.trim().isNotEmpty ||
+          _description.text.trim().isNotEmpty ||
+          _neededFrom != null);
 
-  bool get _needsNote =>
-      _reason == ReplacementReason.other && _notes.text.trim().isEmpty;
+  WorkerChangeInput get _input => WorkerChangeInput(
+    reasonCode: _code,
+    reason: _description.text,
+    notes: _notes.text,
+  );
 
-  bool get _canSubmit =>
-      _reason != null && !_needsNote && !_sending && !_offline;
+  /// Codes the backend currently enables (empty while loading or after an error).
+  List<String> get _enabled => [
+    for (final r
+        in ref.read(replacementReasonsProvider).value ?? <ReasonOption>[])
+      r.code,
+  ];
+
+  WorkerChangeError? get _problem => _input.validate(_enabled);
+
+  bool get _canSubmit => _problem == null && !_sending && !_offline;
 
   void _edited(VoidCallback change) => setState(() {
     change();
@@ -158,8 +172,8 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
   }
 
   Future<void> _send() async {
-    final reason = _reason;
-    if (reason == null || _sending) return;
+    final input = _input;
+    if (_problem != null || _sending) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _sending = true;
@@ -172,15 +186,21 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
           .read(replacementRepositoryProvider)
           .create(
             bookingId: _id,
-            reason: reason.text,
-            notes: _notes.text,
+            reasonCode: input.reasonCode!,
+            reason: input.reason,
+            notes: input.notes,
             neededFrom: _neededFromIso,
             idempotencyKey: _key,
           );
       _markCreated(r);
     } on ConflictFailure catch (e) {
       if (e.code == 'IDEMPOTENCY_IN_PROGRESS') {
-        if (mounted) setState(() => _failed = true);
+        if (mounted) {
+          setState(() {
+            _failed = true;
+            _error = l10n.wcErrInProgress;
+          });
+        }
       } else {
         final open = await _existing();
         if (!mounted) return;
@@ -201,9 +221,19 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
       setState(() {
         if (e.code == 'REPLACEMENT_NOT_ELIGIBLE') {
           _locked = true;
+        } else if (e.code == 'REPLACEMENT_REASON_DISABLED') {
+          // The reason was switched off meanwhile: reload the list and let the customer pick again.
+          ref.invalidate(replacementReasonsProvider);
+          _code = null;
+          _key = const Uuid().v4();
+          _failed = true;
+          _error = l10n.wcErrReasonDisabled;
         } else {
           _key = const Uuid().v4();
           _failed = true;
+          _error = e.code == 'IDEMPOTENCY_KEY_REUSED'
+              ? l10n.wcErrKeyReused
+              : failureMessage(l10n, e);
         }
       });
     } on Object catch (e) {
@@ -218,7 +248,10 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
             _offline = true;
           } else {
             _failed = true;
-            _error = e is ServerFailure || e is UnauthorizedFailure
+            // A timed-out write may have gone through: say so, and keep the key for the retry.
+            _error = e is NetworkFailure && e.timedOut
+                ? l10n.wcErrUncertain
+                : e is ServerFailure || e is UnauthorizedFailure
                 ? failureMessage(l10n, e)
                 : null;
           }
@@ -300,7 +333,7 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
       body: l10n.repReceivedBody,
       rows: [
         (l10n.repRowRequest, '#${r.reference}'),
-        (l10n.repRowReason, replacementReasonText(l10n, r.reason)),
+        (l10n.repRowReason, r.reason),
         (l10n.repRowStatus, replacementStatusLabel(l10n, r.status)),
       ],
       ctaKey: const Key('replacement_track_btn'),
@@ -318,9 +351,10 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
   );
 
   Widget _bottom(AppLocalizations l10n) {
-    final hint = _reason == null
+    final problem = _problem;
+    final hint = _code == null
         ? l10n.repChooseReasonHint
-        : _needsNote
+        : problem == WorkerChangeError.descriptionRequired
         ? l10n.repNoteHint
         : _offline
         ? l10n.repOfflineHint
@@ -372,7 +406,6 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
   }
 
   Widget _form(AppLocalizations l10n, Booking b) {
-    final max = ref.watch(replacementNotesMaxProvider);
     final locale = Localizations.localeOf(context).toString();
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -403,77 +436,13 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
           child: DiscoverRise(delayMs: 0, child: ReplacementInfo(l10n.repInfo)),
         ),
         SupportSection(delayMs: 60, child: ReplacementWorker(booking: b)),
-        SupportSection(
-          title: l10n.repWhy,
-          delayMs: 100,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final r in ReplacementReason.values)
-                ReasonRadio(
-                  key: Key('replacement_reason_${r.name}'),
-                  label: replacementReasonLabel(l10n, r),
-                  selected: _reason == r,
-                  enabled: !_sending,
-                  onTap: () => _edited(() => _reason = r),
-                ),
-              if (_reason == ReplacementReason.safety)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: SupportNotice(
-                    key: const Key('replacement_safety_card'),
-                    icon: Icons.gpp_maybe_outlined,
-                    iconColor: supportDanger,
-                    tint: supportDangerTint,
-                    title: l10n.repSafetyTitle,
-                    body: l10n.repSafetyBody,
-                    trailing: TextButton.icon(
-                      key: const Key('replacement_safety_support_btn'),
-                      onPressed: _openSupport,
-                      icon: const Icon(Icons.headset_mic_outlined),
-                      label: Text(l10n.repSafetyBtn),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        SupportSection(
-          title: l10n.repNotesTitle,
-          hint: _reason == ReplacementReason.other
-              ? l10n.hintRequired
-              : l10n.hintOptional,
-          delayMs: 140,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GlassNoteField(
-                key: const Key('replacement_notes_field'),
-                controller: _notes,
-                enabled: !_sending,
-                maxLength: max,
-                hint: l10n.repNotesHint,
-                onChanged: (_) => _edited(() {}),
-              ),
-              if (_reason == ReplacementReason.other && _needsNote)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    l10n.repNotesRequired,
-                    style: AppText.body.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: supportDanger,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.repNotesNote,
-                style: AppText.body.copyWith(fontSize: 13, color: dsMuted),
-              ),
-            ],
-          ),
+        WorkerChangeForm(
+          code: _code,
+          reason: _description,
+          notes: _notes,
+          enabled: !_sending,
+          onCode: (c) => _edited(() => _code = c),
+          onEdited: () => _edited(() {}),
         ),
         SupportSection(
           title: l10n.repNeededFrom,
@@ -556,6 +525,10 @@ class _NotEligible extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // CONFIRMED / PENDING_PAYMENT: the backend supports no pre-service replacement.
+    final preService =
+        booking?.status == BookingStatus.confirmed ||
+        booking?.status == BookingStatus.pendingPayment;
     return ListView(
       key: const Key('replacement_not_eligible'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -567,8 +540,8 @@ class _NotEligible extends StatelessWidget {
           icon: Icons.warning_amber_rounded,
           iconColor: AppColors.orange8A4B06,
           tint: supportWarnTint,
-          title: l10n.repNotEligibleTitle,
-          body: l10n.repNotEligibleBody,
+          title: preService ? l10n.wcPreServiceTitle : l10n.repNotEligibleTitle,
+          body: preService ? l10n.wcPreServiceBody : l10n.repNotEligibleBody,
           trailing: TextButton.icon(
             key: const Key('replacement_support_btn'),
             onPressed: onSupport,

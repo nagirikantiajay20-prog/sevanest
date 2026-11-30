@@ -64,6 +64,8 @@ class RequirementDraftNotifier extends Notifier<RequirementDraft> {
   /// A different engagement drops timing it can't use and any budget priced for the old one.
   void setEngagement(EngagementType t) => _set(state.withEngagement(t));
 
+  void setDescription(String text) => _set(state.withDescription(text));
+
   void setAddress(Address a) => _set(state.withAddress(a));
 
   void setTiming(Timing? t) => _set(state.withTiming(t));

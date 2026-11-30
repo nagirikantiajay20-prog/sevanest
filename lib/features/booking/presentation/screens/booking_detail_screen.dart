@@ -14,6 +14,7 @@ import 'package:sevanest_customer/features/booking/presentation/booking_navigati
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/booking_detail_parts.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/cancel_sheet.dart';
+import 'package:sevanest_customer/features/booking/presentation/widgets/find_another_sheet.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/hire_again_button.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
@@ -33,7 +34,7 @@ import 'package:sevanest_customer/features/support/presentation/widgets/safety_a
 import 'package:sevanest_customer/features/worker_search/presentation/providers/worker_search_providers.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_page.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_parts.dart'
-    show showGlassConfirm;
+    show showGlassSheet;
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/worker_card.dart'
     show experienceLabel, ratingText;
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
@@ -92,43 +93,31 @@ class _State extends ConsumerState<BookingDetailScreen>
       ..showSnackBar(SnackBar(content: Text(l10n.cancelRequested)));
   }
 
-  bool _reopening = false;
-
-  /// "Find another worker" after the interview: `reopen-matching`, then the worker search. Asks
-  /// first; a double tap is ignored; the booking is re-read from the server afterwards.
+  /// "Find another worker" after a completed interview/trial: the customer gives a reason (backend
+  /// reference data), the sheet sends one `reopen-matching`, and the screen opens the successor
+  /// request. Nothing is set locally: the original and successor are re-read from the server.
   Future<void> _findAnother() async {
-    if (_reopening) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final yes = await showGlassConfirm(
+    final successor = await showGlassSheet<String>(
       context,
-      title: l10n.interviewDeclineTitle,
-      body: l10n.interviewDeclineBody,
-      confirmLabel: l10n.interviewDeclineConfirm,
-      keepLabel: l10n.cancel,
-      confirmKey: const Key('booking_find_another_confirm_btn'),
+      builder: (_) => FindAnotherSheet(bookingId: widget.bookingId),
     );
-    if (!yes || !mounted) return;
-    _reopening = true;
-    try {
-      await ref
-          .read(bookingRepositoryProvider)
-          .reopenMatching(widget.bookingId);
-      ref
-        ..invalidate(bookingProvider(widget.bookingId))
-        ..invalidate(bookingListProvider)
-        ..invalidate(interviewProvider(widget.bookingId))
-        ..invalidate(interviewListProvider)
-        ..invalidate(homeProvider);
-      if (mounted) context.go(Routes.workers);
-    } on Object catch (e) {
-      ref.invalidate(bookingProvider(widget.bookingId));
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, e))));
-    } finally {
-      _reopening = false;
-    }
+    if (successor == null || !mounted) return;
+    ref
+      ..invalidate(bookingProvider(widget.bookingId))
+      ..invalidate(bookingListProvider)
+      ..invalidate(interviewProvider(widget.bookingId))
+      ..invalidate(interviewListProvider)
+      ..invalidate(homeProvider);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.wcFindDoneTitle)));
+    context.go(
+      successor.isEmpty
+          ? Routes.bookings
+          : Routes.path(Routes.bookingDetail, {'id': successor}),
+    );
   }
 
   /// The paid payment of this booking (`GET /payments?bookingId=`); the list when none is found.

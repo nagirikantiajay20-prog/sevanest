@@ -22,7 +22,7 @@ class ServiceScreen extends ConsumerStatefulWidget {
   /// Opened from a "Change" chip / Review: Continue returns instead of moving on.
   final bool edit;
 
-  /// Opened from the Home search bar: keyboard up, no services listed until the customer types.
+  /// Opened from the Home search bar: keyboard up. A blank query lists every service.
   final bool searchFirst;
 
   @override
@@ -73,12 +73,16 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
     final categories = ref.watch(categoriesProvider);
     final selectedId = ref.watch(requirementDraftProvider).serviceId;
     final selected = ref.watch(selectedCategoryProvider);
+    final describing = selected?.id == otherServiceId;
+    final ready =
+        !describing ||
+        isValidServiceDescription(
+          ref.watch(requirementDraftProvider.select((d) => d.description)),
+        );
 
     final list = categories.value;
     Widget results;
-    if (widget.searchFirst && _query.trim().isEmpty) {
-      results = const SliverToBoxAdapter(child: SizedBox.shrink());
-    } else if (categories.hasError && list == null) {
+    if (categories.hasError && list == null) {
       results = SliverToBoxAdapter(
         child: StepErrorCard(
           title: l10n.serviceLoadFailedTitle,
@@ -134,7 +138,7 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
       continueLabel: selected == null
           ? null
           : l10n.discoverContinueWith(selected.name),
-      onContinue: selected == null
+      onContinue: selected == null || !ready
           ? null
           : () => discoverContinue(
               context,
@@ -175,8 +179,63 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
             ),
           ),
           results,
+          if (describing)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: _DescriptionField(),
+              ),
+            ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         ],
+      ),
+    );
+  }
+}
+
+/// What the customer needs when they picked "Others" (sent as `requirementNote`).
+class _DescriptionField extends ConsumerStatefulWidget {
+  const _DescriptionField();
+
+  @override
+  ConsumerState<_DescriptionField> createState() => _DescriptionFieldState();
+}
+
+class _DescriptionFieldState extends ConsumerState<_DescriptionField> {
+  late final _text = TextEditingController(
+    text: ref.read(requirementDraftProvider).description,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return TextField(
+      key: const Key('discover_other_description'),
+      controller: _text,
+      minLines: 3,
+      maxLines: 5,
+      maxLength: serviceDescriptionMax,
+      keyboardType: TextInputType.multiline,
+      textCapitalization: TextCapitalization.sentences,
+      onChanged: ref.read(requirementDraftProvider.notifier).setDescription,
+      style: AppText.body.copyWith(fontSize: 15, height: 1.4, color: dsNavy),
+      decoration: InputDecoration(
+        labelText: l10n.serviceDescribeLabel,
+        alignLabelWithHint: true,
+        helperText: l10n.serviceDescribeHelp,
+        helperMaxLines: 2,
+        errorText: _text.text.contains(RegExp('[<>]'))
+            ? l10n.serviceDescribeInvalid
+            : null,
+        filled: true,
+        fillColor: AppColors.surface.withValues(alpha: 0.8),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
       ),
     );
   }

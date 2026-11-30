@@ -181,7 +181,10 @@ class _AddressFormState extends ConsumerState<_AddressForm>
   );
   bool _locationFound = false;
   bool _areaOpen = false;
-  late final _label = TextEditingController(text: widget.initial?.label ?? '');
+  late final ({AddressLabelChoice? choice, String custom}) _initialLabel =
+      parseAddressLabelChoice(widget.initial?.label ?? widget.prefill?.label);
+  late AddressLabelChoice? _labelChoice = _initialLabel.choice;
+  late final _label = TextEditingController(text: _initialLabel.custom);
   late final _house = TextEditingController(
     text: widget.initial == null
         ? (widget.prefill?.line ?? '')
@@ -196,11 +199,26 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     text: widget.initial?.area ?? widget.prefill?.area ?? '',
   );
   late final _city = TextEditingController(
-    text: widget.initial?.city ?? widget.prefill?.city ?? defaultCity,
+    text: widget.initial?.city ?? widget.prefill?.city ?? '',
+  );
+  late final _state = TextEditingController(
+    text: widget.initial?.state ?? widget.prefill?.state ?? '',
   );
   late final _pincode = TextEditingController(
     text: widget.initial?.pincode ?? widget.prefill?.pincode ?? '',
   );
+  bool _houseEdited = false;
+  bool _streetEdited = false;
+  bool _areaEdited = false;
+  bool _cityEdited = false;
+  bool _stateEdited = false;
+  bool _pincodeEdited = false;
+  bool _houseTouched = false;
+  bool _streetTouched = false;
+  bool _areaTouched = false;
+  bool _cityTouched = false;
+  bool _pincodeTouched = false;
+  bool _submitted = false;
   late bool _default = widget.initial?.isDefault ?? widget.collect;
   late double? _lat = widget.prefill?.latitude;
   late double? _lng = widget.prefill?.longitude;
@@ -243,32 +261,45 @@ class _AddressFormState extends ConsumerState<_AddressForm>
   @override
   void dispose() {
     _clock.dispose();
-    for (final c in [_label, _house, _street, _area, _city, _pincode]) {
+    for (final c in [_label, _house, _street, _area, _city, _state, _pincode]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  bool get _labelChanged =>
+      _labelChoice != _initialLabel.choice ||
+      (_labelChoice == AddressLabelChoice.other &&
+          _label.text.trim() != _initialLabel.custom);
+
+  String _submittedLabel(AppLocalizations l10n) {
+    final choice = _labelChoice;
+    if (choice == null) return '';
+    return labelForChoice(l10n, choice, _label.text);
+  }
+
   bool get _dirty {
     final a = _initial;
     if (a == null) {
-      return [
-            _label,
+      return _labelChoice != null ||
+          [
             _house,
             _street,
             _area,
+            _city,
+            _state,
             _pincode,
           ].any((c) => c.text.isNotEmpty) ||
-          _city.text != defaultCity ||
           _defaultTouched ||
           _photo != null;
     }
     final (house, street) = _parts(a);
     return _house.text.trim() != house ||
         _street.text.trim() != street ||
-        _label.text.trim() != (a.label ?? '') ||
+        _labelChanged ||
         _area.text.trim() != a.area ||
         _city.text.trim() != a.city ||
+        _state.text.trim() != (a.state ?? '') ||
         _pincode.text.trim() != a.pincode ||
         _default != a.isDefault ||
         _photo != null ||
@@ -310,8 +341,8 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     if (discard && mounted) _leave();
   }
 
-  /// Fills area / city / pincode (and keeps the coordinates) from the device location. House and
-  /// street stay for the customer; an area the service-area list doesn't know is left to pick.
+  /// Fills all available address components (and keeps coordinates) from device location while
+  /// preserving any values already typed by the customer.
   Future<void> _useCurrentLocation() async {
     if (_locating) return;
     setState(() {
@@ -328,47 +359,144 @@ class _AddressFormState extends ConsumerState<_AddressForm>
       return;
     }
     final known = ref.read(serviceAreasProvider).asData?.value ?? const [];
-    final match = known
-        .where((a) => a.name.toLowerCase() == found.area.toLowerCase())
-        .firstOrNull;
-    // The backend knows the circle of each area: ask it before leaving the customer to pick.
-    final resolved = match ?? await resolveFoundArea(ref, found);
+    final foundCity = found.city.trim();
+    final resolveForHyderabad =
+        foundCity.isEmpty || isServiceableCity(foundCity);
+    final match = resolveForHyderabad
+        ? known
+              .where((a) => a.name.toLowerCase() == found.area.toLowerCase())
+              .firstOrNull
+        : null;
+    // The backend knows Hyderabad's area boundaries: resolve when in or near Hyderabad.
+    final resolved = resolveForHyderabad
+        ? (match ?? await resolveFoundArea(ref, found))
+        : null;
     if (!mounted) return;
     setState(() {
-      _area.text = known.isEmpty && resolved == null
-          ? found.area
-          : (resolved?.name ?? '');
-      final city = resolved?.city ?? found.city;
-      if (city.isNotEmpty) _city.text = city;
-      _pincode.text = found.pincode;
+      if ((!_houseEdited || _house.text.trim().isEmpty) &&
+          found.line.isNotEmpty) {
+        _house.text = found.line;
+      }
+      final street = found.line2?.trim() ?? '';
+      if ((!_streetEdited || _street.text.trim().isEmpty) &&
+          street.isNotEmpty) {
+        _street.text = street;
+      }
+      final resolvedCity = resolved?.city ?? foundCity;
+      if ((!_cityEdited || _city.text.trim().isEmpty) &&
+          resolvedCity.isNotEmpty) {
+        _city.text = resolvedCity;
+      }
+      final effectiveCity = _city.text.trim();
+      final isHyderabad = isServiceableCity(effectiveCity);
+      if (!_areaEdited || _area.text.trim().isEmpty) {
+        if (!isHyderabad || known.isEmpty) {
+          if (found.area.isNotEmpty) _area.text = found.area;
+        } else {
+          _area.text = resolved?.name ?? '';
+        }
+      }
+      final state = found.state?.trim() ?? '';
+      if ((!_stateEdited || _state.text.trim().isEmpty) && state.isNotEmpty) {
+        _state.text = state;
+      }
+      if ((!_pincodeEdited || _pincode.text.trim().isEmpty) &&
+          found.pincode.isNotEmpty) {
+        _pincode.text = found.pincode;
+      }
+      _areaOpen = false;
       _lat = found.latitude;
       _lng = found.longitude;
       _locationFound = true;
     });
   }
 
+  String? _firstValidationError(AppLocalizations l10n) {
+    if (_house.text.trim().isEmpty) return l10n.addressErrHouseEmpty;
+    if (_street.text.trim().isEmpty) return l10n.addressErrStreetEmpty;
+    if (_area.text.trim().isEmpty) return l10n.addressErrAreaEmpty;
+    if (_city.text.trim().isEmpty) return l10n.addressErrCityEmpty;
+    if (_pincode.text.trim().isEmpty) return l10n.addressErrPincodeEmpty;
+    if (!isValidPincode(_pincode.text)) return l10n.pincodeInvalid;
+    if (!_hasPhoto) return l10n.homePhotoRequired;
+    return null;
+  }
+
+  String? _fieldError(
+    AppLocalizations l10n, {
+    required bool touched,
+    required String value,
+    required String emptyMessage,
+    required String fieldKey,
+    required Map<String, String> backendErrors,
+  }) {
+    if ((_submitted || touched) && value.trim().isEmpty) return emptyMessage;
+    final raw = backendErrors[fieldKey];
+    return raw == null ? null : mapBackendFieldMessage(l10n, fieldKey, raw);
+  }
+
   Future<void> _save() async {
-    if (!_valid) return;
+    final formState = ref.read(addressFormProvider);
+    if (formState.busy) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!_valid) {
+      setState(() {
+        _submitted = true;
+        _areaOpen = false;
+      });
+      final err = _firstValidationError(l10n);
+      if (err != null) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              margin: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                widget.firstTime ? 152 : 104,
+              ),
+              content: Text(err),
+            ),
+          );
+      }
+      return;
+    }
+    final stateValue = _state.text.trim();
+    final labelValue = _submittedLabel(l10n);
+    final lat = _lat;
+    final lng = _lng;
+    final hasCoords =
+        lat != null &&
+        lng != null &&
+        lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
     if (widget.collect) {
       Navigator.of(context).pop((
         input: AddressInput(
           line: _house.text.trim(),
           line2: _street.text.trim(),
-          label: _label.text,
-          area: _area.text,
-          city: _city.text,
-          pincode: _pincode.text,
+          label: labelValue,
+          state: stateValue.isEmpty ? null : stateValue,
+          area: _area.text.trim(),
+          city: _city.text.trim(),
+          pincode: _pincode.text.trim(),
           isDefault: true,
-          latitude: _lat,
-          longitude: _lng,
+          latitude: hasCoords ? lat : null,
+          longitude: hasCoords ? lng : null,
         ),
         photo: _photo,
       ));
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
-    final savedText = AppLocalizations.of(context).addressSaved;
-    final photoFailedText = AppLocalizations.of(context).homePhotoUploadFailed;
+    final savedText = l10n.addressSaved;
+    final photoFailedText = l10n.homePhotoUploadFailed;
     final saved = await ref
         .read(addressFormProvider.notifier)
         .save(
@@ -379,17 +507,37 @@ class _AddressFormState extends ConsumerState<_AddressForm>
           input: AddressInput(
             line: _house.text.trim(),
             line2: _street.text.trim(),
-            label: _label.text,
-            state: _initial?.state,
-            area: _area.text,
-            city: _city.text,
-            pincode: _pincode.text,
+            label: labelValue,
+            state: stateValue.isEmpty ? null : stateValue,
+            area: _area.text.trim(),
+            city: _city.text.trim(),
+            pincode: _pincode.text.trim(),
             isDefault: _default,
-            latitude: _lat,
-            longitude: _lng,
+            latitude: hasCoords ? lat : null,
+            longitude: hasCoords ? lng : null,
           ),
         );
-    if (saved == null || !mounted) return;
+    if (!mounted) return;
+    if (saved == null) {
+      final failure = ref.read(addressFormProvider).failure;
+      if (failure != null) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              margin: EdgeInsets.fromLTRB(
+                16,
+                0,
+                16,
+                widget.firstTime ? 152 : 104,
+              ),
+              content: Text(addressSubmissionFailureMessage(l10n, failure)),
+            ),
+          );
+      }
+      return;
+    }
     final photoFailed =
         ref.read(addressFormProvider.notifier).photoFailure != null;
     messenger
@@ -443,20 +591,84 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     final fieldErrors = failure is ValidationFailure
         ? failure.fieldErrors
         : const <String, String>{};
+    const displayedFields = {
+      'line',
+      'line2',
+      'area',
+      'city',
+      'pincode',
+      'state',
+    };
+    final hasUnmappedValidationError =
+        failure is ValidationFailure &&
+        (fieldErrors.isEmpty ||
+            !fieldErrors.keys.any(displayedFields.contains));
     final general =
         failure != null &&
-            !(failure is ValidationFailure && fieldErrors.isNotEmpty) &&
+            (failure is! ValidationFailure || hasUnmappedValidationError) &&
             failure is! ConflictFailure
-        ? failureMessage(l10n, failure)
+        ? addressSubmissionFailureMessage(l10n, failure)
         // Conflict on save (not delete) is a business rule: show the backend's message.
         : failure is ConflictFailure && isCustomerSafe(failure.message)
         ? failure.message
         : null;
     final areas = ref.watch(serviceAreasProvider);
     final areaList = areas.asData?.value ?? const <ServiceArea>[];
-    final picker = areaList.isNotEmpty;
-    final pincodeBad =
-        _pincode.text.isNotEmpty && !isValidPincode(_pincode.text);
+    final isHyderabad = isServiceableCity(_city.text);
+    final picker = areaList.isNotEmpty && isHyderabad;
+    final houseError = _fieldError(
+      l10n,
+      touched: _houseTouched,
+      value: _house.text,
+      emptyMessage: l10n.addressErrHouseEmpty,
+      fieldKey: 'line',
+      backendErrors: fieldErrors,
+    );
+    final streetError = _fieldError(
+      l10n,
+      touched: _streetTouched,
+      value: _street.text,
+      emptyMessage: l10n.addressErrStreetEmpty,
+      fieldKey: 'line2',
+      backendErrors: fieldErrors,
+    );
+    final areaError = _fieldError(
+      l10n,
+      touched: _areaTouched,
+      value: _area.text,
+      emptyMessage: l10n.addressErrAreaEmpty,
+      fieldKey: 'area',
+      backendErrors: fieldErrors,
+    );
+    final cityError = _fieldError(
+      l10n,
+      touched: _cityTouched,
+      value: _city.text,
+      emptyMessage: l10n.addressErrCityEmpty,
+      fieldKey: 'city',
+      backendErrors: fieldErrors,
+    );
+    final String? pincodeError;
+    if (_pincode.text.trim().isEmpty) {
+      pincodeError = (_submitted || _pincodeTouched)
+          ? l10n.addressErrPincodeEmpty
+          : (fieldErrors['pincode'] == null
+                ? null
+                : mapBackendFieldMessage(
+                    l10n,
+                    'pincode',
+                    fieldErrors['pincode']!,
+                  ));
+    } else if (!isValidPincode(_pincode.text)) {
+      pincodeError = l10n.pincodeInvalid;
+    } else {
+      pincodeError = fieldErrors['pincode'] == null
+          ? null
+          : mapBackendFieldMessage(l10n, 'pincode', fieldErrors['pincode']!);
+    }
+    final stateError = fieldErrors['state'] == null
+        ? null
+        : mapBackendFieldMessage(l10n, 'state', fieldErrors['state']!);
 
     return PopScope(
       canPop: !_dirty || form.busy,
@@ -495,32 +707,44 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                       const SizedBox(height: 12),
                       AddressFoundMap(
                         clock: _clock,
-                        caption:
-                            '${_area.text} \u00b7 ${_city.text} ${_pincode.text}',
+                        caption: [
+                          _area.text.trim(),
+                          '${_city.text.trim()} ${_pincode.text.trim()}'.trim(),
+                        ].where((s) => s.isNotEmpty).join(' \u00b7 '),
                       ),
                     ],
                     const SizedBox(height: 18),
                   ],
-                  LabeledField(
-                    fill: _fill,
-                    name: 'address_label_field',
-                    label: l10n.addressLabelName,
-                    optionalInline: l10n.labelOptional,
-                    prefixIcon: Icons.home_outlined,
-                    hint: l10n.addressLabelHint,
-                    controller: _label,
-                    enabled: !form.busy,
-                    maxLength: 40,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (_) => setState(() {}),
+                  Text(
+                    l10n.addressLabelName,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.navyDeep,
+                    ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   AddressLabelChips(
-                    current: _label.text,
+                    selected: _labelChoice,
                     onPick: form.busy
                         ? null
-                        : (t) => setState(() => _label.text = t),
+                        : (choice) => setState(() => _labelChoice = choice),
                   ),
+                  if (_labelChoice == AddressLabelChoice.other) ...[
+                    const SizedBox(height: 12),
+                    LabeledField(
+                      fill: _fill,
+                      name: 'address_label_field',
+                      label: l10n.addressCustomLabelName,
+                      prefixIcon: Icons.label_outline,
+                      hint: l10n.addressLabelHint,
+                      controller: _label,
+                      enabled: !form.busy,
+                      maxLength: 40,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   LabeledField(
                     fill: _fill,
@@ -532,8 +756,11 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                     controller: _house,
                     enabled: !form.busy,
                     textInputAction: TextInputAction.next,
-                    error: fieldErrors['line'],
-                    onChanged: (_) => setState(() {}),
+                    error: houseError,
+                    onChanged: (_) => setState(() {
+                      _houseEdited = true;
+                      _houseTouched = true;
+                    }),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   LabeledField(
@@ -546,7 +773,11 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                     controller: _street,
                     enabled: !form.busy,
                     textInputAction: TextInputAction.next,
-                    onChanged: (_) => setState(() {}),
+                    error: streetError,
+                    onChanged: (_) => setState(() {
+                      _streetEdited = true;
+                      _streetTouched = true;
+                    }),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   LabeledField(
@@ -558,7 +789,7 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                     hint: l10n.areaHint,
                     controller: _area,
                     enabled: !form.busy,
-                    readOnly: picker,
+                    readOnly: false,
                     onTap: picker
                         ? () => setState(() => _areaOpen = !_areaOpen)
                         : null,
@@ -569,10 +800,16 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                             child: const Icon(Icons.expand_more_rounded),
                           )
                         : null,
-                    helper: areas.hasError ? l10n.areasUnavailable : null,
-                    error: fieldErrors['area'],
+                    helper: areas.hasError && isHyderabad
+                        ? l10n.areasUnavailable
+                        : null,
+                    error: areaError,
                     textInputAction: TextInputAction.next,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() {
+                      _areaEdited = true;
+                      _areaTouched = true;
+                      _areaOpen = false;
+                    }),
                   ),
                   if (picker && _areaOpen)
                     AddressAreaList(
@@ -580,6 +817,8 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                       selected: _area.text.trim(),
                       onPick: (n) => setState(() {
                         _area.text = n;
+                        _areaEdited = true;
+                        _areaTouched = true;
                         _areaOpen = false;
                       }),
                     ),
@@ -592,12 +831,19 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                           fill: _fill,
                           name: 'address_city_field',
                           label: l10n.cityLabel,
+                          hint: l10n.cityHint,
                           requiredMark: true,
                           controller: _city,
                           enabled: !form.busy,
                           textInputAction: TextInputAction.next,
-                          error: fieldErrors['city'],
-                          onChanged: (_) => setState(() {}),
+                          error: cityError,
+                          onChanged: (_) => setState(() {
+                            _cityEdited = true;
+                            _cityTouched = true;
+                            if (!isServiceableCity(_city.text)) {
+                              _areaOpen = false;
+                            }
+                          }),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -611,23 +857,37 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                           controller: _pincode,
                           enabled: !form.busy,
                           keyboardType: TextInputType.number,
-                          textInputAction: TextInputAction.done,
+                          textInputAction: TextInputAction.next,
                           maxLength: 6,
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
                           ],
-                          error: pincodeBad
-                              ? l10n.pincodeInvalid
-                              : fieldErrors['pincode'],
-                          onChanged: (_) => setState(() {}),
+                          error: pincodeError,
+                          onChanged: (_) => setState(() {
+                            _pincodeEdited = true;
+                            _pincodeTouched = true;
+                          }),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: AppSpacing.lg),
+                  LabeledField(
+                    fill: _fill,
+                    name: 'address_state_field',
+                    label: l10n.stateLabel,
+                    hint: l10n.stateHint,
+                    prefixIcon: Icons.public_outlined,
+                    controller: _state,
+                    enabled: !form.busy,
+                    textInputAction: TextInputAction.done,
+                    error: stateError,
+                    onChanged: (_) => setState(() => _stateEdited = true),
+                  ),
                   const SizedBox(height: 18),
                   if (addressPhotoEnabled) ...[
                     HomePhotoField(
-                      showRequired: _fieldsValid,
+                      showRequired: _submitted || _fieldsValid,
                       photo: _photo,
                       url: _photoRemoved ? null : _initial?.photoUrl,
                       enabled: !form.busy,
@@ -645,8 +905,15 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                   SwitchListTile(
                     key: const Key('address_default_switch'),
                     contentPadding: EdgeInsets.zero,
-                    activeTrackColor: AppColors.teal,
-                    inactiveTrackColor: AppColors.slate400Light,
+                    // activeTrackColor is ignored while disabled: the locked default
+                    // switch must still read as on.
+                    trackColor: WidgetStateProperty.resolveWith(
+                      (s) => !s.contains(WidgetState.selected)
+                          ? AppColors.slate400Light
+                          : s.contains(WidgetState.disabled)
+                          ? AppColors.teal.withValues(alpha: 0.5)
+                          : AppColors.teal,
+                    ),
                     thumbColor: const WidgetStatePropertyAll(AppColors.surface),
                     trackOutlineColor: const WidgetStatePropertyAll(
                       Colors.transparent,
@@ -660,9 +927,11 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                       ),
                     ),
                     subtitle: Text(
-                      _initial?.isDefault ?? false
-                          ? l10n.alreadyDefault
-                          : l10n.setAsDefaultSub,
+                      !(_initial?.isDefault ?? false)
+                          ? l10n.setAsDefaultSub
+                          : ref.watch(addressesProvider).value?.length == 1
+                          ? l10n.alreadyDefaultOnly
+                          : l10n.alreadyDefault,
                     ),
                     value: _default,
                     // The API can't unset a default: another address must be made default instead.
@@ -727,7 +996,7 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                       label: l10n.saveAddress,
                       loadingLabel: l10n.saving,
                       loading: form.busy,
-                      onPressed: _valid && !form.busy ? _save : null,
+                      onPressed: form.busy ? null : _save,
                     ),
                     if (widget.firstTime)
                       SnButton(

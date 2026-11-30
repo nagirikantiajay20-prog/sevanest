@@ -13,6 +13,7 @@ class RequirementDraft {
     this.timing,
     this.startDate,
     this.budget,
+    this.description,
   });
 
   final String? serviceId;
@@ -23,6 +24,9 @@ class RequirementDraft {
   final Timing? timing;
   final DateTime? startDate;
   final Budget? budget;
+
+  /// What the customer needs, for [otherServiceId] only.
+  final String? description;
 
   bool get isEmpty =>
       serviceId == null &&
@@ -39,8 +43,22 @@ class RequirementDraft {
   bool get skipsStartDateStep => variant == TimingVariant.hourly;
 
   /// A new service invalidates everything that depended on it (engagement, timing, budget).
-  RequirementDraft withService(String id) =>
-      RequirementDraft(serviceId: id, address: address);
+  RequirementDraft withService(String id) => RequirementDraft(
+    serviceId: id,
+    address: address,
+    // Only the same service keeps its description: it never follows a switch.
+    description: id == serviceId ? description : null,
+  );
+
+  RequirementDraft withDescription(String text) => RequirementDraft(
+    serviceId: serviceId,
+    engagement: engagement,
+    address: address,
+    timing: timing,
+    startDate: startDate,
+    budget: budget,
+    description: text,
+  );
 
   /// Timing the new variant can't use is dropped; a budget priced for another engagement is
   /// dropped too, so old guidance never lingers (its period / range no longer apply).
@@ -55,6 +73,7 @@ class RequirementDraft {
       address: address,
       timing: sameVariant ? timing : null,
       startDate: startDate,
+      description: description,
     );
   }
 
@@ -65,6 +84,7 @@ class RequirementDraft {
     timing: timing,
     startDate: startDate,
     budget: budget,
+    description: description,
   );
 
   RequirementDraft withTiming(Timing? t) => RequirementDraft(
@@ -74,6 +94,7 @@ class RequirementDraft {
     timing: t,
     startDate: startDate,
     budget: budget,
+    description: description,
   );
 
   RequirementDraft withStartDate(DateTime? d) => RequirementDraft(
@@ -83,6 +104,7 @@ class RequirementDraft {
     timing: timing,
     startDate: d == null ? null : dateOnly(d),
     budget: budget,
+    description: description,
   );
 
   RequirementDraft withBudget(Budget? b) => RequirementDraft(
@@ -92,6 +114,7 @@ class RequirementDraft {
     timing: timing,
     startDate: startDate,
     budget: b,
+    description: description,
   );
 
   Map<String, Object?> toJson() => {
@@ -112,6 +135,7 @@ class RequirementDraft {
     'timing': timing?.toJson(),
     'startDate': startDate?.toIso8601String(),
     'budget': budget?.toJson(),
+    'description': description,
   };
 
   factory RequirementDraft.fromJson(Map<String, dynamic> j) {
@@ -138,6 +162,7 @@ class RequirementDraft {
       timing: t == null ? null : Timing.fromJson(t),
       startDate: d == null ? null : dateOnly(DateTime.parse(d)),
       budget: b == null ? null : Budget.fromJson(b),
+      description: j['description'] as String?,
     );
   }
 }

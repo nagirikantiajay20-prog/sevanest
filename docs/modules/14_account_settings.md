@@ -8,8 +8,8 @@ Header: avatar initials, name, mobile (masked partially), verification status ch
 |---|---|---|---|
 | Profile header / Edit | `account_profile_btn` | — | **push `/profile`** (module 02) |
 | My addresses | `account_addresses_btn` | — | **push `/addresses`** |
-| Shortlist | `account_favourites_btn` | — | switch to Favourites tab |
-| My bookings | `account_bookings_btn` | — | switch to Bookings tab |
+| Shortlist | `account_favourites_btn` | — | **push `/account/shortlist`** (Back → Account) |
+| My bookings | `account_bookings_btn` | — | **push `/account/bookings`** (Back → Account) |
 | Interviews & trials | `account_interviews_btn` | — | **push `/interviews`** |
 | Service history | `account_history_btn` | — | **push `/services/history`** |
 | Transactions & receipts | `account_transactions_btn` | — | **push `/transactions`** |

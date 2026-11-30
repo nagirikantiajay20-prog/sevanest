@@ -9,6 +9,7 @@ import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_mock.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
@@ -37,6 +38,10 @@ class _Spy implements BookingRepository {
   var confirmCalls = 0;
   var reopenCalls = 0;
   Object? reopenFails;
+  Object? findFails;
+  var loseFindAnswer = false;
+  final findKeys = <String>[];
+  WorkerChangeInput? lastInput;
   String? lastReason;
   DateTime? lastStart;
   Object? confirmFails;
@@ -91,6 +96,26 @@ class _Spy implements BookingRepository {
     final f = reopenFails;
     if (f != null) throw f;
     return inner.reopenMatching(id);
+  }
+
+  @override
+  Future<FindAnotherResult> findAnotherWorker(
+    String id, {
+    required WorkerChangeInput input,
+    required String idempotencyKey,
+  }) async {
+    reopenCalls++;
+    findKeys.add(idempotencyKey);
+    lastInput = input;
+    final f = findFails;
+    if (f != null) throw f;
+    final r = await inner.findAnotherWorker(
+      id,
+      input: input,
+      idempotencyKey: idempotencyKey,
+    );
+    if (loseFindAnswer) throw const NetworkFailure(null, true);
+    return r;
   }
 
   @override
@@ -404,30 +429,239 @@ void main() {
       expect(active.actions, contains(BookingAction.replace));
     });
 
+    Future<void> pickReason(WidgetTester t, String code) async {
+      await tapKey(t, 'booking_reopen_matching_btn');
+      await tapKey(t, 'worker_change_reason_$code');
+    }
+
+    bool findEnabled(WidgetTester t) =>
+        t
+            .widget<FilledButton>(
+              find.byKey(const Key('find_another_submit_btn')),
+            )
+            .onPressed !=
+        null;
+
     testWidgets(
-      'Find another asks first, calls reopen-matching once, opens the search',
+      'Find another: reason required, one request, original REPLACED, successor NEW_REQUEST',
       (t) async {
         final spy = _Spy();
         final env = await open(t, route: '/bookings/iv_302', spy: spy);
         await tapKey(t, 'booking_reopen_matching_btn');
         expect(spy.reopenCalls, 0);
-        await tapKey(t, 'booking_find_another_confirm_btn');
+        expect(findEnabled(t), isFalse); // no reason yet
+        await tapKey(t, 'worker_change_reason_ATTENDANCE');
+        expect(findEnabled(t), isTrue);
+        await tapKey(t, 'find_another_submit_btn');
         expect(spy.reopenCalls, 1);
-        expect(env.where, '/workers');
+        expect(spy.lastInput?.reasonCode, 'ATTENDANCE');
+        expect(spy.lastInput?.reason, isNull);
+        expect(spy.lastInput?.notes, isNull);
+        expect(env.where, '/bookings/bk_401');
+        final original = (await t.runAsync(() => spy.inner.get('iv_302')))!;
+        expect(original.status, BookingStatus.replaced);
+        expect(original.workerId, 'cook-5'); // worker kept
+        expect(
+          original.timeline.map((e) => e.status),
+          contains(BookingStatus.interviewTrialCompleted),
+        ); // history kept
+        final successor = (await t.runAsync(() => spy.inner.get('bk_401')))!;
+        expect(successor.status, BookingStatus.newRequest);
+        expect(successor.workerId, isNull);
+        expect(successor.previousBookingId, 'iv_302');
       },
     );
 
-    testWidgets('Find another failing stays on the booking', (t) async {
-      final spy = _Spy()..reopenFails = const NetworkFailure();
+    testWidgets('Find another: OTHER needs a description; text is trimmed', (
+      t,
+    ) async {
+      final spy = _Spy();
+      await open(t, route: '/bookings/iv_302', spy: spy);
+      await pickReason(t, 'OTHER');
+      expect(findEnabled(t), isFalse);
+      await t.enterText(
+        find.byKey(const Key('worker_change_reason_field')),
+        '   ',
+      );
+      await t.pump();
+      expect(findEnabled(t), isFalse);
+      await t.enterText(
+        find.byKey(const Key('worker_change_reason_field')),
+        '  Left early  ',
+      );
+      await t.enterText(
+        find.byKey(const Key('replacement_notes_field')),
+        ' n ',
+      );
+      await t.pump();
+      expect(findEnabled(t), isTrue);
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.lastInput?.reasonCode, 'OTHER');
+      expect(spy.lastInput?.reason, 'Left early');
+      expect(spy.lastInput?.notes, 'n');
+    });
+
+    testWidgets('Find another: cancelling the sheet sends nothing', (t) async {
+      final spy = _Spy();
       final env = await open(t, route: '/bookings/iv_302', spy: spy);
       await tapKey(t, 'booking_reopen_matching_btn');
-      await tapKey(t, 'booking_find_another_confirm_btn');
-      expect(spy.reopenCalls, 1);
+      await tapKey(t, 'find_another_cancel_btn');
+      expect(spy.reopenCalls, 0);
       expect(env.where, '/bookings/iv_302');
-      expect(
-        find.byKey(const Key('booking_reopen_matching_btn')),
-        findsOneWidget,
+    });
+
+    testWidgets(
+      'Find another: timeout is "not confirmed", stays, retry reuses the key',
+      (t) async {
+        final spy = _Spy()..findFails = const NetworkFailure(null, true);
+        final env = await open(t, route: '/bookings/iv_302', spy: spy);
+        await pickReason(t, 'ATTENDANCE');
+        await tapKey(t, 'find_another_submit_btn');
+        expect(find.textContaining("couldn't confirm"), findsOneWidget);
+        expect(env.where, '/bookings/iv_302');
+        spy.findFails = null;
+        await tapKey(t, 'find_another_submit_btn');
+        expect(spy.findKeys.length, 2);
+        expect(spy.findKeys[0], spy.findKeys[1]);
+        expect(env.where, '/bookings/bk_401');
+      },
+    );
+
+    testWidgets('Find another: a changed form gets a new key', (t) async {
+      final spy = _Spy()..findFails = const NetworkFailure(null, true);
+      await open(t, route: '/bookings/iv_302', spy: spy);
+      await pickReason(t, 'ATTENDANCE');
+      await tapKey(t, 'find_another_submit_btn');
+      spy.findFails = null;
+      await tapKey(t, 'worker_change_reason_BEHAVIOUR');
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.findKeys[0], isNot(spy.findKeys[1]));
+    });
+
+    testWidgets('Find another: lost answer, server already replaced it', (
+      t,
+    ) async {
+      final spy = _Spy()..loseFindAnswer = true;
+      final env = await open(t, route: '/bookings/iv_302', spy: spy);
+      await pickReason(t, 'ATTENDANCE');
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.reopenCalls, 1); // not resent blindly
+      expect(find.byKey(const Key('find_another_submit_btn')), findsNothing);
+      expect(env.where, startsWith('/bookings'));
+    });
+
+    testWidgets('Find another: REPLACEMENT_REASON_DISABLED clears the pick', (
+      t,
+    ) async {
+      final spy = _Spy()
+        ..findFails = const ValidationFailure(
+          'x',
+          {},
+          'REPLACEMENT_REASON_DISABLED',
+        );
+      await open(t, route: '/bookings/iv_302', spy: spy);
+      await pickReason(t, 'ATTENDANCE');
+      await tapKey(t, 'find_another_submit_btn');
+      expect(find.textContaining('no longer available'), findsOneWidget);
+      expect(findEnabled(t), isFalse);
+    });
+
+    // Each refusal keeps the sheet open, shows one message and lets the customer retry.
+    Future<_Spy> refused(WidgetTester t, Object failure) async {
+      final spy = _Spy()..findFails = failure;
+      await open(t, route: '/bookings/iv_302', spy: spy);
+      await pickReason(t, 'ATTENDANCE');
+      await tapKey(t, 'find_another_submit_btn');
+      expect(find.byKey(const Key('find_another_error')), findsOneWidget);
+      expect(find.byKey(const Key('find_another_submit_btn')), findsOneWidget);
+      expect(findEnabled(t), isTrue); // sending flag reset, retry possible
+      return spy;
+    }
+
+    testWidgets(
+      'Find another: IDEMPOTENCY_KEY_REUSED says it changed, new key',
+      (t) async {
+        final spy = await refused(
+          t,
+          const ValidationFailure('x', {}, 'IDEMPOTENCY_KEY_REUSED'),
+        );
+        expect(
+          find.textContaining('changed since it was first sent'),
+          findsOneWidget,
+        );
+        spy.findFails = null;
+        await tapKey(t, 'find_another_submit_btn');
+        expect(spy.findKeys[0], isNot(spy.findKeys[1]));
+      },
+    );
+
+    testWidgets('Find another: other 422 shows a safe message, new key', (
+      t,
+    ) async {
+      final spy = await refused(
+        t,
+        const ValidationFailure('Please review the details', {}, 'OTHER_CODE'),
       );
+      expect(find.text('Please review the details'), findsOneWidget);
+      spy.findFails = null;
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.findKeys[0], isNot(spy.findKeys[1]));
+    });
+
+    testWidgets('Find another: IDEMPOTENCY_IN_PROGRESS waits, same key', (
+      t,
+    ) async {
+      final spy = await refused(
+        t,
+        const ConflictFailure('x', 'IDEMPOTENCY_IN_PROGRESS'),
+      );
+      expect(find.textContaining('still being processed'), findsOneWidget);
+      spy.findFails = null;
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.findKeys[0], spy.findKeys[1]);
+    });
+
+    testWidgets('Find another: offline says nothing was sent, same key', (
+      t,
+    ) async {
+      final spy = await refused(t, const NetworkFailure(null, false, true));
+      expect(find.textContaining('nothing was sent'), findsOneWidget);
+      expect(find.textContaining("couldn't confirm"), findsNothing);
+      spy.findFails = null;
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.findKeys[0], spy.findKeys[1]);
+    });
+
+    testWidgets(
+      'Find another: unknown error is checked, then "not confirmed"',
+      (t) async {
+        final spy = await refused(t, const UnknownFailure());
+        expect(find.textContaining("couldn't confirm"), findsOneWidget);
+        spy.findFails = null;
+        await tapKey(t, 'find_another_submit_btn');
+        expect(spy.findKeys[0], spy.findKeys[1]);
+      },
+    );
+
+    testWidgets('Find another: a server error shows the generic message', (
+      t,
+    ) async {
+      await refused(t, const ServerFailure('RAW 500'));
+      expect(find.text('RAW 500'), findsNothing);
+      expect(find.textContaining('servers are having trouble'), findsOneWidget);
+    });
+
+    testWidgets('Find another: 409 INVALID_TRANSITION refreshes, no success', (
+      t,
+    ) async {
+      final spy = _Spy()
+        ..findFails = const ConflictFailure('x', 'INVALID_TRANSITION');
+      await open(t, route: '/bookings/iv_302', spy: spy);
+      final before = spy.getCalls;
+      await pickReason(t, 'ATTENDANCE');
+      await tapKey(t, 'find_another_submit_btn');
+      expect(spy.getCalls, greaterThan(before));
+      expect(find.byKey(const Key('find_another_error')), findsOneWidget);
     });
 
     testWidgets('BOOK-14 refetches when the app resumes', (t) async {

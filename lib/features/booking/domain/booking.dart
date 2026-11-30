@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
@@ -392,8 +393,19 @@ abstract interface class BookingRepository {
   /// `confirm-worker`: moves the booking to PENDING_PAYMENT.
   Future<Booking> confirmWorker(String id, DateTime startDate);
 
-  /// `reopen-matching`: "not a fit", back to finding a worker.
+  /// `reopen-matching` of a booking whose interview/trial is only scheduled: the same booking
+  /// returns to MATCHED. No reason, notes or key is sent.
   Future<Booking> reopenMatching(String id);
+
+  /// `reopen-matching` after a COMPLETED interview/trial: the customer's reason is required. The
+  /// original booking becomes REPLACED (worker and interview history kept) and an unassigned
+  /// successor starts in NEW_REQUEST. One key per logical request: a retry returns the first
+  /// response. The scheduled-interview path is [reopenMatching] (no reason, same booking).
+  Future<FindAnotherResult> findAnotherWorker(
+    String id, {
+    required WorkerChangeInput input,
+    required String idempotencyKey,
+  });
 
   /// `cancel`: the reason is required.
   Future<Booking> cancel(String id, String reason);

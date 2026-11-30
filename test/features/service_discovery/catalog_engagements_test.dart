@@ -16,6 +16,7 @@ void main() {
       'babysitter',
       'elderly',
       'cleaner',
+      'OTHER',
     ]);
     expect(byId['maid'], [
       EngagementType.partTime,

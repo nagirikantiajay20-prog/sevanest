@@ -115,6 +115,53 @@ void main() {
     expect((f as ValidationFailure).fieldErrors['email'], isNotNull);
   });
 
+  test('generic "Request validation failed" wrapper is never exposed raw', () {
+    final f = mapDioError(
+      _http(400, {
+        'code': 'VALIDATION_FAILED',
+        'message': 'Request validation failed',
+        'details': [
+          {'field': 'city', 'message': 'city should not be empty'},
+          {
+            'property': 'pincode',
+            'constraints': {'matches': 'pincode must match ^[0-9]{6}\$'},
+          },
+        ],
+      }),
+    );
+    expect(isCustomerSafe('Request validation failed'), isFalse);
+    expect(isCustomerSafe('Validation failed'), isFalse);
+    expect(failureMessage(_l10n, f), _l10n.errorGeneric);
+    expect(
+      (f as ValidationFailure).fieldErrors['city'],
+      'city should not be empty',
+    );
+    expect(f.fieldErrors['pincode'], contains('pincode must match'));
+    expect(
+      addressSubmissionFailureMessage(_l10n, f),
+      'Please enter your city to continue.',
+    );
+    expect(
+      addressSubmissionFailureMessage(
+        _l10n,
+        const ValidationFailure(
+          'Request validation failed',
+          {},
+          'VALIDATION_FAILED',
+        ),
+      ),
+      'Please check the highlighted address fields and try again.',
+    );
+    expect(
+      addressSubmissionFailureMessage(_l10n, const NetworkFailure()),
+      'Unable to connect. Please check your internet connection and try again.',
+    );
+    expect(
+      addressSubmissionFailureMessage(_l10n, const ServerFailure('500')),
+      'Something went wrong. Please try again.',
+    );
+  });
+
   test('unknown objects fall back to generic text', () {
     expect(failureMessage(_l10n, StateError('boom')), _l10n.errorGeneric);
     expect(

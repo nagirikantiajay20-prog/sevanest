@@ -54,12 +54,55 @@ class AccountConfig {
     this.privacyUrl,
     this.languages = const ['en'],
     this.policy = const PolicyConfig(),
+    this.supportPhone,
+    this.supportEmail,
   });
 
   final String? termsUrl;
   final String? privacyUrl;
   final List<String> languages;
   final PolicyConfig policy;
+  final String? supportPhone;
+  final String? supportEmail;
+
+  /// First valid approved support contact URI (`tel:` or `mailto:`), or null when unconfigured.
+  Uri? get preferredSupportUri {
+    final phone = supportPhone;
+    if (phone != null && phone.isNotEmpty) {
+      final uri = Uri(scheme: 'tel', path: phone);
+      if (isAllowedUri(uri, schemes: contactSchemes)) return uri;
+    }
+    final email = supportEmail;
+    if (email != null && email.isNotEmpty) {
+      final uri = Uri(scheme: 'mailto', path: email);
+      if (isAllowedUri(uri, schemes: contactSchemes)) return uri;
+    }
+    return null;
+  }
+
+  static AccountConfig from(Object? data) {
+    if (data is! Map) return const AccountConfig();
+    String? str(Object? v) =>
+        v is String && v.trim().isNotEmpty ? v.trim() : null;
+    String? url(Object? doc) {
+      final u = doc is Map ? doc['url'] : null;
+      return u is String ? parseAllowedUri(u)?.toString() : null;
+    }
+
+    final legal = data['legal'];
+    final langs = data['languages'];
+    final support = data['support'];
+    return AccountConfig(
+      termsUrl: url(legal is Map ? legal['terms'] : null),
+      privacyUrl: url(legal is Map ? legal['privacy'] : null),
+      languages: langs is List && langs.isNotEmpty
+          ? [for (final l in langs) l.toString()]
+          : const ['en'],
+      policy: PolicyConfig.from(data['policy']),
+      supportPhone: support is Map ? str(support['phone']) : null,
+      supportEmail: support is Map ? str(support['email']) : null,
+    );
+  }
 }
 
 final accountConfigProvider = FutureProvider.autoDispose<AccountConfig>((
@@ -69,24 +112,20 @@ final accountConfigProvider = FutureProvider.autoDispose<AccountConfig>((
     return const AccountConfig();
   }
   final res = await ref.read(dioProvider).get<dynamic>('/app-config');
-  final data = res.data;
-  if (data is! Map) return const AccountConfig();
-  String? url(Object? doc) {
-    final u = doc is Map ? doc['url'] : null;
-    return u is String ? parseAllowedUri(u)?.toString() : null;
-  }
-
-  final legal = data['legal'];
-  final langs = data['languages'];
-  return AccountConfig(
-    termsUrl: url(legal is Map ? legal['terms'] : null),
-    privacyUrl: url(legal is Map ? legal['privacy'] : null),
-    languages: langs is List && langs.isNotEmpty
-        ? [for (final l in langs) l.toString()]
-        : const ['en'],
-    policy: PolicyConfig.from(data['policy']),
-  );
+  return AccountConfig.from(res.data);
 });
+
+/// Opens [uri] (`tel:` / `mailto:`) via the platform launcher; overridable in tests.
+final openContactUriProvider = Provider<Future<bool> Function(Uri uri)>(
+  (ref) => (uri) async {
+    if (!isAllowedUri(uri, schemes: contactSchemes)) return false;
+    try {
+      return await launchUrl(uri);
+    } on Object {
+      return false;
+    }
+  },
+);
 
 /// Opens [url] in an in-app browser; false if it could not be opened. Overridden in tests.
 final openInAppBrowserProvider = Provider<Future<bool> Function(String url)>(

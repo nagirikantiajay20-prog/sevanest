@@ -68,6 +68,55 @@ class SelectField extends StatelessWidget {
   );
 }
 
+InputDecoration _boxDecoration(String hint) {
+  OutlineInputBorder line(Color c, double w) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c, width: w),
+  );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: AppText.body.copyWith(fontSize: 15, color: dsMuted),
+    counterText: '',
+    filled: true,
+    fillColor: AppColors.surface,
+    contentPadding: const EdgeInsets.all(12),
+    border: line(_fieldLine, 1.5),
+    enabledBorder: line(_fieldLine, 1.5),
+    disabledBorder: line(_fieldLine, 1.5),
+    focusedBorder: line(dsNavy, 2),
+  );
+}
+
+/// "Other help reason": one required line, shown for the Others category.
+class ReasonField extends StatelessWidget {
+  const ReasonField({
+    required this.controller,
+    required this.enabled,
+    required this.max,
+    required this.onChanged,
+    super.key,
+  });
+  final TextEditingController controller;
+  final bool enabled;
+  final int max;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    key: const Key('ticket_other_reason_field'),
+    controller: controller,
+    enabled: enabled,
+    maxLength: max,
+    textCapitalization: TextCapitalization.sentences,
+    textInputAction: TextInputAction.next,
+    onChanged: (_) => onChanged(),
+    style: AppText.body.copyWith(fontSize: 15, color: dsNavy),
+    decoration: _boxDecoration(
+      AppLocalizations.of(context).tkNewOtherReasonHint,
+    ),
+  );
+}
+
 /// Multiline description box with the counter row under it.
 class DescriptionBox extends StatelessWidget {
   const DescriptionBox({
@@ -91,10 +140,6 @@ class DescriptionBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    OutlineInputBorder line(Color c, double w) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: c, width: w),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -113,18 +158,7 @@ class DescriptionBox extends StatelessWidget {
             height: 1.45,
             color: dsNavy,
           ),
-          decoration: InputDecoration(
-            hintText: l10n.tkNewDescPlaceholder(min),
-            hintStyle: AppText.body.copyWith(fontSize: 15, color: dsMuted),
-            counterText: '',
-            filled: true,
-            fillColor: AppColors.surface,
-            contentPadding: const EdgeInsets.all(12),
-            border: line(_fieldLine, 1.5),
-            enabledBorder: line(_fieldLine, 1.5),
-            disabledBorder: line(_fieldLine, 1.5),
-            focusedBorder: line(dsNavy, 2),
-          ),
+          decoration: _boxDecoration(l10n.tkNewDescPlaceholder(min)),
         ),
         Padding(
           padding: const EdgeInsets.only(top: 6),

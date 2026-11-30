@@ -109,12 +109,13 @@ Future<DiscoverEnv> launchDiscover(
   AppConfig? config,
   CustomerProfileRepository? profiles,
   List<Override> overrides = const [],
+  FakeCatalogRepository? catalogRepository,
 }) async {
   useTestPhone(t);
   if (height != 844) {
     t.view.physicalSize = Size(1170, height * 3);
   }
-  final catalog = FakeCatalogRepository();
+  final catalog = catalogRepository ?? FakeCatalogRepository();
   final schedule = FakeScheduleRepository();
   final guidance = FakeGuidanceRepository();
   final addr = FakeAddressRepository(addresses);

@@ -413,11 +413,15 @@ class GlassNoteField extends StatelessWidget {
     this.minLines = 4,
     this.errorText,
     this.onChanged,
+    this.showCounter = false,
     super.key,
   });
   final TextEditingController controller;
   final String hint;
   final int maxLength;
+
+  /// Shows the "n/max" character counter (off by default: the design has none).
+  final bool showCounter;
   final bool enabled;
   final int minLines;
   final String? errorText;
@@ -441,7 +445,7 @@ class GlassNoteField extends StatelessWidget {
         hintText: hint,
         hintStyle: AppText.body.copyWith(fontSize: 15, color: dsMuted),
         errorText: errorText,
-        counterText: '',
+        counterText: showCounter ? null : '',
         filled: true,
         fillColor: AppColors.whiteA85xD9,
         contentPadding: const EdgeInsets.all(12),

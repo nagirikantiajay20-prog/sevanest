@@ -826,12 +826,6 @@ abstract class AppLocalizations {
   /// **'Preferred language'**
   String get preferredLanguage;
 
-  /// No description provided for @ageConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'By continuing you confirm you\'re 18 or older.'**
-  String get ageConfirm;
-
   /// No description provided for @profileProgress.
   ///
   /// In en, this message translates to:
@@ -855,6 +849,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add an email for receipts'**
   String get profileHintEmail;
+
+  /// No description provided for @profileHintPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a profile photo'**
+  String get profileHintPhoto;
 
   /// No description provided for @profileHintDone.
   ///
@@ -937,13 +937,13 @@ abstract class AppLocalizations {
   /// No description provided for @addressLabelLabel.
   ///
   /// In en, this message translates to:
-  /// **'Label (optional)'**
+  /// **'Label'**
   String get addressLabelLabel;
 
   /// No description provided for @addressLabelHint.
   ///
   /// In en, this message translates to:
-  /// **'Home, Parents\' home'**
+  /// **'e.g. Gym, Friend\'s place'**
   String get addressLabelHint;
 
   /// No description provided for @houseLabel.
@@ -955,7 +955,7 @@ abstract class AppLocalizations {
   /// No description provided for @houseHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g. Flat 402'**
+  /// **'House or flat number'**
   String get houseHint;
 
   /// No description provided for @streetLabel.
@@ -967,7 +967,7 @@ abstract class AppLocalizations {
   /// No description provided for @streetHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g. Sai Residency'**
+  /// **'Building or street name'**
   String get streetHint;
 
   /// No description provided for @areaLabel.
@@ -979,7 +979,7 @@ abstract class AppLocalizations {
   /// No description provided for @areaHint.
   ///
   /// In en, this message translates to:
-  /// **'Select your area'**
+  /// **'Enter or select your area'**
   String get areaHint;
 
   /// No description provided for @cityLabel.
@@ -987,6 +987,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'City'**
   String get cityLabel;
+
+  /// No description provided for @cityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your city'**
+  String get cityHint;
 
   /// No description provided for @pincodeLabel.
   ///
@@ -1003,7 +1009,7 @@ abstract class AppLocalizations {
   /// No description provided for @pincodeInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter a 6-digit pincode'**
+  /// **'Please enter a valid 6-digit pincode.'**
   String get pincodeInvalid;
 
   /// No description provided for @setAsDefault.
@@ -1015,8 +1021,14 @@ abstract class AppLocalizations {
   /// No description provided for @alreadyDefault.
   ///
   /// In en, this message translates to:
-  /// **'This is your default address.'**
+  /// **'This is your default address. To change it, set another address as default.'**
   String get alreadyDefault;
+
+  /// No description provided for @alreadyDefaultOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This is your only address, so it stays the default. Add another address to change it.'**
+  String get alreadyDefaultOnly;
 
   /// No description provided for @defaultTag.
   ///
@@ -1939,7 +1951,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressLocationFoundSub.
   ///
   /// In en, this message translates to:
-  /// **'Area, city and pincode filled in for you'**
+  /// **'Address details filled in for you'**
   String get addressLocationFoundSub;
 
   /// No description provided for @addressLabelHome.
@@ -1951,7 +1963,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressLabelParents.
   ///
   /// In en, this message translates to:
-  /// **'Parents\' home'**
+  /// **'Parent\'s Home'**
   String get addressLabelParents;
 
   /// No description provided for @addressLabelOffice.
@@ -1959,6 +1971,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Office'**
   String get addressLabelOffice;
+
+  /// No description provided for @addressLabelOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get addressLabelOther;
 
   /// No description provided for @locationUseCurrentSub.
   ///
@@ -2649,6 +2667,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a service first.'**
   String get gapNoService;
+
+  /// No description provided for @gapNoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the service you need.'**
+  String get gapNoDescription;
+
+  /// No description provided for @serviceDescribeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the service you need'**
+  String get serviceDescribeLabel;
+
+  /// No description provided for @serviceDescribeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Required. Our team uses this to find someone.'**
+  String get serviceDescribeHelp;
+
+  /// No description provided for @serviceDescribeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the < and > characters.'**
+  String get serviceDescribeInvalid;
+
+  /// No description provided for @reviewRowDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get reviewRowDescription;
+
+  /// No description provided for @resultsStaffRequestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Send us your request and our team will look for someone.'**
+  String get resultsStaffRequestBody;
+
+  /// No description provided for @resultsStaffRequestCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask us to find someone'**
+  String get resultsStaffRequestCta;
+
+  /// No description provided for @resultsStaffRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent. Our team will look for someone.'**
+  String get resultsStaffRequestSent;
 
   /// No description provided for @gapNoEngagement.
   ///
@@ -6322,6 +6388,18 @@ abstract class AppLocalizations {
   /// **'Not available right now'**
   String get supContactNA;
 
+  /// No description provided for @supContactFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t open an app for {value}.'**
+  String supContactFailed(String value);
+
+  /// No description provided for @supContactCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get supContactCopy;
+
   /// No description provided for @supYourTickets.
   ///
   /// In en, this message translates to:
@@ -6445,8 +6523,20 @@ abstract class AppLocalizations {
   /// No description provided for @tkNewRelatedTo.
   ///
   /// In en, this message translates to:
-  /// **'Related to'**
+  /// **'Related to (optional)'**
   String get tkNewRelatedTo;
+
+  /// No description provided for @tkNewOtherReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Other help reason (optional)'**
+  String get tkNewOtherReason;
+
+  /// No description provided for @tkNewOtherReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you need help with?'**
+  String get tkNewOtherReasonHint;
 
   /// No description provided for @tkdTitle.
   ///
@@ -6639,6 +6729,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t load the categories.'**
   String get tkNewCategoriesError;
+
+  /// No description provided for @tkNewCategoriesSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in has expired. Sign in again to load the categories.'**
+  String get tkNewCategoriesSignIn;
+
+  /// No description provided for @tkNewSafetyUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety category unavailable'**
+  String get tkNewSafetyUnavailableTitle;
+
+  /// No description provided for @tkNewSafetyUnavailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you are in immediate danger, call local emergency services first. To send this ticket you have to choose another category yourself.'**
+  String get tkNewSafetyUnavailableBody;
+
+  /// No description provided for @interviewCallWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Call worker'**
+  String get interviewCallWorker;
+
+  /// No description provided for @interviewPhoneUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The worker\'s phone number isn\'t available yet.'**
+  String get interviewPhoneUnavailable;
 
   /// No description provided for @tkNewDupTitle.
   ///
@@ -8541,6 +8661,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ack'**
   String get pushDiagStepAck;
+
+  /// No description provided for @wcReasonsError.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t load the reasons.'**
+  String get wcReasonsError;
+
+  /// No description provided for @wcReasonsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reasons are available right now. Please try again later.'**
+  String get wcReasonsEmpty;
+
+  /// No description provided for @wcDescTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what happened'**
+  String get wcDescTitle;
+
+  /// No description provided for @wcDescHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened?'**
+  String get wcDescHint;
+
+  /// No description provided for @wcErrReasonDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'That reason is no longer available. Please choose another.'**
+  String get wcErrReasonDisabled;
+
+  /// No description provided for @wcErrNotEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'A replacement isn\'t available for this booking right now.'**
+  String get wcErrNotEligible;
+
+  /// No description provided for @wcErrKeyReused.
+  ///
+  /// In en, this message translates to:
+  /// **'This request changed since it was first sent. Please review it and send it again.'**
+  String get wcErrKeyReused;
+
+  /// No description provided for @wcErrInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request is still being processed. Please wait a moment.'**
+  String get wcErrInProgress;
+
+  /// No description provided for @wcErrUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm whether your request went through. We\'re checking its latest status, so please don\'t send it again yet.'**
+  String get wcErrUncertain;
+
+  /// No description provided for @wcFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find another worker'**
+  String get wcFindTitle;
+
+  /// No description provided for @wcFindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us why this worker wasn\'t the right fit. This booking will be closed and a new request opened for our team to match a different worker.'**
+  String get wcFindBody;
+
+  /// No description provided for @wcFindPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reason and notes are for our team only. The previous worker won\'t see them.'**
+  String get wcFindPrivacy;
+
+  /// No description provided for @wcFindSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Find another worker'**
+  String get wcFindSubmit;
+
+  /// No description provided for @wcFindDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New request created'**
+  String get wcFindDoneTitle;
+
+  /// No description provided for @wcFindDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earlier booking is closed and its history is kept. Our team will match a new worker.'**
+  String get wcFindDoneBody;
+
+  /// No description provided for @wcFindOpenNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Open new request'**
+  String get wcFindOpenNew;
+
+  /// No description provided for @wcPreServiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the worker before service starts'**
+  String get wcPreServiceTitle;
+
+  /// No description provided for @wcPreServiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.'**
+  String get wcPreServiceBody;
+
+  /// No description provided for @addressCustomLabelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom label'**
+  String get addressCustomLabelName;
+
+  /// No description provided for @stateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get stateLabel;
+
+  /// No description provided for @stateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your state'**
+  String get stateHint;
+
+  /// No description provided for @homeCityServiceabilityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You can explore all our services here. Bookings are currently available only in Hyderabad. We plan to expand to more cities.'**
+  String get homeCityServiceabilityNotice;
+
+  /// No description provided for @profilePhotoMaxSizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum image size: 5 MB'**
+  String get profilePhotoMaxSizeHint;
+
+  /// No description provided for @profilePhotoTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'Image size must not exceed 5 MB.'**
+  String get profilePhotoTooBig;
+
+  /// No description provided for @profilePhotoCameraOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get profilePhotoCameraOption;
+
+  /// No description provided for @profilePhotoGalleryOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get profilePhotoGalleryOption;
+
+  /// No description provided for @profilePhotoDeleteOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete photo'**
+  String get profilePhotoDeleteOption;
+
+  /// No description provided for @profilePhotoDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete photo?'**
+  String get profilePhotoDeleteConfirmTitle;
+
+  /// No description provided for @profilePhotoDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile photo will be removed and replaced with your initials.'**
+  String get profilePhotoDeleteConfirmBody;
+
+  /// No description provided for @profilePhotoDeleteConfirmBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get profilePhotoDeleteConfirmBtn;
+
+  /// No description provided for @profilePhotoDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo removed'**
+  String get profilePhotoDeleted;
+
+  /// No description provided for @profilePhotoDeleteUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting a saved photo isn\'t supported by the server yet. You can replace it with another photo.'**
+  String get profilePhotoDeleteUnsupported;
+
+  /// No description provided for @addressErrCityEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your city to continue.'**
+  String get addressErrCityEmpty;
+
+  /// No description provided for @addressErrAreaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your area to continue.'**
+  String get addressErrAreaEmpty;
+
+  /// No description provided for @addressErrHouseEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your house / flat number to continue.'**
+  String get addressErrHouseEmpty;
+
+  /// No description provided for @addressErrStreetEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your building or street to continue.'**
+  String get addressErrStreetEmpty;
+
+  /// No description provided for @addressErrPincodeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your pincode to continue.'**
+  String get addressErrPincodeEmpty;
+
+  /// No description provided for @addressErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to connect. Please check your internet connection and try again.'**
+  String get addressErrNetwork;
+
+  /// No description provided for @addressErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get addressErrGeneric;
+
+  /// No description provided for @addressErrCheckFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the highlighted address fields and try again.'**
+  String get addressErrCheckFields;
+
+  /// No description provided for @profilePhotoCropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust photo'**
+  String get profilePhotoCropTitle;
+
+  /// No description provided for @profilePhotoCropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reposition and pinch or use the slider to zoom'**
+  String get profilePhotoCropHint;
+
+  /// No description provided for @profilePhotoCropConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Use photo'**
+  String get profilePhotoCropConfirm;
+
+  /// No description provided for @profilePhotoCropCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get profilePhotoCropCancel;
+
+  /// No description provided for @profilePhotoCropZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get profilePhotoCropZoomIn;
+
+  /// No description provided for @profilePhotoCropZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get profilePhotoCropZoomOut;
+
+  /// No description provided for @profilePhotoCropFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t prepare this photo. Please choose another JPG or PNG.'**
+  String get profilePhotoCropFailed;
 }
 
 class _AppLocalizationsDelegate

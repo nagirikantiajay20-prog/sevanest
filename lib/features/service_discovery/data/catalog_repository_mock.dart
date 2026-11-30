@@ -73,6 +73,23 @@ class CatalogRepositoryMock implements CatalogRepository {
         EngagementOption(EngagementType.hourly),
       ],
     ),
+    // The backend restricts no engagement for it.
+    ServiceCategory(
+      id: otherServiceId,
+      name: 'Others',
+      description: 'Custom or unlisted domestic services',
+      icon: Icons.handyman_outlined,
+      engagements: [
+        EngagementOption(EngagementType.partTime),
+        EngagementOption(EngagementType.fullTime),
+        EngagementOption(EngagementType.liveIn),
+        EngagementOption(EngagementType.daily),
+        EngagementOption(EngagementType.hourly),
+        EngagementOption(EngagementType.shift),
+        EngagementOption(EngagementType.oneTime),
+        EngagementOption(EngagementType.monthly),
+      ],
+    ),
   ];
 
   @override

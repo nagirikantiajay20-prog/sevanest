@@ -21,6 +21,7 @@ import 'package:sevanest_customer/features/home/presentation/home_top_rated.dart
 import 'package:sevanest_customer/features/home/presentation/home_widgets.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/payment/presentation/pending_payment_banner.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/draft_validation.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/discover_navigation.dart';
@@ -43,6 +44,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  bool _openingPromo = false;
+
   @override
   void initState() {
     super.initState();
@@ -66,21 +69,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     context.push('${Routes.discoverCategory}?search=true');
   }
 
-  /// Service tile: fresh draft with the service preset; the service step is skipped (HOME-03).
+  /// Service tile: fresh draft with the service preset, opening on step 2 (HOME-03). Step 1 sits
+  /// underneath so Back can change the service. "Others" stays on step 1 to be described.
   void _startWithService(String id) {
     ref.read(requirementDraftProvider.notifier).startWithService(id);
-    context.push(Routes.discoverEngagement);
+    unawaited(context.push<Object?>(Routes.discoverCategory));
+    if (id != otherServiceId) {
+      unawaited(context.push<Object?>(Routes.discoverEngagement));
+    }
   }
 
-  /// Promo CTA: start with the matching service when the catalogue has one, else the full flow.
-  void _promoCta(String? serviceId) {
-    final has =
-        ref.read(categoriesProvider).value?.any((c) => c.id == serviceId) ??
-        false;
-    if (has) {
-      _startWithService(serviceId!);
-    } else {
+  /// Promo CTA: start with the matching service when the catalogue has one, else step 1 (which
+  /// shows the list, or the load error with Retry).
+  Future<void> _promoCta(String service) async {
+    if (_openingPromo) return;
+    _openingPromo = true;
+    final pattern = RegExp(service, caseSensitive: false);
+    String? id;
+    try {
+      final list = await ref.read(categoriesProvider.future);
+      id = list
+          .where((c) => pattern.hasMatch('${c.id} ${c.name}'))
+          .firstOrNull
+          ?.id;
+    } on Object {
+      // Catalogue unavailable: step 1 offers Retry.
+    }
+    _openingPromo = false;
+    if (!mounted) return;
+    if (id == null) {
       _startHire();
+    } else {
+      _startWithService(id);
     }
   }
 
@@ -120,10 +140,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final name = ref.watch(profileProvider).value?.name.split(' ').first;
     final list = addresses.value ?? const <Address>[];
     final selected = ref.watch(selectedAddressProvider);
+    final resolvedSelected = selected == null
+        ? null
+        : list.where((a) => a.id == selected.id).firstOrNull;
     final active =
-        selected ??
+        resolvedSelected ??
         list.where((a) => a.isDefault).firstOrNull ??
         list.firstOrNull;
+    final showCityNotice = active != null && isNonHyderabadAddress(active);
 
     final resumeDraft = ref.watch(requirementDraftProvider);
     final resumeGap = resumeDraft.serviceId == null
@@ -181,6 +205,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       if (offline) ...[
                         OfflineBanner(onRetry: _refresh),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      if (showCityNotice) ...[
+                        const HomeRise(
+                          delayMs: 120,
+                          child: ServiceAvailabilityBanner(),
+                        ),
                         const SizedBox(height: AppSpacing.md),
                       ],
                       const PendingPaymentBanner(),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
@@ -20,7 +21,6 @@ import 'package:sevanest_customer/features/support/presentation/widgets/support_
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_page.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 import 'package:sevanest_customer/shared/models/paged_state.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// `/support` (module doc 12.1, design: Find a Worker > Support): "Raise a ticket", the customer's
 /// tickets with Open / Closed filters, help topics from the backend's ticket categories and contact
@@ -64,13 +64,32 @@ class _State extends ConsumerState<SupportHomeScreen>
     await ref.read(ticketListProvider.notifier).refresh();
   }
 
-  Future<void> _open(Uri uri) async {
-    if (!isAllowedUri(uri, schemes: {...contactSchemes, ...webSchemes})) return;
+  /// Opens the dialer or the mail composer. The customer places the call or sends the mail.
+  Future<void> _contact(String? value, Uri? uri) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (value == null) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.supContactNA)));
+      return;
+    }
+    var opened = false;
     try {
-      await launchUrl(uri);
+      if (uri != null && isAllowedUri(uri, schemes: contactSchemes)) {
+        opened = await ref.read(openContactProvider)(uri);
+      }
     } on Object {
       // nothing to open it with
     }
+    if (opened || !mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.supContactFailed(value)),
+        action: SnackBarAction(
+          label: l10n.supContactCopy,
+          onPressed: () => Clipboard.setData(ClipboardData(text: value)),
+        ),
+      ),
+    );
   }
 
   @override
@@ -138,12 +157,10 @@ class _State extends ConsumerState<SupportHomeScreen>
             ),
             ContactCard(
               contact: contact,
-              onCall: contact?.phone == null
-                  ? null
-                  : () => _open(Uri(scheme: 'tel', path: contact!.phone)),
-              onEmail: contact?.email == null
-                  ? null
-                  : () => _open(Uri(scheme: 'mailto', path: contact!.email)),
+              onCall: () =>
+                  _contact(contact?.phone, supportPhoneUri(contact?.phone)),
+              onEmail: () =>
+                  _contact(contact?.email, supportEmailUri(contact?.email)),
             ),
           ],
         ),

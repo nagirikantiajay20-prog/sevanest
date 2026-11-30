@@ -7,7 +7,7 @@ import 'package:sevanest_customer/features/support/domain/support.dart';
 const fakeCategories = [
   SupportCategory(id: 'c1', code: 'BOOKING', name: 'Booking issue'),
   SupportCategory(id: 'c2', code: 'PAYMENT', name: 'Payment or refund'),
-  SupportCategory(id: 'c3', code: 'SAFETY', name: 'Safety or trust concern'),
+  SupportCategory(id: 'c3', code: 'SAFETY_ISSUE', name: 'Safety or trust concern'),
   SupportCategory(id: 'c4', code: 'OTHER', name: 'Something else'),
 ];
 
@@ -75,6 +75,7 @@ class FakeSupportRepository implements SupportRepository {
   String? lastCategory;
   String? lastDescription;
   String? lastBooking;
+  String? lastSubject;
   String? lastBody;
   var _seq = 100;
 
@@ -90,8 +91,10 @@ class FakeSupportRepository implements SupportRepository {
     required String categoryId,
     required String description,
     String? bookingId,
+    String? subject,
     required String idempotencyKey,
   }) async {
+    lastSubject = subject;
     createCalls++;
     createKeys.add(idempotencyKey);
     lastCategory = categoryId;

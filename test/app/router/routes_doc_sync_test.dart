@@ -19,6 +19,8 @@ void main() {
       Routes.bookings,
       Routes.favourites,
       Routes.account,
+      Routes.accountBookings,
+      Routes.accountShortlist,
       Routes.addressNew,
       Routes.discoverCategory,
       Routes.discoverEngagement,

@@ -62,8 +62,13 @@ class SupportRepositoryMock implements SupportRepository {
     SupportCategory(id: 'c3', code: 'WORKER', name: 'Worker issue'),
     SupportCategory(id: 'c4', code: 'REPLACEMENT', name: 'Replacement'),
     SupportCategory(id: 'c5', code: 'ACCOUNT', name: 'Account and profile'),
-    SupportCategory(id: 'c6', code: 'SAFETY', name: 'Safety or trust concern'),
-    SupportCategory(id: 'c7', code: 'OTHER', name: 'Something else'),
+    SupportCategory(
+      id: 'c6',
+      code: 'SAFETY_ISSUE',
+      name: 'Report a Safety Issue',
+      flaggedSafety: true,
+    ),
+    SupportCategory(id: 'c7', code: 'OTHER', name: 'Other'),
   ];
 
   int _index(String id) {
@@ -80,6 +85,7 @@ class SupportRepositoryMock implements SupportRepository {
       id: o.id,
       category: o.category,
       bookingId: o.bookingId,
+      subject: o.subject,
       description: o.description,
       status: TicketStatus.closed,
       resolution: resolution,
@@ -101,6 +107,7 @@ class SupportRepositoryMock implements SupportRepository {
     required String categoryId,
     required String description,
     String? bookingId,
+    String? subject,
     required String idempotencyKey,
   }) => mockCall(_state(), () {
     final prior = _keys[idempotencyKey];
@@ -113,6 +120,7 @@ class SupportRepositoryMock implements SupportRepository {
       id: 'tk_${++_seq}',
       category: cat.first,
       bookingId: bookingId,
+      subject: (subject?.trim().isEmpty ?? true) ? null : subject!.trim(),
       description: description.trim(),
       status: TicketStatus.open,
       createdAt: _now(),

@@ -7,15 +7,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/theme/app_theme.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
+import 'package:sevanest_customer/features/addresses/data/address_repository_demo.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
 import 'package:sevanest_customer/features/addresses/presentation/screens/address_list_screen.dart';
+import 'package:sevanest_customer/features/addresses/presentation/widgets/address_form_widgets.dart';
 import 'package:sevanest_customer/features/addresses/presentation/widgets/home_photo_field.dart';
+import 'package:sevanest_customer/features/authentication/data/auth_repository_demo.dart';
 import 'package:sevanest_customer/features/authentication/presentation/screens/splash_screen.dart'
     show splashHoldProvider;
 import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -46,6 +50,32 @@ FilledButton fb(WidgetTester t, Key key) {
 }
 
 void main() {
+  test('BUG-CUST-011 old and new preset text both select the preset', () {
+    for (final saved in ["Parent's Home", "Parents' Home"]) {
+      expect(parseAddressLabelChoice(saved).choice, AddressLabelChoice.parents);
+    }
+  });
+
+  test('BUG-CUST-012 demo repository keeps exactly one default', () async {
+    SharedPreferences.setMockInitialValues({demoMobileKey: '9000000000'});
+    final repo = AddressRepositoryDemo();
+    const input = AddressInput(
+      line: 'a',
+      area: 'Madhapur',
+      city: 'Hyderabad',
+      pincode: '500081',
+    );
+    final first = await repo.create(input);
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    final second = await repo.create(input);
+    await repo.update(second.id, input);
+    var all = await repo.list();
+    expect([for (final a in all) a.isDefault], [true, false]);
+    await repo.setDefault(second.id);
+    all = await repo.list();
+    expect(all.where((a) => a.isDefault).map((a) => a.id), [second.id]);
+    expect(all.firstWhere((a) => a.id == first.id).isDefault, isFalse);
+  });
   late FakeAuthRepository auth;
   late FakeProfileRepository profiles;
   late FakeAddressRepository addresses;
@@ -89,6 +119,7 @@ void main() {
   Future<void> fillValid(WidgetTester t) async {
     await enter(t, 'address_line1_field', 'Flat 7B');
     await enter(t, 'address_line2_field', 'Lake View Apartments');
+    await enter(t, 'address_city_field', 'Hyderabad');
     await tapKey(
       t,
       'address_area_field',
@@ -314,52 +345,160 @@ void main() {
 
   group('Address form (screen 2.2)', () {
     testWidgets(
-      'Save is disabled until valid; a bad pincode shows an inline error',
+      'empty required fields show specific messages and popup; bad pincode shows inline error; valid submit enables save',
       (t) async {
         await launch(t);
         await openList(t);
         await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
         await t.pumpAndSettle();
-        expect(fb(t, const Key('address_save_btn')).onPressed, isNull);
+
+        // Tapping Save with empty fields surfaces clear per-field errors + popup and skips API.
+        await tapKey(t, 'address_save_btn');
+        expect(addresses.createCalls, 0);
+        expect(
+          find.text('Please enter your house / flat number to continue.'),
+          findsWidgets,
+        );
+        expect(
+          find.text('Please enter your building or street to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please enter your area to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please enter your city to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Please enter your pincode to continue.'),
+          findsOneWidget,
+        );
+        expect(find.byType(SnackBar), findsOneWidget);
 
         await enter(t, 'address_line1_field', 'Flat 7B');
         await enter(t, 'address_line2_field', 'Lake View Apartments');
+        await enter(t, 'address_city_field', 'Hyderabad');
         await tapKey(t, 'address_area_field');
         await t.tap(find.byKey(const Key('area_option_Madhapur')));
         await t.pumpAndSettle();
         await enter(t, 'address_pincode_field', '5000');
         expect(
-          find.byKey(const Key('address_pincode_field_error')),
+          find.text('Please enter a valid 6-digit pincode.'),
           findsOneWidget,
         );
-        expect(fb(t, const Key('address_save_btn')).onPressed, isNull);
 
         await enter(t, 'address_pincode_field', '500081');
         expect(
           find.byKey(const Key('address_pincode_field_error')),
           findsNothing,
         );
-        // The home photo is mandatory too.
-        expect(fb(t, const Key('address_save_btn')).onPressed, isNull);
         await addHomePhoto(t);
         expect(fb(t, const Key('address_save_btn')).onPressed, isNotNull);
       },
     );
 
     testWidgets(
-      'city is prefilled with Hyderabad; the first address defaults to "default"',
+      'BUG-CUST-010 hides label input until Other is selected and persists preset/custom labels',
+      (t) async {
+        addresses.items = [_home];
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('addresses_add_btn')));
+        await t.pumpAndSettle();
+
+        // Always-visible Label (optional) field is removed; 4 chips are shown.
+        expect(find.byKey(const Key('address_label_field')), findsNothing);
+        for (final tLabel in ['Home', "Parent's Home", 'Office', 'Other']) {
+          expect(find.byKey(Key('address_label_chip_$tLabel')), findsOneWidget);
+        }
+
+        await tapKey(t, "address_label_chip_Parent's Home");
+        expect(find.byKey(const Key('address_label_field')), findsNothing);
+
+        await tapKey(t, 'address_label_chip_Other');
+        expect(find.byKey(const Key('address_label_field')), findsOneWidget);
+        await enter(t, 'address_label_field', 'Gym');
+
+        // Switching back hides the custom label field; switching to Other keeps custom entry.
+        await tapKey(t, 'address_label_chip_Office');
+        expect(find.byKey(const Key('address_label_field')), findsNothing);
+        await tapKey(t, 'address_label_chip_Other');
+        expect(find.byKey(const Key('address_label_field')), findsOneWidget);
+
+        await fillValid(t);
+        await tapKey(t, 'address_save_btn');
+        expect(addresses.lastInput!.label, 'Gym');
+
+        // Re-opening custom label preselects Other and restores custom label text.
+        final savedCustom = addresses.items.last;
+        await t.tap(find.byKey(Key('address_card_${savedCustom.id}')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('address_label_field')), findsOneWidget);
+        expect(
+          t
+              .widget<TextField>(find.byKey(const Key('address_label_field')))
+              .controller!
+              .text,
+          'Gym',
+        );
+      },
+    );
+
+    testWidgets(
+      'BUG-CUST-007 saves non-Hyderabad address (Kurnool) with editable Area and State',
+      (t) async {
+        addresses.items = [_home];
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('addresses_add_btn')));
+        await t.pumpAndSettle();
+
+        await tapKey(t, 'address_label_chip_Home');
+        await enter(t, 'address_city_field', 'Kurnool');
+        expect(
+          t
+              .widget<TextField>(find.byKey(const Key('address_area_field')))
+              .readOnly,
+          isFalse,
+        );
+        await enter(t, 'address_line1_field', 'Door 14/2');
+        await enter(t, 'address_line2_field', 'MG Road');
+        await enter(t, 'address_area_field', 'C Camp');
+        await enter(t, 'address_pincode_field', '518002');
+        await enter(t, 'address_state_field', 'Andhra Pradesh');
+        await addHomePhoto(t);
+        await tapKey(t, 'address_save_btn');
+
+        expect(addresses.lastInput?.city, 'Kurnool');
+        expect(addresses.lastInput?.area, 'C Camp');
+        expect(addresses.lastInput?.state, 'Andhra Pradesh');
+        expect(find.text('Address saved'), findsOneWidget);
+        expect(find.byKey(const Key('address_error_banner')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'all new-address inputs start empty (no Hyderabad prefill); the first address defaults to "default"',
       (t) async {
         await launch(t);
         await openList(t);
         await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
         await t.pumpAndSettle();
-        expect(
-          t
-              .widget<TextField>(find.byKey(const Key('address_city_field')))
-              .controller!
-              .text,
-          'Hyderabad',
-        );
+        for (final key in [
+          'address_line1_field',
+          'address_line2_field',
+          'address_area_field',
+          'address_city_field',
+          'address_pincode_field',
+          'address_state_field',
+        ]) {
+          expect(
+            t.widget<TextField>(find.byKey(Key(key))).controller!.text,
+            '',
+          );
+        }
         expect(
           t
               .widget<SwitchListTile>(
@@ -432,7 +571,13 @@ void main() {
         await fillValid(t);
         await tapKey(t, 'address_save_btn');
 
-        expect(find.text("We don't serve this area yet"), findsOneWidget);
+        expect(
+          t
+              .widget<Text>(find.byKey(const Key('address_area_field_error')))
+              .data,
+          "We don't serve this area yet",
+        );
+        expect(find.byType(SnackBar), findsOneWidget);
         expect(find.byKey(const Key('address_save_btn')), findsOneWidget);
         expect(fb(t, const Key('address_save_btn')).onPressed, isNotNull);
 
@@ -442,39 +587,80 @@ void main() {
       },
     );
 
-    testWidgets('network failure keeps the typed values and shows a banner', (
-      t,
-    ) async {
-      addresses.failNext = const NetworkFailure();
-      await launch(t);
-      await openList(t);
-      await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
-      await t.pumpAndSettle();
-      await fillValid(t);
-      await tapKey(t, 'address_save_btn');
-      expect(find.byKey(const Key('address_error_banner')), findsOneWidget);
-      expect(find.text('Lake View Apartments'), findsOneWidget);
-    });
+    testWidgets(
+      'network failure keeps the typed values, shows friendly banner & popup',
+      (t) async {
+        addresses.failNext = const NetworkFailure();
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
+        await t.pumpAndSettle();
+        await fillValid(t);
+        await tapKey(t, 'address_save_btn');
+        expect(find.byKey(const Key('address_error_banner')), findsOneWidget);
+        expect(
+          find.text(
+            'Unable to connect. Please check your internet connection and try again.',
+          ),
+          findsWidgets,
+        );
+        expect(find.text('Lake View Apartments'), findsOneWidget);
+      },
+    );
 
-    testWidgets('area picker lists backend service areas and fills the field', (
-      t,
-    ) async {
-      await launch(t);
-      await openList(t);
-      await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
-      await t.pumpAndSettle();
-      await tapKey(t, 'address_area_field');
-      expect(find.byKey(const Key('area_option_Gachibowli')), findsOneWidget);
-      await t.tap(find.byKey(const Key('area_option_Gachibowli')));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widget<TextField>(find.byKey(const Key('address_area_field')))
-            .controller!
-            .text,
-        'Gachibowli',
-      );
-    });
+    testWidgets(
+      'backend VALIDATION_FAILED ("Request validation failed") maps fieldErrors (including street/line2) and never shows raw message',
+      (t) async {
+        addresses.failNext = const ValidationFailure(
+          'Request validation failed',
+          {'line2': 'line2 should not be empty'},
+          'VALIDATION_FAILED',
+        );
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
+        await t.pumpAndSettle();
+        await fillValid(t);
+        await tapKey(t, 'address_save_btn');
+        expect(find.textContaining('Request validation failed'), findsNothing);
+        expect(
+          find.text('Please enter your building or street to continue.'),
+          findsWidgets,
+        );
+        expect(find.byType(SnackBar), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'area picker lists Hyderabad suggestions and allows manual area typing',
+      (t) async {
+        await launch(t);
+        await openList(t);
+        await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
+        await t.pumpAndSettle();
+        await enter(t, 'address_city_field', 'Hyderabad');
+        await tapKey(t, 'address_area_field');
+        expect(find.byKey(const Key('area_option_Gachibowli')), findsOneWidget);
+        await t.tap(find.byKey(const Key('area_option_Gachibowli')));
+        await t.pumpAndSettle();
+        expect(
+          t
+              .widget<TextField>(find.byKey(const Key('address_area_field')))
+              .controller!
+              .text,
+          'Gachibowli',
+        );
+        // Customer can also edit/type area manually even for Hyderabad.
+        await enter(t, 'address_area_field', 'Tellapur Phase 2');
+        expect(
+          t
+              .widget<TextField>(find.byKey(const Key('address_area_field')))
+              .controller!
+              .text,
+          'Tellapur Phase 2',
+        );
+      },
+    );
 
     testWidgets('service-areas failure falls back to a free-text area field', (
       t,
@@ -484,6 +670,7 @@ void main() {
       await openList(t);
       await t.tap(find.byKey(const Key('addresses_empty_add_btn')));
       await t.pumpAndSettle();
+      await enter(t, 'address_city_field', 'Hyderabad');
       expect(
         t
             .widget<TextField>(find.byKey(const Key('address_area_field')))
@@ -511,6 +698,33 @@ void main() {
       expect(find.byKey(const Key('address_default_tag_o1')), findsOneWidget);
     });
 
+    testWidgets('BUG-CUST-012 switch mirrors the saved value and explains', (
+      t,
+    ) async {
+      addresses.items = [_home, _office];
+      await launch(t);
+      await openList(t);
+      SwitchListTile tile() => t.widget<SwitchListTile>(
+        find.byKey(const Key('address_default_switch')),
+      );
+      await t.tap(find.byKey(const Key('address_card_o1')));
+      await t.pumpAndSettle();
+      expect(tile().value, isFalse);
+      expect(tile().onChanged, isNotNull);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('address_card_h1')));
+      await t.pumpAndSettle();
+      expect(tile().value, isTrue);
+      expect(
+        find.textContaining(
+          'set another address as default',
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the default address cannot be un-defaulted from the form', (
       t,
     ) async {
@@ -526,6 +740,10 @@ void main() {
             )
             .onChanged,
         isNull,
+      );
+      expect(
+        find.textContaining('your only address', skipOffstage: false),
+        findsOneWidget,
       );
     });
 
@@ -626,7 +844,9 @@ void main() {
 
         await tapKey(t, 'home_photo_remove');
         expect(find.byKey(const Key('home_photo_add')), findsOneWidget);
-        expect(fb(t, const Key('address_save_btn')).onPressed, isNull);
+        await tapKey(t, 'address_save_btn');
+        expect(addresses.lastInput, isNull);
+        expect(find.byKey(const Key('home_photo_required')), findsOneWidget);
         await addHomePhoto(t);
         await tapKey(t, 'address_save_btn');
         expect(addresses.uploadedPhoto, isNotNull);
@@ -635,7 +855,7 @@ void main() {
     );
 
     testWidgets(
-      'no photo: the upload tile is offered, Save stays disabled until one is chosen',
+      'no photo: the upload tile is offered, Save requires a photo before updating',
       (t) async {
         addresses.items = [_home];
         await launch(t);
@@ -645,7 +865,8 @@ void main() {
         await t.ensureVisible(find.byKey(const Key('home_photo_add')));
         expect(find.text('Upload Home Photo'), findsOneWidget);
         expect(find.byKey(const Key('home_photo_required')), findsOneWidget);
-        expect(fb(t, const Key('address_save_btn')).onPressed, isNull);
+        await tapKey(t, 'address_save_btn');
+        expect(addresses.lastInput, isNull);
         await addHomePhoto(t);
         expect(find.byKey(const Key('home_photo_required')), findsNothing);
         await tapKey(t, 'address_save_btn');

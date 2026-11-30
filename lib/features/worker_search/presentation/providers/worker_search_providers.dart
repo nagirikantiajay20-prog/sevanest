@@ -84,6 +84,9 @@ final ratingScaleMaxProvider = FutureProvider<int>((ref) async {
 class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
   CancelToken? _token;
 
+  /// From the first page of the current search.
+  bool canRequestAdminMatching = false;
+
   CancelToken _newToken() {
     _token?.cancel('superseded');
     return _token = CancelToken();
@@ -91,6 +94,7 @@ class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
 
   @override
   Future<PagedState<WorkerSummary>> build() async {
+    canRequestAdminMatching = false;
     ref.onDispose(() => _token?.cancel('disposed'));
     // The search needs the area id, so wait for the service areas (a failed lookup falls back to
     // the area name) instead of firing a request that would be rejected and then repeated.
@@ -105,6 +109,7 @@ class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
     final page = await ref
         .read(workerSearchRepositoryProvider)
         .search(q, cancel: _newToken());
+    canRequestAdminMatching = page.canRequestAdminMatching;
     return const PagedState<WorkerSummary>().appended(
       page.items,
       page.nextCursor,

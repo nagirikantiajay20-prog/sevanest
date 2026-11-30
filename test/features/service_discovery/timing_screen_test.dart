@@ -40,20 +40,18 @@ void main() {
       expect(find.byKey(const Key('discover_summary')), findsNothing);
     });
 
-    testWidgets('chips row shows service, engagement and area with Change', (
+    testWidgets('no redundant step edit controls above Timing heading', (
       t,
     ) async {
       await open(t, EngagementType.partTime);
-      expect(find.text('Cook'), findsOneWidget);
-      expect(find.text('Part-time'), findsOneWidget);
-      expect(find.text('Madhapur'), findsOneWidget);
       for (final k in [
         'discover_change_service',
         'discover_change_engagement',
         'discover_change_address',
       ]) {
-        expect(find.byKey(Key(k)), findsOneWidget);
+        expect(find.byKey(Key(k)), findsNothing);
       }
+      expect(find.byKey(const Key('app_back_btn')), findsOneWidget);
     });
 
     testWidgets('Morning (filled): hours default, Mon-Sat, summary, Continue', (
@@ -347,17 +345,25 @@ void main() {
       expect(env.where, '/discover/budget');
     });
 
-    testWidgets('Change engagement to another variant clears the timing', (
-      t,
-    ) async {
-      final env = await open(t, EngagementType.partTime);
+    testWidgets('switching engagement via Back clears the timing', (t) async {
+      final env = await launchDiscover(t);
+      await env.tapKey('home_find_worker_btn');
+      await env.search('cook');
+      await env.tapKey('discover_category_tile_cook');
+      await env.tapKey('discover_next_btn');
+      await env.tapKey('discover_engagement_partTime');
+      await env.tapKey('discover_next_btn');
+      await env.tapKey('discover_next_btn');
+      expect(env.where, '/discover/timing');
       await env.tapKey('discover_window_morning');
-      await t.drag(find.byType(ListView).first, const Offset(0, 800));
-      await t.pumpAndSettle();
-      await env.tapKey('discover_change_engagement');
+      await env.tapKey('app_back_btn');
+      expect(env.where, '/discover/location');
+      await env.tapKey('app_back_btn');
       expect(env.where, '/discover/engagement');
       await env.tapKey('discover_engagement_fullTime');
-      await env.tapKey('discover_next_btn'); // edit mode: back to Timing
+      await env.tapKey('discover_next_btn');
+      expect(env.where, '/discover/location');
+      await env.tapKey('discover_next_btn');
       expect(env.where, '/discover/timing');
       // Full-time layout, with its own defaults rather than the part-time window.
       expect(find.text('Shift hours'), findsOneWidget);

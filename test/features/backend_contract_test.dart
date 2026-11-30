@@ -39,6 +39,31 @@ void main() {
     );
   });
 
+  test('account config parses legal URLs and support phone/email safely', () {
+    final empty = AccountConfig.from({
+      'legal': {'terms': null, 'privacy': null},
+      'support': {'phone': null, 'email': null},
+      'languages': ['en'],
+    });
+    expect(empty.termsUrl, isNull);
+    expect(empty.privacyUrl, isNull);
+    expect(empty.preferredSupportUri, isNull);
+
+    final populated = AccountConfig.from({
+      'legal': {
+        'terms': {'url': 'https://sevanest.example/terms'},
+        'privacy': {'url': 'https://sevanest.example/privacy'},
+      },
+      'support': {'phone': '+919999900001', 'email': 'help@sevanest.example'},
+    });
+    expect(populated.termsUrl, 'https://sevanest.example/terms');
+    expect(populated.privacyUrl, 'https://sevanest.example/privacy');
+    expect(
+      populated.preferredSupportUri,
+      Uri(scheme: 'tel', path: '+919999900001'),
+    );
+  });
+
   test(
     'push route types payment, replacement, interview open their screens',
     () {

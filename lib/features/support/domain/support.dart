@@ -43,20 +43,36 @@ class SupportCategory {
     required this.id,
     required this.code,
     required this.name,
+    this.flaggedSafety = false,
   });
   final String id;
   final String code;
   final String name;
 
-  /// Safety-type categories get the emergency notice (design "Urgent"). The code is the backend's.
-  bool get isSafety => code.toUpperCase().contains('SAFETY');
+  /// `isSafety` of `GET /support/categories`.
+  final bool flaggedSafety;
+
+  /// Seeded codes (backend team, 2026-11-30).
+  static const safetyCode = 'SAFETY_ISSUE';
+  static const otherCode = 'OTHER';
+
+  /// Safety-type categories get the emergency notice (design "Urgent").
+  bool get isSafety => flaggedSafety || code.toUpperCase() == safetyCode;
+
+  /// "Other": offers a short reason, sent as the ticket `subject`.
+  bool get isOther => code.toUpperCase() == otherCode;
 
   static SupportCategory? fromJson(Object? json) {
     final j = _obj(json);
     final id = j == null ? null : _s(j['id']);
     final name = j == null ? null : _s(j['name']);
     if (j == null || id == null || name == null) return null;
-    return SupportCategory(id: id, code: _s(j['code']) ?? '', name: name);
+    return SupportCategory(
+      id: id,
+      code: _s(j['code']) ?? '',
+      name: name,
+      flaggedSafety: j['isSafety'] == true,
+    );
   }
 }
 
@@ -74,14 +90,15 @@ class TicketEvent {
   );
 }
 
-/// `TicketView` / `TicketDetailView`. There is no subject in the schema: the first words of the
-/// description stand in as the title.
+/// `TicketView` / `TicketDetailView`. `subject` is null on tickets created without one; the
+/// first words of the description then stand in as the title.
 class Ticket {
   const Ticket({
     required this.id,
     required this.category,
     required this.description,
     required this.status,
+    this.subject,
     this.bookingId,
     this.resolution,
     this.dueAt,
@@ -93,6 +110,7 @@ class Ticket {
   final String id;
   final SupportCategory category;
   final String? bookingId;
+  final String? subject;
   final String description;
   final TicketStatus status;
   final String? resolution;
@@ -107,9 +125,9 @@ class Ticket {
     return 'TK-${tail.toUpperCase()}';
   }
 
-  /// First line of the description, cut at [max] characters.
+  /// The subject, else the first line of the description, cut at [max] characters.
   String title([int max = 80]) {
-    final line = description.trim().split('\n').first.trim();
+    final line = (subject ?? description).trim().split('\n').first.trim();
     return line.length <= max
         ? line
         : '${line.substring(0, max - 1).trimRight()}…';
@@ -135,6 +153,7 @@ class Ticket {
       id: id,
       category: cat,
       bookingId: _s(j['bookingId']),
+      subject: _s(j['subject']),
       description: _s(j['description']) ?? '',
       status: ticketStatusFrom(j['status']),
       resolution: _s(j['resolution']),
@@ -218,6 +237,7 @@ abstract interface class SupportRepository {
     required String categoryId,
     required String description,
     String? bookingId,
+    String? subject,
     required String idempotencyKey,
   });
 

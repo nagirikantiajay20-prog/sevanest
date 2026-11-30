@@ -78,6 +78,7 @@ class Interview {
     required this.workerId,
     this.bookingId = '',
     this.worker,
+    this.workerPhone,
     this.date,
     this.slot,
     this.proposedAt,
@@ -98,6 +99,10 @@ class Interview {
   /// The worker's public card, when the backend embeds it.
   final WorkerSummary? worker;
 
+  /// `CustomerInterviewView.worker.phone` when it is E.164. Shown only while [status] is
+  /// [InterviewStatus.scheduled] (backend CONFIRMED). Never persisted or logged.
+  final String? workerPhone;
+
   /// Date only; [slot] is the start time as `HH:mm`.
   final DateTime? date;
   final String? slot;
@@ -114,6 +119,7 @@ class Interview {
 
   Interview copyWith({
     String? workerId,
+    String? workerPhone,
     RequirementDraft? requirement,
     Set<InterviewAction>? actions,
   }) => Interview(
@@ -123,6 +129,7 @@ class Interview {
     workerId: workerId ?? this.workerId,
     bookingId: bookingId,
     worker: worker,
+    workerPhone: workerPhone ?? this.workerPhone,
     date: date,
     slot: slot,
     proposedAt: proposedAt,
@@ -141,6 +148,7 @@ class Interview {
     final at = _time(j['scheduledAt']) ?? _time(j['preferredAt']);
     return Interview(
       id: id,
+      workerPhone: _e164(j['worker']),
       status: interviewStatusFrom(j['status']),
       type: '${j['type']}'.toLowerCase() == 'trial'
           ? InterviewType.trial
@@ -169,6 +177,11 @@ class Interview {
       actions: interviewActionsFrom(j['allowedActions']),
     );
   }
+}
+
+String? _e164(Object? worker) {
+  final p = worker is Map ? worker['phone'] : null;
+  return p is String && RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(p) ? p : null;
 }
 
 /// India (Asia/Kolkata) is a fixed UTC+5:30 with no DST, and worker hours are India wall times.

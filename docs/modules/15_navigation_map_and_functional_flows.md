@@ -25,6 +25,7 @@
 | Interview Detail `/interviews/:id` | Submit, Home card, list, notification | Worker card → push `/workers/:id` · Confirm worker → push `/bookings/confirm?interviewId=` · Decline → status refresh → Find another → go `/workers` · Support → push `/support/new` |
 | Confirm & Pay `/bookings/confirm` | Interview detail | Confirm & pay → push `/payments/:paymentId` · Edit → push `/discover/review` · 409 → Find another → go `/workers` |
 | Payment `/payments/:id` | Confirm, Booking detail, notification | SDK → in-place states · Success: View booking → go `/bookings/:id` · Receipt → push `/transactions/:id` · Failed: Retry (stay) / Support → push `/support/new?paymentId=` / Close → go `/bookings/:id` · Back (ready) → go `/bookings/:id` |
+| Account lists `/account/bookings`, `/account/shortlist` | Account | Same screens as the Bookings / Favourites tabs, pushed on top of Account with a Back button; Back (in-app or system) → Account |
 | Bookings `/bookings` (tab) | nav tab | Card → push `/bookings/:id` · Pay → push `/payments/:id` · Empty CTA → push `/discover/category` |
 | Booking Detail `/bookings/:id` | list, payment success, Home, notification | Pay → push payment · View service → push `/services/current` · Rate → push `/ratings/:id` · Replace → push `/replacements/new` · Cancel → sheet · Receipt → push `/transactions/:id` · Help → push `/support/new?bookingId=` · Worker → push `/workers/:id` |
 | Active Service `/services/current` | Booking detail | Worker/Booking links → push · Support/Replace/Rate → push respective · Report → sheet |
@@ -32,7 +33,7 @@
 | Rating `/ratings/:id` | Booking, Service, History | Submit → replace thank-you state → Done → go `/bookings/:id` |
 | Replacement Request `/replacements/new` | Booking, Active service | Submit → Request received → Track → replace `/replacements/:id` · Back to booking → go `/bookings/:id` · Safety/Not eligible → push `/support/new?bookingId=` |
 | Replacement Status `/replacements/:id` | Submit, notification | Alternative card → select, then Confirm replacement · View profile → push `/workers/:id` · Support → push `/support/new?replacementId=` · View booking → go `/bookings/:newId` · Previous booking → push `/bookings/:oldId` |
-| Favourites `/favourites` (tab) | nav tab, Account | Card → push `/workers/:id` · Empty CTA → push `/discover/category` |
+| Favourites `/favourites` (tab) | nav tab, Home | Card → push `/workers/:id` · Empty CTA → push `/discover/category` |
 | Support `/support` | Home, Account | New → push `/support/new` · Card → push `/support/:id` |
 | New Ticket `/support/new` | Support, Booking, Payment, Interview, Replacement | Submit → replace `/support/:id` |
 | Ticket Detail `/support/:id` | Submit, list, notification | Related link → push entity screen |

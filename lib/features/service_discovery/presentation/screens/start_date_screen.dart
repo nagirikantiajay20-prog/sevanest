@@ -8,11 +8,9 @@ import 'package:sevanest_customer/features/service_discovery/domain/timing.dart'
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/schedule_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/choices_ticket.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_scaffold.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/start_date_widgets.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/ticket_cells.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 /// `/discover/start-date` (screen 10, step 5 of 6): first day of work.
@@ -188,13 +186,6 @@ class _StartDateScreenState extends ConsumerState<StartDateScreen> {
         children: [
           DiscoverRise(
             delayMs: 0,
-            child: ChoicesGrid(
-              cells: flowTicketCells(context, ref, timing: true),
-            ),
-          ),
-          const SizedBox(height: 16),
-          DiscoverRise(
-            delayMs: 80,
             child: StepHeading(heading: l10n.startHeading, sub: l10n.startSub),
           ),
           const SizedBox(height: 16),

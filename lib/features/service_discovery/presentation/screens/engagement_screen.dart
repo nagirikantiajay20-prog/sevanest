@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
-import 'package:sevanest_customer/core/widgets/sn_photo.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
@@ -23,11 +22,6 @@ class EngagementScreen extends ConsumerStatefulWidget {
 
 class _EngagementScreenState extends ConsumerState<EngagementScreen> {
   bool _checked = false;
-
-  /// "Change" service: the draft may lose its engagement, which is then re-picked on this screen.
-  Future<void> _changeService() async {
-    await context.push<Object?>('${Routes.discoverCategory}?edit=true');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,22 +107,8 @@ class _EngagementScreenState extends ConsumerState<EngagementScreen> {
       body: ListView(
         padding: const EdgeInsets.only(top: 18, bottom: 20),
         children: [
-          if (category != null)
-            DiscoverRise(
-              delayMs: 0,
-              child: ServiceTicket(
-                caption: l10n.reviewRowService,
-                name: category.name,
-                photo: AppPhotos.forService('${category.id} ${category.name}'),
-                icon: category.icon,
-                semanticLabel: '${l10n.discoverChange}: ${category.name}',
-                changeKey: const Key('discover_change_service'),
-                onChange: _changeService,
-              ),
-            ),
-          const SizedBox(height: 16),
           DiscoverRise(
-            delayMs: 80,
+            delayMs: 0,
             child: StepHeading(
               heading: l10n.engagementHeading,
               sub: l10n.engagementSub,

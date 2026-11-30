@@ -113,6 +113,59 @@ void main() {
     expect(r.input?.area, 'Secunderabad');
   });
 
+  test(
+    'maps full house, building, street, area, city, state and pincode without inventing missing parts',
+    () async {
+      _FakeGeocoding.marks = const [
+        Placemark(
+          subThoroughfare: '12-3-45',
+          name: 'Lotus Apartments',
+          thoroughfare: 'Road No. 5',
+          subLocality: 'Madhapur',
+          locality: 'Hyderabad',
+          administrativeArea: 'Telangana',
+          postalCode: '500081',
+          country: 'India',
+        ),
+      ];
+      final r = await service.currentAddress();
+      expect(r.outcome, LocationOutcome.found);
+      expect(r.input?.line, '12-3-45, Lotus Apartments');
+      expect(r.input?.line2, 'Road No. 5');
+      expect(r.input?.area, 'Madhapur');
+      expect(r.input?.city, 'Hyderabad');
+      expect(r.input?.state, 'Telangana');
+      expect(r.input?.pincode, '500081');
+      expect(r.input?.latitude, 17.44);
+      expect(r.input?.longitude, 78.39);
+    },
+  );
+
+  test(
+    'filters Google Plus Codes, coordinates and Unnamed Road and handles subAdministrativeArea fallback',
+    () async {
+      _FakeGeocoding.marks = const [
+        Placemark(
+          name: 'C9W6+M3V',
+          street: 'C9W6+M3V, Camp Road, 15.82, 78.03',
+          subLocality: 'C Camp',
+          subAdministrativeArea: 'Kurnool',
+          administrativeArea: 'Andhra Pradesh',
+          postalCode: '518002',
+          country: 'India',
+        ),
+      ];
+      final r = await service.currentAddress();
+      expect(r.outcome, LocationOutcome.found);
+      expect(r.input?.line, isEmpty);
+      expect(r.input?.line2, 'Camp Road');
+      expect(r.input?.area, 'C Camp');
+      expect(r.input?.city, 'Kurnool');
+      expect(r.input?.state, 'Andhra Pradesh');
+      expect(r.input?.pincode, '518002');
+    },
+  );
+
   test('location services off -> gpsOff', () async {
     serviceEnabled = false;
     expect((await service.currentAddress()).outcome, LocationOutcome.gpsOff);

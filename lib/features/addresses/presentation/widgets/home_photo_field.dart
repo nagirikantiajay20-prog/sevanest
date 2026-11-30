@@ -10,8 +10,8 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 @visibleForTesting
 Future<XFile?> Function(ImageSource source)? debugPickHomePhoto;
 
-/// Largest home photo accepted (the picker also downsizes to 1600 px first).
-const maxHomePhotoBytes = 5 * 1024 * 1024;
+/// Largest home photo accepted (matches `maxProfilePhotoBytes`, 5 MB).
+const maxHomePhotoBytes = maxProfilePhotoBytes;
 
 /// JPEG or PNG by file signature (the extension on a camera or gallery path can lie).
 bool isSupportedPhoto(Uint8List b) =>

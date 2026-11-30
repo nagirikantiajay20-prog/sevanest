@@ -25,8 +25,124 @@ class LocationResult {
   const LocationResult(this.outcome, [this.input]);
   final LocationOutcome outcome;
 
-  /// Area / city / pincode from reverse geocoding (house and street stay for the user to fill).
+  /// Address components parsed from reverse geocoding (omitting empty/unavailable fields).
   final AddressInput? input;
+}
+
+final _plusCodeRe = RegExp(
+  r'^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,4}$',
+  caseSensitive: false,
+);
+final _coordRe = RegExp(r'^-?\d+(?:\.\d+)?(?:\s*[,;\s]\s*-?\d+(?:\.\d+)?)$');
+final _decimalCoordRe = RegExp(r'^-?\d{1,3}\.\d+$');
+
+bool _isNoiseComponent(String value) {
+  final t = value.trim();
+  if (t.isEmpty) return true;
+  if (t.toLowerCase() == 'unnamed road') return true;
+  if (_plusCodeRe.hasMatch(t)) return true;
+  if (_coordRe.hasMatch(t) || _decimalCoordRe.hasMatch(t) || t.contains('°')) {
+    return true;
+  }
+  return false;
+}
+
+String? _cleanPart(String? raw) {
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (_isNoiseComponent(trimmed)) return null;
+  return trimmed;
+}
+
+bool _matchesAny(String candidate, Iterable<String?> others) {
+  final norm = candidate.trim().toLowerCase();
+  for (final o in others) {
+    if (o != null && o.trim().toLowerCase() == norm) return true;
+  }
+  return false;
+}
+
+List<String> _cleanSegments(String? raw) {
+  if (raw == null) return const [];
+  return [
+    for (final s in raw.split(','))
+      if (!_isNoiseComponent(s)) s.trim(),
+  ];
+}
+
+/// Maps a platform [Placemark] to [AddressInput] without fabricating missing parts or inserting
+/// coordinates / Google Plus Codes.
+AddressInput mapPlacemarkToAddressInput(
+  Placemark m, {
+  required double latitude,
+  required double longitude,
+}) {
+  final subT = _cleanPart(m.subThoroughfare);
+  final thoro = _cleanPart(m.thoroughfare);
+  final subLocality = _cleanPart(m.subLocality);
+  final locality = _cleanPart(m.locality);
+  final subAdmin = _cleanPart(m.subAdministrativeArea);
+  final state = _cleanPart(m.administrativeArea);
+  final pincode = _cleanPart(m.postalCode) ?? '';
+  final country = _cleanPart(m.country);
+  final city = locality ?? subAdmin ?? '';
+  final area = (subLocality != null && subLocality.isNotEmpty)
+      ? subLocality
+      : city;
+
+  final excludeHigher = <String?>[
+    thoro,
+    subLocality,
+    locality,
+    subAdmin,
+    state,
+    pincode.isEmpty ? null : pincode,
+    country,
+  ];
+
+  // Clean House / Building from subThoroughfare and distinct building/premise `name`.
+  final nameParts = [
+    for (final seg in _cleanSegments(m.name))
+      if (!_matchesAny(seg, [subT, ...excludeHigher])) seg,
+  ];
+  final distinctName = nameParts.isEmpty ? null : nameParts.join(', ');
+  final String house;
+  if (subT != null && distinctName != null) {
+    house = distinctName.toLowerCase().contains(subT.toLowerCase())
+        ? distinctName
+        : '$subT, $distinctName';
+  } else {
+    house = subT ?? distinctName ?? '';
+  }
+
+  // Clean Street from thoroughfare, falling back to non-duplicate parts of formatted `street`.
+  String? street = thoro;
+  if (street == null) {
+    final streetParts = [
+      for (final seg in _cleanSegments(m.street))
+        if (!_matchesAny(seg, [
+          if (house.isNotEmpty) house,
+          subT,
+          distinctName,
+          ...excludeHigher,
+        ]))
+          seg,
+    ];
+    if (streetParts.isNotEmpty) {
+      street = streetParts.join(', ');
+    }
+  }
+
+  return AddressInput(
+    line: house,
+    line2: street,
+    area: area,
+    city: city,
+    state: state,
+    pincode: pincode,
+    latitude: latitude,
+    longitude: longitude,
+  );
 }
 
 /// Device GPS + reverse geocoding behind an interface so widget tests need no platform plugin.
@@ -67,17 +183,10 @@ class GeolocatorLocationService implements LocationService {
       if (marks.isEmpty) {
         return const LocationResult(LocationOutcome.unavailable);
       }
-      final m = marks.first;
-      final area = (m.subLocality?.isNotEmpty ?? false)
-          ? m.subLocality!
-          : (m.locality ?? '');
       return LocationResult(
         LocationOutcome.found,
-        AddressInput(
-          line: '',
-          area: area,
-          city: m.locality ?? '',
-          pincode: m.postalCode ?? '',
+        mapPlacemarkToAddressInput(
+          marks.first,
           latitude: pos.latitude,
           longitude: pos.longitude,
         ),

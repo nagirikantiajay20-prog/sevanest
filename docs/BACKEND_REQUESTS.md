@@ -450,6 +450,14 @@ Numbers match our message.
 - Backend has no column, route or `photoUrl` for address photos, and it is not in the SRS. Registered as backend Q-138; they build nothing until product answers scope, one-or-many, malware scan, who may read, size and types.
 - App: `addressPhotoEnabled` (address.dart) is **false**, so the field is hidden and no longer required to save an address. Flip it when the backend ships the routes.
 
+## BUG-CUST-016..021 (2026-11-30): backend answers received, and what is still open
+
+- **016 (confirmed):** `CreateTicketDto.subject` (trimmed, 1-120, optional); `subject` on `TicketView` and `AdminTicketView`; category `code: OTHER`, name "Other". The app offers an optional reason for `OTHER` only.
+- **017 (confirmed seed):** `code: SAFETY_ISSUE`, "Report a Safety Issue", `isSafety: true`; the route needs a token. **Pending:** backend check that `OTHER` and `SAFETY_ISSUE` are enabled in staging and production. `isSafety` is not in `docs/openapi.json`.
+- **018 (pending):** `GET /app-config` -> `support` is still null/null. Backend sets `supportPhone` / `supportEmail` in Platform Config (staging and production).
+- **019 (decided):** `bookingId` stays optional for `BOOKING_ISSUE`.
+- **021 (decided):** direct phone call at `CONFIRMED` only (app rule). **Pending:** `InterviewWorkerView.phone` is not in `docs/openapi.json`, and `GET /interviews/{interviewId}` is typed `InterviewView` (no `worker`). The app reads `worker.phone` from the detail and, when it has no `worker`, from `GET /interviews?status=CONFIRMED`. Confirm the field is deployed and whether the detail route returns it.
+
 ## Interview / Trial availability and customer phone (2026-11-08)
 
 - **Observed:** a Trial for 7 Nov 4 PM (worker shown free 4-7 PM) was refused with "The worker is not available for this requirement." That text is the backend's, not the app's. The app sends two writes: `POST /bookings` (with `workerId`, the customer's requirement hours as `availableFrom/availableTo`, or the worker's own window when the requirement is flexible) and then `POST /interviews {bookingId,type,preferredAt}`. The wording ("requirement") and the 422 `WORKER_NOT_ELIGIBLE` code point at the **booking** step, which checks the worker against the requirement hours, not the interview time. `GET /search/workers/{id}/slots` (the interview rule) had already listed 4 PM as free.

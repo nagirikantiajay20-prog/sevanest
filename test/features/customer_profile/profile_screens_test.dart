@@ -1,18 +1,49 @@
 // WIDGET tests: real app + router + profile screens, with in-memory fake repositories (no network).
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart'
     show isNotServiceable;
 import 'package:sevanest_customer/features/addresses/data/address_repository_remote.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_profile.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/widgets/profile_photo_avatar.dart';
 
 import '../../helpers/fakes.dart';
+
+final Uint8List _validProfilePng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
+class _SetupPhotos implements CustomerPhotoRepository {
+  int uploads = 0;
+  int removals = 0;
+  PickedPhoto? uploaded;
+  ProfilePhoto? stored;
+  @override
+  Future<ProfilePhoto?> current() async => stored;
+  @override
+  Future<void> upload(PickedPhoto photo) async {
+    uploads++;
+    uploaded = photo;
+    stored = ProfilePhoto(bytes: photo.bytes);
+  }
+
+  @override
+  Future<void> remove() async {
+    removals++;
+    stored = null;
+  }
+}
 
 const _name = Key('profile_name_field');
 const _email = Key('profile_email_field');
@@ -33,7 +64,11 @@ void main() {
   late FakeProfileRepository profiles;
   late FakeAddressRepository addresses;
 
-  Future<void> launch(WidgetTester t, {required bool complete}) async {
+  Future<void> launch(
+    WidgetTester t, {
+    required bool complete,
+    CustomerPhotoRepository? customerPhoto,
+  }) async {
     useTestPhone(t);
     // Tall enough that the photo above the form does not push Save out of the built range.
     t.view.physicalSize = const Size(1170, 3400);
@@ -42,6 +77,7 @@ void main() {
       testRootApp(
         store: InMemorySessionStore((access: 'a', refresh: 'r')),
         repo: auth,
+        customerPhoto: customerPhoto,
         overrides: [
           customerProfileRepositoryProvider.overrideWithValue(profiles),
           addressRepositoryProvider.overrideWithValue(addresses),
@@ -85,6 +121,11 @@ void main() {
       'tapping the photo offers Gallery (and Camera when available)',
       (t) async {
         await launch(t, complete: false);
+        expect(
+          find.byKey(const Key('profile_photo_size_hint')),
+          findsOneWidget,
+        );
+        expect(find.text('Maximum image size: 5 MB'), findsOneWidget);
         await t.tap(find.byKey(const Key('profile_photo_btn')));
         await t.pumpAndSettle();
         expect(
@@ -94,19 +135,205 @@ void main() {
       },
     );
 
-    testWidgets('English is selectable; other languages are disabled', (
-      t,
-    ) async {
-      await launch(t, complete: false);
-      final hindi = t.widget<InkWell>(
-        find.byKey(const Key('profile_language_chip_hi')),
-      );
-      expect(hindi.onTap, isNull);
-      final english = t.widget<InkWell>(
-        find.byKey(const Key('profile_language_chip_en')),
-      );
-      expect(english.onTap, isNotNull);
-    });
+    testWidgets(
+      'BUG-CUST-008/009 onboarding photo enforces 5 MB, opens cropper with zoom/cancel, and saves cropped image',
+      (t) async {
+        useTestPhone(t);
+        t.view.physicalSize = const Size(1170, 3400);
+        final photoRepo = _SetupPhotos();
+        auth.onProfile = () async => false;
+        await t.pumpWidget(
+          testRootApp(
+            store: InMemorySessionStore((access: 'a', refresh: 'r')),
+            repo: auth,
+            customerPhoto: photoRepo,
+            overrides: [
+              customerProfileRepositoryProvider.overrideWithValue(profiles),
+              addressRepositoryProvider.overrideWithValue(addresses),
+            ],
+          ),
+        );
+        await t.pumpAndSettle();
+
+        // 1. Oversized photo > 5 MB is rejected before cropper opens.
+        final tooLarge = Uint8List(maxProfilePhotoBytes + 1)
+          ..setAll(0, [0x89, 0x50, 0x4E, 0x47]);
+        debugPickProfilePhoto = (_) async => XFile.fromData(tooLarge);
+        addTearDown(() => debugPickProfilePhoto = null);
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
+        await t.pumpAndSettle();
+        expect(find.text('Image size must not exceed 5 MB.'), findsOneWidget);
+        expect(find.byKey(const Key('profile_photo_crop_sheet')), findsNothing);
+        // Dismiss the size error snackbar cleanly before tapping Continue below.
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+
+        // 2. Valid photo opens cropper -> zoom -> confirm -> Continue uploads cropped PNG.
+        debugPickProfilePhoto = (_) async => XFile.fromData(_validProfilePng);
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
+        await t.pump();
+        for (
+          var i = 0;
+          i < 40 &&
+              find
+                  .byKey(const Key('profile_photo_crop_sheet'))
+                  .evaluate()
+                  .isEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await t.pump();
+        }
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('profile_photo_crop_sheet')),
+          findsOneWidget,
+        );
+        await t.tap(find.byKey(const Key('profile_photo_zoom_in_btn')));
+        await t.pump();
+        await t.tap(find.byKey(const Key('profile_photo_crop_confirm_btn')));
+        await t.pump();
+        for (
+          var i = 0;
+          i < 40 &&
+              find
+                  .byKey(const Key('profile_photo_crop_sheet'))
+                  .evaluate()
+                  .isNotEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await t.pump(const Duration(milliseconds: 50));
+        }
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+
+        await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.enterText(find.byKey(_email), 'priya@example.com');
+        await t.pump();
+        await t.tap(find.byKey(_continue));
+        await t.pumpAndSettle();
+
+        expect(photoRepo.uploads, 1);
+        expect(photoRepo.uploaded?.contentType, 'image/png');
+        expect(
+          photoRepo.uploaded!.bytes.length,
+          lessThanOrEqualTo(maxProfilePhotoBytes),
+        );
+      },
+    );
+
+    testWidgets(
+      'English is the only preferred language option and is selected by default',
+      (t) async {
+        await launch(t, complete: false);
+        expect(
+          find.byKey(const Key('profile_language_chip_en')),
+          findsOneWidget,
+        );
+        expect(find.text('English'), findsOneWidget);
+        for (final code in ['hi', 'te', 'ta', 'kn', 'mr']) {
+          expect(find.byKey(Key('profile_language_chip_$code')), findsNothing);
+        }
+        for (final label in ['हिन्दी', 'తెలుగు', 'தமிழ்', 'ಕನ್ನಡ', 'मराठी']) {
+          expect(find.text(label), findsNothing);
+        }
+        expect(
+          find.text('You can change this anytime in Settings.'),
+          findsNothing,
+        );
+        final chipSemantics = t.getSemantics(
+          find.byKey(const Key('profile_language_chip_en')),
+        );
+        expect(chipSemantics.flagsCollection.isSelected, isNot(Tristate.none));
+        expect(chipSemantics.flagsCollection.isSelected, Tristate.isTrue);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('profile_language_chip_en')),
+            matching: find.byType(InkWell),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'profile completion starts at 0% and progresses accurately with photo (0% -> 25% -> 50% -> 75% -> 100%)',
+      (t) async {
+        await launch(t, complete: false);
+        expect(find.text('Profile 0% complete'), findsOneWidget);
+
+        await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.pump();
+        expect(find.text('Profile 25% complete'), findsOneWidget);
+
+        await t.enterText(find.byKey(_email), 'priya@example.com');
+        await t.pump();
+        expect(find.text('Profile 50% complete'), findsOneWidget);
+
+        await addHomeAddress(t);
+        expect(find.text('Profile 75% complete'), findsOneWidget);
+
+        // Attaching a profile photo takes completion from 75% to 100%.
+        debugPickProfilePhoto = (_) async => XFile.fromData(_validProfilePng);
+        addTearDown(() => debugPickProfilePhoto = null);
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
+        await t.pump();
+        for (
+          var i = 0;
+          i < 40 &&
+              find
+                  .byKey(const Key('profile_photo_crop_sheet'))
+                  .evaluate()
+                  .isEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await t.pump();
+        }
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_crop_confirm_btn')));
+        await t.pump();
+        for (
+          var i = 0;
+          i < 40 &&
+              find
+                  .byKey(const Key('profile_photo_crop_sheet'))
+                  .evaluate()
+                  .isNotEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await t.pump(const Duration(milliseconds: 50));
+        }
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Profile 100% complete'), findsOneWidget);
+
+        // Removing the local setup photo drops completion back to 75%.
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_delete_option')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_delete_confirm_btn')));
+        await t.pumpAndSettle();
+        expect(find.text('Profile 75% complete'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'missing / malformed email blocks the request (backend needs it)',
@@ -243,7 +470,11 @@ void main() {
       await t.tap(find.byKey(_continue));
       await t.pumpAndSettle();
 
-      expect(find.text('email must be an email'), findsOneWidget);
+      expect(
+        t.widget<Text>(find.byKey(const Key('profile_email_field_error'))).data,
+        'email must be an email',
+      );
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(find.byKey(_continue), findsOneWidget);
       expect(fb(t, _continue).onPressed, isNotNull); // re-enabled
     });
@@ -300,6 +531,88 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('nav_home')), findsOneWidget);
     });
+
+    testWidgets(
+      'generic backend Request validation failed on home address create is mapped to clear customer copy',
+      (t) async {
+        addresses.failNext = const ValidationFailure(
+          'Request validation failed',
+          {'pincode': 'pincode must match ^[0-9]{6}\$'},
+          'VALIDATION_FAILED',
+        );
+        await launch(t, complete: false);
+        await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.enterText(find.byKey(_email), 'priya@example.com');
+        await t.pump();
+        await addHomeAddress(t);
+        await t.tap(find.byKey(_continue));
+        await t.pumpAndSettle();
+
+        expect(find.textContaining('Request validation failed'), findsNothing);
+        expect(
+          find.text('Please enter a valid 6-digit pincode.'),
+          findsWidgets,
+        );
+        expect(find.byType(SnackBar), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'non-Hyderabad address succeeds through profile creation and shows exploration banner on Home',
+      (t) async {
+        await launch(t, complete: false);
+        await t.enterText(find.byKey(_name), 'Priya Sharma');
+        await t.enterText(find.byKey(_email), 'priya@example.com');
+        await t.pump();
+
+        await t.ensureVisible(find.byKey(const Key('profile_address_card')));
+        await t.tap(find.byKey(const Key('profile_address_card')));
+        await t.pumpAndSettle();
+        await t.enterText(
+          find.byKey(const Key('address_line1_field')),
+          'Flat 4B',
+        );
+        await t.enterText(
+          find.byKey(const Key('address_line2_field')),
+          'Indiranagar 100ft Rd',
+        );
+        await t.enterText(
+          find.byKey(const Key('address_area_field')),
+          'Indiranagar',
+        );
+        await t.enterText(
+          find.byKey(const Key('address_city_field')),
+          'Bengaluru',
+        );
+        await t.enterText(
+          find.byKey(const Key('address_pincode_field')),
+          '560038',
+        );
+        await addHomePhoto(t);
+        await t.ensureVisible(find.byKey(const Key('address_save_btn')));
+        await t.tap(find.byKey(const Key('address_save_btn')));
+        await t.pumpAndSettle();
+
+        await t.tap(find.byKey(_continue));
+        await t.pumpAndSettle();
+
+        expect(profiles.createCalls, 1);
+        expect(addresses.createCalls, 1);
+        expect(addresses.lastInput!.city, 'Bengaluru');
+        expect(addresses.lastInput!.area, 'Indiranagar');
+        expect(find.byKey(const Key('nav_home')), findsOneWidget);
+        expect(
+          find.byKey(const Key('home_service_availability_banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'You can explore all our services here. Bookings are currently available only in Hyderabad. We plan to expand to more cities.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('Profile (screen 2.4)', () {
@@ -498,5 +811,92 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('profile_edit_btn')), findsOneWidget);
     });
+
+    testWidgets(
+      'profile completion pill reflects persisted photo (75% without -> 100% on upload -> 75% on delete & reopen)',
+      (t) async {
+        final photoRepo = _SetupPhotos();
+        profiles.stored = existing;
+        addresses.items.add(
+          const Address(
+            id: 'a1',
+            line: 'Flat 1',
+            area: 'Madhapur',
+            city: 'Hyderabad',
+            pincode: '500081',
+            isDefault: true,
+          ),
+        );
+        await launch(t, complete: true, customerPhoto: photoRepo);
+        await openProfile(t);
+
+        expect(
+          find.byKey(const Key('profile_completion_pill')),
+          findsOneWidget,
+        );
+        expect(find.text('Profile 75% complete'), findsOneWidget);
+
+        // Upload photo -> immediately updates to 100%.
+        debugPickProfilePhoto = (_) async => XFile.fromData(_validProfilePng);
+        addTearDown(() => debugPickProfilePhoto = null);
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_gallery_option')));
+        await t.pump();
+        for (
+          var i = 0;
+          i < 40 &&
+              find
+                  .byKey(const Key('profile_photo_crop_sheet'))
+                  .evaluate()
+                  .isEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await t.pump();
+        }
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_crop_confirm_btn')));
+        await t.pump();
+        for (
+          var i = 0;
+          i < 40 &&
+              find
+                  .byKey(const Key('profile_photo_crop_sheet'))
+                  .evaluate()
+                  .isNotEmpty;
+          i++
+        ) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await t.pump(const Duration(milliseconds: 50));
+        }
+        await t.pump(const Duration(milliseconds: 300));
+        await t.pumpAndSettle();
+        expect(find.text('Profile 100% complete'), findsOneWidget);
+
+        // Delete photo -> immediately recalculates back to 75%.
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_btn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_delete_option')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('profile_photo_delete_confirm_btn')));
+        await t.pumpAndSettle();
+        expect(photoRepo.removals, 1);
+        expect(find.text('Profile 75% complete'), findsOneWidget);
+
+        // Close and reopen Profile screen -> still 75% from persisted data.
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const Key('account_profile_btn')));
+        await t.pumpAndSettle();
+        expect(find.text('Profile 75% complete'), findsOneWidget);
+      },
+    );
   });
 }

@@ -19,6 +19,20 @@ enum EngagementType {
       values.where((e) => e.code == c).firstOrNull;
 }
 
+/// Backend category code of "Others": the customer describes the work (`requirementNote`) and,
+/// when no worker matches, staff find one.
+const otherServiceId = 'OTHER';
+
+/// `requirementNote` of `CreateBookingDto`: 1-500 characters, no HTML.
+const serviceDescriptionMax = 500;
+
+bool isValidServiceDescription(String? text) {
+  final t = text?.trim() ?? '';
+  return t.isNotEmpty &&
+      t.length <= serviceDescriptionMax &&
+      !t.contains(RegExp('[<>]'));
+}
+
 /// One engagement option of a service. [unavailableReason] non-null = shown disabled with that reason.
 class EngagementOption {
   const EngagementOption(this.type, {this.unavailableReason});

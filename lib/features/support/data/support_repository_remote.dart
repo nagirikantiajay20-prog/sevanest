@@ -37,6 +37,7 @@ class SupportRepositoryRemote implements SupportRepository {
     required String categoryId,
     required String description,
     String? bookingId,
+    String? subject,
     required String idempotencyKey,
   }) async {
     final res = await guarded(
@@ -46,6 +47,8 @@ class SupportRepositoryRemote implements SupportRepository {
         data: {
           'categoryId': categoryId,
           'description': description.trim(),
+          if (subject != null && subject.trim().isNotEmpty)
+            'subject': subject.trim(),
           if (bookingId != null && bookingId.isNotEmpty) 'bookingId': bookingId,
         },
       ),

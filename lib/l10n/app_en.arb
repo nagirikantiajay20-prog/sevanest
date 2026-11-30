@@ -21,7 +21,13 @@
   "errorNotFound": "We couldn't find that. It may have been removed. Go back and try again.",
   "errorRateLimited": "You're trying too fast. Please wait a moment and try again.",
   "errorRateLimitedIn": "You're trying too fast. Please try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}.",
-  "@errorRateLimitedIn": {"placeholders": {"seconds": {"type": "int"}}},
+  "@errorRateLimitedIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "errorForbidden": "You don't have access to this.",
   "errorServer": "Our servers are having trouble. Please try again shortly.",
   "staleBanner": "Showing earlier data. Couldn't refresh.",
@@ -172,7 +178,6 @@
   "skipForNow": "Skip for now",
   "emailInvalid": "Enter a valid email like name@example.com",
   "preferredLanguage": "Preferred language",
-  "ageConfirm": "By continuing you confirm you're 18 or older.",
   "profileProgress": "Profile {percent}% complete",
   "@profileProgress": {
     "placeholders": {
@@ -184,6 +189,7 @@
   "profileHintName": "Add your name to continue",
   "profileHintAddress": "Add your home address",
   "profileHintEmail": "Add an email for receipts",
+  "profileHintPhoto": "Add a profile photo",
   "profileHintDone": "All set. Tap Continue",
   "profileTitle": "My profile",
   "profileUpdated": "Profile updated",
@@ -197,26 +203,27 @@
   "editAddressTitle": "Edit address",
   "addFirstAddress": "Add your first address",
   "addFirstAddressHelp": "We need it to find workers near you.",
-  "addressLabelLabel": "Label (optional)",
-  "addressLabelHint": "Home, Parents' home",
+  "addressLabelLabel": "Label",
+  "addressLabelHint": "e.g. Gym, Friend's place",
   "houseLabel": "House / flat no.",
-  "houseHint": "e.g. Flat 402",
+  "houseHint": "House or flat number",
   "streetLabel": "Building or street",
-  "streetHint": "e.g. Sai Residency",
+  "streetHint": "Building or street name",
   "areaLabel": "Area",
-  "areaHint": "Select your area",
+  "areaHint": "Enter or select your area",
   "cityLabel": "City",
+  "cityHint": "Enter your city",
   "pincodeLabel": "Pincode",
   "pincodeHint": "6 digits",
-  "pincodeInvalid": "Enter a 6-digit pincode",
+  "pincodeInvalid": "Please enter a valid 6-digit pincode.",
   "setAsDefault": "Set as default",
-  "alreadyDefault": "This is your default address.",
+  "alreadyDefault": "This is your default address. To change it, set another address as default.",
+  "alreadyDefaultOnly": "This is your only address, so it stays the default. Add another address to change it.",
   "defaultTag": "Default",
   "saveAddress": "Save address",
   "profileAddAddressTitle": "Add your home address",
   "profileAddAddressSub": "So we can show workers near you.",
   "profileAddressRequired": "Please add your home address to continue.",
-  "skipForNow": "Skip for now",
   "deleteAddress": "Delete address",
   "deleteConfirmTitle": "Delete this address?",
   "deleteConfirmBody": "We will schedule your account and data for deletion. You can cancel the request until it is processed.",
@@ -473,10 +480,11 @@
   "addressLocating": "Finding you...",
   "addressLocatingSub": "Checking GPS and your service area",
   "addressLocationFound": "Location found",
-  "addressLocationFoundSub": "Area, city and pincode filled in for you",
+  "addressLocationFoundSub": "Address details filled in for you",
   "addressLabelHome": "Home",
-  "addressLabelParents": "Parents' home",
+  "addressLabelParents": "Parent's Home",
   "addressLabelOffice": "Office",
+  "addressLabelOther": "Other",
   "locationUseCurrentSub": "Uses GPS, only while you use the app",
   "locationFinding": "Finding your location...",
   "locationFindingSub": "This takes a few seconds",
@@ -747,6 +755,14 @@
   "budgetDone": "Done",
   "budgetSlider": "Budget range",
   "gapNoService": "Choose a service first.",
+  "gapNoDescription": "Describe the service you need.",
+  "serviceDescribeLabel": "Describe the service you need",
+  "serviceDescribeHelp": "Required. Our team uses this to find someone.",
+  "serviceDescribeInvalid": "Remove the < and > characters.",
+  "reviewRowDescription": "Description",
+  "resultsStaffRequestBody": "Send us your request and our team will look for someone.",
+  "resultsStaffRequestCta": "Ask us to find someone",
+  "resultsStaffRequestSent": "Request sent. Our team will look for someone.",
   "gapNoEngagement": "Choose how you need them to work.",
   "gapNoAddress": "Choose an address.",
   "gapTiming": "Complete the timing details.",
@@ -1211,7 +1227,14 @@
   },
   "bookingPayPaid": "Paid",
   "bookingPayUnpaid": "Unpaid",
-"bookingPayNowAmount": "Pay {amount} now",  "@bookingPayNowAmount": {    "placeholders": {      "amount": {        "type": "String"      }    }  },
+  "bookingPayNowAmount": "Pay {amount} now",
+  "@bookingPayNowAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "bookingPayBannerTitle": "Payment pending",
   "bookingPayBannerBody": "Pay the booking fee to lock it in",
   "bookingHeadPay": "One step left",
@@ -1662,6 +1685,9 @@
   "supCall": "Call support",
   "supEmail": "Email support",
   "supContactNA": "Not available right now",
+  "supContactFailed": "We couldn't open an app for {value}.",
+  "@supContactFailed": {"placeholders": {"value": {"type": "String"}}},
+  "supContactCopy": "Copy",
   "supYourTickets": "Your tickets",
   "supNoTickets": "No tickets yet",
   "supNoTicketsBody": "When you raise a ticket it appears here.",
@@ -1696,7 +1722,9 @@
       }
     }
   },
-  "tkNewRelatedTo": "Related to",
+  "tkNewRelatedTo": "Related to (optional)",
+  "tkNewOtherReason": "Other help reason (optional)",
+  "tkNewOtherReasonHint": "What do you need help with?",
   "tkdTitle": "Ticket",
   "tkdRaised": "Raised",
   "tkdRelatedTo": "Related to",
@@ -1736,6 +1764,11 @@
   "tkNewErrBody": "Your details are saved. Please try again.",
   "tkNewOfflineBanner": "You're offline. Your details are saved.",
   "tkNewCategoriesError": "We couldn't load the categories.",
+  "tkNewCategoriesSignIn": "Your sign-in has expired. Sign in again to load the categories.",
+  "tkNewSafetyUnavailableTitle": "Safety category unavailable",
+  "tkNewSafetyUnavailableBody": "If you are in immediate danger, call local emergency services first. To send this ticket you have to choose another category yourself.",
+  "interviewCallWorker": "Call worker",
+  "interviewPhoneUnavailable": "The worker's phone number isn't available yet.",
   "tkNewDupTitle": "You already have an open ticket for this booking",
   "tkNewDupOpen": "Open that ticket",
   "tkNewSafetyTitle": "Your safety comes first",
@@ -2296,7 +2329,11 @@
   "interviewsTabEmpty": "Nothing here yet",
   "ratingHow": "How was {name}?",
   "@ratingHow": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "ratingWord1": "Poor",
   "ratingWord2": "Fair",
@@ -2311,7 +2348,11 @@
   "repChooseWorkerTitle": "Choose a worker",
   "repBannerReadyFor": "Pick one to replace {name}.",
   "@repBannerReadyFor": {
-    "placeholders": { "name": { "type": "String" } }
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "hintOptional": "(optional)",
   "hintRequired": "(required)",
@@ -2327,7 +2368,16 @@
   "pushDiagIdle": "Tap “Send test push” to check every step from this device to FCM and back.",
   "pushDiagOk": "FCM working end to end",
   "pushDiagFailedAt": "Failed at: {step} [{source}]",
-  "@pushDiagFailedAt": { "placeholders": { "step": { "type": "String" }, "source": { "type": "String" } } },
+  "@pushDiagFailedAt": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "pushDiagSrcFlutter": "FLUTTER/DEVICE",
   "pushDiagSrcNetwork": "NETWORK",
   "pushDiagSrcBackend": "BACKEND",
@@ -2342,5 +2392,52 @@
   "pushDiagStepRegister": "Backend registration",
   "pushDiagStepTrigger": "Trigger test push",
   "pushDiagStepDelivery": "Delivery",
-  "pushDiagStepAck": "Ack"
+  "pushDiagStepAck": "Ack",
+  "wcReasonsError": "We couldn't load the reasons.",
+  "wcReasonsEmpty": "No reasons are available right now. Please try again later.",
+  "wcDescTitle": "Describe what happened",
+  "wcDescHint": "What happened?",
+  "wcErrReasonDisabled": "That reason is no longer available. Please choose another.",
+  "wcErrNotEligible": "A replacement isn't available for this booking right now.",
+  "wcErrKeyReused": "This request changed since it was first sent. Please review it and send it again.",
+  "wcErrInProgress": "Your request is still being processed. Please wait a moment.",
+  "wcErrUncertain": "We couldn't confirm whether your request went through. We're checking its latest status, so please don't send it again yet.",
+  "wcFindTitle": "Find another worker",
+  "wcFindBody": "Tell us why this worker wasn't the right fit. This booking will be closed and a new request opened for our team to match a different worker.",
+  "wcFindPrivacy": "Your reason and notes are for our team only. The previous worker won't see them.",
+  "wcFindSubmit": "Find another worker",
+  "wcFindDoneTitle": "New request created",
+  "wcFindDoneBody": "Your earlier booking is closed and its history is kept. Our team will match a new worker.",
+  "wcFindOpenNew": "Open new request",
+  "wcPreServiceTitle": "Changing the worker before service starts",
+  "wcPreServiceBody": "A replacement can be requested once the service is active. Until then you can cancel this booking, or find another worker after the interview or trial.",
+  "addressCustomLabelName": "Custom label",
+  "stateLabel": "State",
+  "stateHint": "Enter your state",
+  "homeCityServiceabilityNotice": "You can explore all our services here. Bookings are currently available only in Hyderabad. We plan to expand to more cities.",
+  "profilePhotoMaxSizeHint": "Maximum image size: 5 MB",
+  "profilePhotoTooBig": "Image size must not exceed 5 MB.",
+  "profilePhotoCameraOption": "Take photo",
+  "profilePhotoGalleryOption": "Choose from gallery",
+  "profilePhotoDeleteOption": "Delete photo",
+  "profilePhotoDeleteConfirmTitle": "Delete photo?",
+  "profilePhotoDeleteConfirmBody": "Your profile photo will be removed and replaced with your initials.",
+  "profilePhotoDeleteConfirmBtn": "Delete",
+  "profilePhotoDeleted": "Photo removed",
+  "profilePhotoDeleteUnsupported": "Deleting a saved photo isn't supported by the server yet. You can replace it with another photo.",
+  "addressErrCityEmpty": "Please enter your city to continue.",
+  "addressErrAreaEmpty": "Please enter your area to continue.",
+  "addressErrHouseEmpty": "Please enter your house / flat number to continue.",
+  "addressErrStreetEmpty": "Please enter your building or street to continue.",
+  "addressErrPincodeEmpty": "Please enter your pincode to continue.",
+  "addressErrNetwork": "Unable to connect. Please check your internet connection and try again.",
+  "addressErrGeneric": "Something went wrong. Please try again.",
+  "addressErrCheckFields": "Please check the highlighted address fields and try again.",
+  "profilePhotoCropTitle": "Adjust photo",
+  "profilePhotoCropHint": "Drag to reposition and pinch or use the slider to zoom",
+  "profilePhotoCropConfirm": "Use photo",
+  "profilePhotoCropCancel": "Cancel",
+  "profilePhotoCropZoomIn": "Zoom in",
+  "profilePhotoCropZoomOut": "Zoom out",
+  "profilePhotoCropFailed": "We couldn't prepare this photo. Please choose another JPG or PNG."
 }

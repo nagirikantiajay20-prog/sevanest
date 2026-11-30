@@ -1,5 +1,11 @@
 import 'dart:typed_data';
 
+/// Maximum image size in MB matching OpenAPI (`PROFILE_PHOTO_MAX_BYTES`, default 5 MB).
+const profilePhotoMaxSizeMb = 5;
+
+/// Approved maximum photo file size in bytes (5 MB).
+const maxProfilePhotoBytes = profilePhotoMaxSizeMb * 1024 * 1024;
+
 /// A photo chosen on the device, ready to upload (`image/jpeg` or `image/png` only).
 class PickedPhoto {
   const PickedPhoto(this.bytes, this.contentType);
@@ -24,6 +30,9 @@ class ProfilePhoto {
   const ProfilePhoto({this.url, this.bytes});
   final String? url;
   final Uint8List? bytes;
+
+  bool get hasImage =>
+      (bytes?.isNotEmpty ?? false) || (url?.isNotEmpty ?? false);
 }
 
 /// `GET|POST /customers/me/photo` and `POST /customers/me/photo/{photoId}/confirm`.
@@ -33,4 +42,7 @@ abstract interface class CustomerPhotoRepository {
 
   /// Asks for an upload link, sends the bytes to it, then confirms.
   Future<void> upload(PickedPhoto photo);
+
+  /// Removes the saved profile photo when supported.
+  Future<void> remove();
 }

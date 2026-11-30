@@ -21,7 +21,7 @@ String _view(
   String extra = '',
 }) =>
     '{"id":"rp_1234567","bookingId":"b1","status":"$status","reason":"Not arriving on time",'
-    '"notes":null,"decisionRemarks":${remarks == null ? 'null' : '"$remarks"'},'
+    '"notes":null,"decisionMessage":${remarks == null ? 'null' : '"$remarks"'},'
     '"replacementBookingId":${newBooking == null ? 'null' : '"$newBooking"'},'
     '"createdAt":"2026-10-09T14:45:00.000Z","decidedAt":null,"completedAt":null$extra}';
 
@@ -80,18 +80,6 @@ void main() {
         );
       }
     });
-
-    test('a reason the app sent is localized, the customer words stay', () {
-      expect(
-        replacementReasonText(l, 'Work quality is not good'),
-        'Work quality is not good',
-      );
-      expect(replacementReasonText(l, 'He broke a plate'), 'He broke a plate');
-      expect(
-        ReplacementReason.fromText(' safety or trust concern '),
-        ReplacementReason.safety,
-      );
-    });
   });
 
   group('model', () {
@@ -102,7 +90,7 @@ void main() {
         'status': 'COMPLETED',
         'reason': 'Other',
         'notes': 'x',
-        'decisionRemarks': 'Approved by Priya',
+        'decisionMessage': 'Approved by Priya',
         'replacementBookingId': 'b2',
         'createdAt': '2026-10-09T14:45:00.000Z',
         'decidedAt': '2026-10-09T16:00:00.000Z',
@@ -110,7 +98,7 @@ void main() {
       })!;
       expect(r.status, ReplacementStatus.completed);
       expect(r.replacementBookingId, 'b2');
-      expect(r.decisionRemarks, 'Approved by Priya');
+      expect(r.decisionMessage, 'Approved by Priya');
       expect(r.createdAt, isNotNull);
       expect(r.timeline, isEmpty);
       expect(r.reference, '234567'.toUpperCase());
@@ -188,6 +176,7 @@ void main() {
         dio((o) async => jsonBody(_view('REQUESTED'), 201)),
       );
       final r = await repo.create(
+        reasonCode: 'OTHER',
         bookingId: 'b1',
         reason: ' Other ',
         notes: ' it broke ',
@@ -198,6 +187,7 @@ void main() {
       expect(seen.single.headers['Idempotency-Key'], 'key-12345678');
       expect(seen.single.data, {
         'bookingId': 'b1',
+        'reasonCode': 'OTHER',
         'reason': 'Other',
         'notes': 'it broke',
       });
@@ -209,6 +199,7 @@ void main() {
         dio((o) async => jsonBody(_view('REQUESTED'), 201)),
       );
       await repo.create(
+        reasonCode: 'OTHER',
         bookingId: 'b1',
         reason: 'Frequent absences',
         notes: '  ',
@@ -320,6 +311,7 @@ void main() {
         );
         try {
           await repo.create(
+            reasonCode: 'OTHER',
             bookingId: 'b1',
             reason: 'Other',
             idempotencyKey: 'key-12345678',
@@ -353,11 +345,13 @@ void main() {
           autoApprove: false,
         );
         final a = await repo.create(
+          reasonCode: 'OTHER',
           bookingId: 'b1',
           reason: 'Other',
           idempotencyKey: 'key-1',
         );
         final again = await repo.create(
+          reasonCode: 'OTHER',
           bookingId: 'b1',
           reason: 'Other',
           idempotencyKey: 'key-1',
@@ -365,7 +359,12 @@ void main() {
         expect(again.id, a.id);
         expect(repo.created, 1);
         await expectLater(
-          repo.create(bookingId: 'b1', reason: 'x', idempotencyKey: 'key-2'),
+          repo.create(
+            reasonCode: 'OTHER',
+            bookingId: 'b1',
+            reason: 'x',
+            idempotencyKey: 'key-2',
+          ),
           throwsA(isA<ConflictFailure>()),
         );
       },
@@ -379,6 +378,7 @@ void main() {
           autoApprove: false,
         );
         final a = await repo.create(
+          reasonCode: 'OTHER',
           bookingId: 'b1',
           reason: 'Other',
           idempotencyKey: 'key-1',
@@ -408,6 +408,7 @@ void main() {
         expect(done.status, ReplacementStatus.completed);
         expect(done.replacementBookingId, isNotNull);
         final b = await repo.create(
+          reasonCode: 'OTHER',
           bookingId: 'b2',
           reason: 'Other',
           idempotencyKey: 'key-3',

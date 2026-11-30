@@ -75,7 +75,10 @@ class WorkerSearchRepositoryMock implements WorkerSearchRepository {
       mockCall(_state(), () => byId(id) ?? (throw const NotFoundFailure()));
 
   List<WorkerSummary> _matching(WorkerQuery query) {
-    if (_state().mode == MockMode.empty) return [];
+    // No worker is registered under "Others".
+    if (_state().mode == MockMode.empty || query.category == otherServiceId) {
+      return [];
+    }
     final f = query.filters;
     bool covers(WorkerSummary w) =>
         f.availability == null ||
@@ -116,6 +119,7 @@ class WorkerSearchRepositoryMock implements WorkerSearchRepository {
     return WorkerPage(
       all.sublist(start, end),
       end < all.length ? '$end' : null,
+      canRequestAdminMatching: all.isEmpty,
     );
   });
 }

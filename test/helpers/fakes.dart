@@ -148,6 +148,7 @@ Widget testRootApp({
   required SessionStore store,
   required AuthRepository repo,
   HomeRepository? home,
+  CustomerPhotoRepository? customerPhoto,
   CatalogRepository? catalog,
   ScheduleRepository? schedule,
   GuidanceRepository? guidance,
@@ -168,7 +169,7 @@ Widget testRootApp({
     authRepositoryProvider.overrideWithValue(repo),
     homeRepositoryProvider.overrideWithValue(home ?? FakeHomeRepository()),
     customerPhotoRepositoryProvider.overrideWithValue(
-      FakeCustomerPhotoRepository(),
+      customerPhoto ?? FakeCustomerPhotoRepository(),
     ),
     catalogRepositoryProvider.overrideWithValue(
       catalog ?? FakeCatalogRepository(),
@@ -596,6 +597,7 @@ Future<void> addHomeAddress(WidgetTester t) async {
   await t.pumpAndSettle();
   await enter('address_line1_field', 'Flat 7B');
   await enter('address_line2_field', 'Lake View Apartments');
+  await enter('address_city_field', 'Hyderabad');
   await t.ensureVisible(find.byKey(const Key('address_area_field')));
   await t.tap(find.byKey(const Key('address_area_field')));
   await t.pumpAndSettle();
@@ -630,6 +632,8 @@ class FakeFavouritesRepository implements FavouritesRepository {
 class FakeCustomerPhotoRepository implements CustomerPhotoRepository {
   ProfilePhoto? stored;
   int uploads = 0;
+  int removals = 0;
+  bool failRemove = false;
 
   @override
   Future<ProfilePhoto?> current() async => stored;
@@ -638,6 +642,13 @@ class FakeCustomerPhotoRepository implements CustomerPhotoRepository {
   Future<void> upload(PickedPhoto photo) async {
     uploads++;
     stored = ProfilePhoto(bytes: photo.bytes);
+  }
+
+  @override
+  Future<void> remove() async {
+    if (failRemove) throw Exception('remove failed');
+    removals++;
+    stored = null;
   }
 }
 

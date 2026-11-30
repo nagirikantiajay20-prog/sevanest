@@ -64,4 +64,15 @@ class CustomerPhotoRepositoryRemote implements CustomerPhotoRepository {
       ),
     );
   }
+
+  @override
+  Future<void> remove() async {
+    // OpenAPI 2026-11 and live dev backend (404 on DELETE /customers/me/photo) do not expose a
+    // customer photo delete route yet; refuse explicitly rather than faking deletion locally.
+    throw const ValidationFailure(
+      'Deleting a saved profile photo is not supported by the server yet.',
+      {},
+      'PHOTO_DELETE_NOT_SUPPORTED',
+    );
+  }
 }

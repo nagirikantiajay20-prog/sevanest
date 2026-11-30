@@ -103,6 +103,11 @@ void main() {
       t,
     ) async {
       final env = await open(t);
+      String field(String k) =>
+          t.widget<TextField>(find.byKey(Key(k))).controller!.text;
+      // City and all address fields start empty on first open.
+      expect(field('address_city_field'), isEmpty);
+      expect(field('address_area_field'), isEmpty);
       env.location.result = const LocationResult(
         LocationOutcome.found,
         AddressInput(
@@ -116,8 +121,6 @@ void main() {
       );
       await t.tap(find.byKey(const Key('address_use_location_btn')));
       await settle(t);
-      String field(String k) =>
-          t.widget<TextField>(find.byKey(Key(k))).controller!.text;
       expect(field('address_area_field'), 'Madhapur');
       expect(field('address_pincode_field'), '500081');
 
@@ -131,6 +134,42 @@ void main() {
       expect(env.addresses.lastInput?.latitude, 17.44);
       expect(env.addresses.lastInput?.longitude, 78.39);
     });
+
+    testWidgets(
+      'BUG-CUST-006 fills house, street, area, city, state and pincode without overwriting manual values',
+      (t) async {
+        final env = await open(t);
+        // Customer already typed house manually; missing street should still be filled from location.
+        await t.enterText(
+          find.byKey(const Key('address_line1_field')),
+          'Manual Flat 99',
+        );
+        await t.pump();
+        env.location.result = const LocationResult(
+          LocationOutcome.found,
+          AddressInput(
+            line: 'Detected 12',
+            line2: 'MG Road',
+            area: 'C Camp',
+            city: 'Kurnool',
+            state: 'Andhra Pradesh',
+            pincode: '518002',
+            latitude: 15.82,
+            longitude: 78.03,
+          ),
+        );
+        await t.tap(find.byKey(const Key('address_use_location_btn')));
+        await settle(t);
+        String field(String k) =>
+            t.widget<TextField>(find.byKey(Key(k))).controller!.text;
+        expect(field('address_line1_field'), 'Manual Flat 99');
+        expect(field('address_line2_field'), 'MG Road');
+        expect(field('address_area_field'), 'C Camp');
+        expect(field('address_city_field'), 'Kurnool');
+        expect(field('address_state_field'), 'Andhra Pradesh');
+        expect(field('address_pincode_field'), '518002');
+      },
+    );
 
     testWidgets('an area outside the service list is left for the picker', (
       t,
@@ -154,6 +193,38 @@ void main() {
             .text,
         '',
       );
+    });
+
+    testWidgets('malformed device coordinates are never sent', (t) async {
+      for (final (lat, lng) in [
+        (double.nan, 78.0),
+        (91.0, 78.0),
+        (15.8, double.infinity),
+        (15.8, null),
+      ]) {
+        final env = await open(t);
+        env.location.result = LocationResult(
+          LocationOutcome.found,
+          AddressInput(
+            line: '12',
+            line2: 'MG Road',
+            area: 'C Camp',
+            city: 'Kurnool',
+            pincode: '518002',
+            latitude: lat,
+            longitude: lng,
+          ),
+        );
+        await t.tap(find.byKey(const Key('address_use_location_btn')));
+        await settle(t);
+        await addHomePhoto(t);
+        await t.ensureVisible(find.byKey(const Key('address_save_btn')));
+        await t.tap(find.byKey(const Key('address_save_btn')));
+        await settle(t);
+        expect(env.addresses.lastInput!.latitude, isNull);
+        expect(env.addresses.lastInput!.longitude, isNull);
+        await t.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('permission denied: message, form still usable', (t) async {

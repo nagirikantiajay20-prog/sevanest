@@ -143,6 +143,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: Routes.accountBookings,
+        builder: (context, state) => const BookingsListScreen(pushed: true),
+      ),
+      GoRoute(
+        path: Routes.accountShortlist,
+        builder: (context, state) => const FavouritesScreen(pushed: true),
+      ),
       // Targets Home links to; each is replaced by its real screen in its own module.
       GoRoute(
         path: Routes.discoverCategory,

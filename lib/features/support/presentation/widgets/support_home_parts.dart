@@ -474,8 +474,8 @@ class ContactCard extends StatelessWidget {
     super.key,
   });
   final SupportContact? contact;
-  final VoidCallback? onCall;
-  final VoidCallback? onEmail;
+  final VoidCallback onCall;
+  final VoidCallback onEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -485,7 +485,7 @@ class ContactCard extends StatelessWidget {
       IconData icon,
       String label,
       String? value,
-      VoidCallback? tap,
+      VoidCallback tap,
     ) => InkWell(
       key: key,
       onTap: tap,
@@ -503,7 +503,7 @@ class ContactCard extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 22,
-                color: tap == null ? dsMuted : AppColors.teal,
+                color: value == null ? dsMuted : AppColors.teal,
               ),
             ),
             const SizedBox(width: 12),

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
+import 'package:sevanest_customer/core/security/safe_url.dart';
 import 'package:sevanest_customer/core/widgets/async_value_view.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show AuthCta, authSerif;
@@ -19,6 +21,7 @@ import 'package:sevanest_customer/features/interview_trial/presentation/widgets/
 import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
+import 'package:sevanest_customer/features/support/presentation/providers/support_providers.dart';
 import 'package:sevanest_customer/features/worker_profile/presentation/providers/worker_profile_providers.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/providers/worker_search_providers.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_page.dart';
@@ -126,6 +129,31 @@ class _State extends ConsumerState<InterviewDetailScreen> {
     if (mounted && !_failed) context.go(Routes.workers);
   }
 
+  /// Opens the dialer with the worker's number; the customer places the call.
+  Future<void> _call(String phone) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    var opened = false;
+    try {
+      final uri = supportPhoneUri(phone);
+      if (uri != null && isAllowedUri(uri, schemes: contactSchemes)) {
+        opened = await ref.read(openContactProvider)(uri);
+      }
+    } on Object {
+      // nothing to open it with
+    }
+    if (opened || !mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.supContactFailed(phone)),
+        action: SnackBarAction(
+          label: l10n.supContactCopy,
+          onPressed: () => Clipboard.setData(ClipboardData(text: phone)),
+        ),
+      ),
+    );
+  }
+
   /// Opens a pre-filled calendar entry for the interview in the phone's calendar / browser.
   Future<void> _addToCalendar(Interview iv, String workerName) async {
     final l10n = AppLocalizations.of(context);
@@ -189,6 +217,7 @@ class _State extends ConsumerState<InterviewDetailScreen> {
             onReschedule: () => _reschedule(iv),
             onAnswer: _answer,
             onCalendar: _addToCalendar,
+            onCall: _call,
           ),
         ),
       ),
@@ -291,6 +320,7 @@ class _Body extends ConsumerWidget {
     required this.onReschedule,
     required this.onAnswer,
     required this.onCalendar,
+    required this.onCall,
   });
 
   final Interview interview;
@@ -304,6 +334,7 @@ class _Body extends ConsumerWidget {
   final VoidCallback onReschedule;
   final Future<void> Function({required bool accept}) onAnswer;
   final Future<void> Function(Interview, String) onCalendar;
+  final Future<void> Function(String phone) onCall;
 
   /// Backend timeline when it sends one; otherwise a template from the status.
   List<TimelineStep> _timeline(
@@ -474,6 +505,22 @@ class _Body extends ConsumerWidget {
               onCalendar: canCalendar ? () => onCalendar(iv, name) : null,
             ),
           ),
+          // Direct calling only while the time is agreed (backend CONFIRMED).
+          if (s == InterviewStatus.scheduled) ...[
+            const SizedBox(height: 14),
+            if (iv.workerPhone case final phone?)
+              OutlineAction(
+                key: const Key('interview_call_btn'),
+                label: '${l10n.interviewCallWorker} · $phone',
+                onPressed: () => onCall(phone),
+              )
+            else
+              Text(
+                l10n.interviewPhoneUnavailable,
+                key: const Key('interview_phone_unavailable'),
+                textAlign: TextAlign.center,
+              ),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(2, 22, 2, 10),
             child: DiscoverRise(

@@ -132,7 +132,7 @@ void main() {
 
     test('safety category is recognised by the backend code', () {
       expect(
-        const SupportCategory(id: '1', code: 'SAFETY', name: 'x').isSafety,
+        const SupportCategory(id: '1', code: 'SAFETY_ISSUE', name: 'x').isSafety,
         isTrue,
       );
       expect(

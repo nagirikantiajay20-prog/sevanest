@@ -29,10 +29,16 @@ Future<List<Directory>> _defaultReceiptDirectories() async {
   return dirs;
 }
 
-void _clearImageMemoryCache() {
-  PaintingBinding.instance.imageCache
-    ..clear()
-    ..clearLiveImages();
+/// Evicts cached decoded and network images from Flutter's in-memory image cache.
+/// Safe to invoke in pure Dart unit tests where Flutter's binding is not initialized.
+void clearImageMemoryCache() {
+  try {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+  } on Object {
+    // Binding may not be initialized in pure unit tests.
+  }
 }
 
 /// Removes the data one customer leaves on the device so the next account never sees it.
@@ -45,7 +51,7 @@ class AccountDataCleaner {
   const AccountDataCleaner({
     this.prefs = SharedPreferences.getInstance,
     this.receiptDirectories = _defaultReceiptDirectories,
-    this.clearImages = _clearImageMemoryCache,
+    this.clearImages = clearImageMemoryCache,
   });
 
   final PrefsSource prefs;

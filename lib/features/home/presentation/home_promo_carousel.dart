@@ -5,7 +5,7 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 class _Promo {
   _Promo(
-    this.serviceId,
+    this.service,
     this.photo,
     this.eyebrow,
     this.title,
@@ -13,7 +13,9 @@ class _Promo {
     this.cta,
     this.focus,
   );
-  final String? serviceId;
+
+  /// Pattern matched against the catalogue's id and name (ids differ between mock and live).
+  final String service;
   final String photo;
   final String eyebrow;
   final String title;
@@ -23,10 +25,10 @@ class _Promo {
 }
 
 /// Swipeable promo banners under the search CTA (design 09: "Professional cleaning" + dots).
-/// [onCta] gets the service id to preset, or null for the full find flow.
+/// [onCta] gets the pattern of the card's service.
 class PromoCarousel extends StatefulWidget {
   const PromoCarousel({required this.onCta, super.key});
-  final ValueChanged<String?> onCta;
+  final ValueChanged<String> onCta;
 
   @override
   State<PromoCarousel> createState() => _PromoCarouselState();
@@ -83,7 +85,7 @@ class _PromoCarouselState extends State<PromoCarousel> {
         const Alignment(0.0, -0.1),
       ),
       _Promo(
-        'nanny',
+        'baby|nanny|child',
         'assets/home/babysitter.jpg',
         l10n.homePromoBabyEyebrow,
         l10n.homePromoBabyTitle,
@@ -116,7 +118,7 @@ class _PromoCarouselState extends State<PromoCarousel> {
               ),
               child: _PromoCard(
                 promo: slides[i],
-                onCta: () => widget.onCta(slides[i].serviceId),
+                onCta: () => widget.onCta(slides[i].service),
               ),
             ),
           ),

@@ -229,5 +229,77 @@ void main() {
       expect(env.container.read(requirementDraftProvider).isEmpty, isTrue);
       expect(env.where, '/discover/category');
     });
+
+    testWidgets(
+      'BUG-CUST-005: steps 2-6 show no redundant edit controls while Review retains Edit',
+      (t) async {
+        const redundantKeys = [
+          'discover_change_service',
+          'discover_change_engagement',
+          'discover_change_address',
+          'discover_change_timing',
+          'discover_change_start_date',
+        ];
+        void expectNoRedundantEdits() {
+          for (final key in redundantKeys) {
+            expect(find.byKey(Key(key)), findsNothing, reason: key);
+          }
+        }
+
+        final env = await launchDiscover(t, height: 1600);
+        await env.tapKey('home_find_worker_btn');
+        await env.search('cook');
+        await env.tapKey('discover_category_tile_cook');
+        await env.tapKey('discover_next_btn');
+
+        // Step 2
+        expect(env.where, '/discover/engagement');
+        expectNoRedundantEdits();
+        await env.tapKey('discover_engagement_partTime');
+        await env.tapKey('discover_next_btn');
+
+        // Step 3
+        expect(env.where, '/discover/location');
+        expectNoRedundantEdits();
+        await env.tapKey('discover_next_btn');
+
+        // Step 4
+        expect(env.where, '/discover/timing');
+        expectNoRedundantEdits();
+        await env.tapKey('discover_window_morning');
+        await env.tapKey('discover_next_btn');
+
+        // Step 5
+        expect(env.where, '/discover/start-date');
+        expectNoRedundantEdits();
+        await env.tapKey('discover_shortcut_tomorrow');
+        await env.tapKey('discover_next_btn');
+
+        // Step 6
+        expect(env.where, '/discover/budget');
+        expectNoRedundantEdits();
+        await env.tapKey('discover_next_btn');
+
+        // Step 7: Review retains Edit buttons
+        expect(env.where, '/discover/review');
+        for (final f in [
+          'service',
+          'engagement',
+          'address',
+          'timing',
+          'startDate',
+          'budget',
+        ]) {
+          expect(find.byKey(Key('discover_review_edit_$f')), findsOneWidget);
+        }
+
+        // Editing from Review works and returns cleanly
+        await env.tapKey('discover_review_edit_budget');
+        expect(env.where, '/discover/budget');
+        expectNoRedundantEdits();
+        await env.tapKey('discover_next_btn');
+        expect(env.where, '/discover/review');
+      },
+    );
   });
 }

@@ -19,6 +19,7 @@ int stepNumber(DiscoverStep s) => s.index + 1;
 
 String gapMessage(AppLocalizations l, DraftGapReason r) => switch (r) {
   DraftGapReason.noService => l.gapNoService,
+  DraftGapReason.noDescription => l.gapNoDescription,
   DraftGapReason.noEngagement => l.gapNoEngagement,
   DraftGapReason.noAddress => l.gapNoAddress,
   DraftGapReason.timingIncomplete => l.gapTiming,

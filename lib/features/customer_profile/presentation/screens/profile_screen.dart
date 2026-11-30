@@ -6,10 +6,15 @@ import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/async_value_view.dart';
 import 'package:sevanest_customer/core/widgets/labeled_field.dart';
+import 'package:sevanest_customer/features/addresses/domain/address.dart';
+import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_profile.dart';
+import 'package:sevanest_customer/features/customer_profile/domain/profile_completion.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_photo_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/widgets/profile_photo_avatar.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/widgets/profile_setup_widgets.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_detail_parts.dart'
     show DashedRule;
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
@@ -154,6 +159,27 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
         .label;
     // Live, as in the design: Save stays disabled while a field is invalid.
     final showErrors = _editing;
+    final savedAddresses =
+        ref.watch(addressesProvider).value ?? const <Address>[];
+    final photo = ref.watch(profilePhotoProvider).value;
+    final hasPhoto = photo?.hasImage ?? false;
+    final activeName = _editing ? _name.text : p.name;
+    final activeEmail = _editing ? _email.text : p.email;
+    final completion = calculateProfileCompletion(
+      name: activeName,
+      email: activeEmail,
+      savedAddresses: savedAddresses,
+      hasPhoto: hasPhoto,
+    );
+    final completionHint = !isValidName(activeName)
+        ? l10n.profileHintName
+        : !isValidEmail(activeEmail)
+        ? l10n.profileHintEmail
+        : savedAddresses.isEmpty
+        ? l10n.profileHintAddress
+        : !hasPhoto
+        ? l10n.profileHintPhoto
+        : l10n.profileHintDone;
 
     return PopScope(
       canPop: !(_editing && _changed),
@@ -196,138 +222,168 @@ class _ProfileBodyState extends ConsumerState<_ProfileBody> {
                 ],
               )
             : null,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-          children: [
-            DiscoverRise(
-              delayMs: 0,
-              child: Column(
-                children: [
-                  ProfilePhotoAvatar(
-                    radius: 42,
-                    initials: profileInitials(shownName),
-                    gradient: const [AppColors.teal, dsSky],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    shownName,
-                    key: const Key('profile_name_heading'),
-                    textAlign: TextAlign.center,
-                    style: authSerif(26, 1.2),
-                  ),
-                  if (p.mobile != null) ...[
-                    const SizedBox(height: 10),
-                    _Pill(
-                      icon: Icons.check_rounded,
-                      label: l10n.profileMobileVerified,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            DiscoverRise(
-              delayMs: 80,
-              child: DiscoverGlass(
-                radius: 26,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _Row(
-                        label: l10n.fullNameLabel,
-                        child: _editing
-                            ? _Input(
-                                name: 'profile_name_field',
-                                controller: _name,
-                                enabled: !form.busy,
-                                autofill: AutofillHints.name,
-                                error: showErrors && !isValidName(_name.text)
-                                    ? l10n.nameInvalid
-                                    : fieldErrors['name'],
-                                onChanged: (_) => setState(() {}),
-                              )
-                            : _Value(
-                                p.name,
-                                key: const Key('profile_name_value'),
-                              ),
-                      ),
-                      const DashedRule(),
-                      _Row(
-                        label: l10n.emailLabel,
-                        child: _editing
-                            ? _Input(
-                                name: 'profile_email_field',
-                                controller: _email,
-                                enabled: !form.busy,
-                                autofill: AutofillHints.email,
-                                keyboardType: TextInputType.emailAddress,
-                                error: showErrors && !isValidEmail(_email.text)
-                                    ? l10n.emailInvalid
-                                    : fieldErrors['email'],
-                                onChanged: (_) => setState(() {}),
-                              )
-                            : _Value(
-                                p.email,
-                                key: const Key('profile_email_value'),
-                              ),
-                      ),
-                      if (p.mobile != null) ...[
-                        const DashedRule(),
-                        _Row(
-                          label: l10n.profileMobileFixed,
-                          icon: Icons.lock_outline,
-                          child: _Value(
-                            _displayMobile(p.mobile!),
-                            key: const Key('profile_mobile_value'),
-                          ),
-                        ),
-                      ],
-                      const DashedRule(),
-                      _Row(
-                        label: l10n.languageLabel,
-                        child: _Value(
-                          language,
-                          key: const Key('profile_language_value'),
-                        ),
-                      ),
-                      if (p.verificationStatus != null) ...[
-                        const DashedRule(),
-                        // Backend-supplied status, shown as-is (AGENTS §27): never derived.
-                        _Row(
-                          label: l10n.verificationLabel,
-                          child: _Value(
-                            p.verificationStatus!,
-                            key: const Key('profile_verification_chip'),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (general != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              FormErrorBanner(general, key: const Key('profile_error_banner')),
-            ],
-            if (!_editing) ...[
-              const SizedBox(height: 18),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(profileProvider);
+            ref.invalidate(addressesProvider);
+            ref.invalidate(profilePhotoProvider);
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+            children: [
               DiscoverRise(
-                delayMs: 140,
-                child: Center(
-                  child: _EditPill(
-                    label: l10n.profileEditBtn,
-                    onPressed: () => setState(() => _editing = true),
+                delayMs: 0,
+                child: Column(
+                  children: [
+                    ProfilePhotoAvatar(
+                      radius: 42,
+                      initials: profileInitials(shownName),
+                      gradient: const [AppColors.teal, dsSky],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.profilePhotoMaxSizeHint,
+                      key: const Key('profile_photo_size_hint'),
+                      textAlign: TextAlign.center,
+                      style: AppText.meta.copyWith(
+                        fontSize: 11.5,
+                        color: AppColors.slate700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      shownName,
+                      key: const Key('profile_name_heading'),
+                      textAlign: TextAlign.center,
+                      style: authSerif(26, 1.2),
+                    ),
+                    if (p.mobile != null) ...[
+                      const SizedBox(height: 10),
+                      _Pill(
+                        icon: Icons.check_rounded,
+                        label: l10n.profileMobileVerified,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              DiscoverRise(
+                delayMs: 40,
+                child: ProfileProgressPill(
+                  key: const Key('profile_completion_pill'),
+                  percent: completion,
+                  hint: completionHint,
+                ),
+              ),
+              const SizedBox(height: 16),
+              DiscoverRise(
+                delayMs: 80,
+                child: DiscoverGlass(
+                  radius: 26,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Row(
+                          label: l10n.fullNameLabel,
+                          child: _editing
+                              ? _Input(
+                                  name: 'profile_name_field',
+                                  controller: _name,
+                                  enabled: !form.busy,
+                                  autofill: AutofillHints.name,
+                                  error: showErrors && !isValidName(_name.text)
+                                      ? l10n.nameInvalid
+                                      : fieldErrors['name'],
+                                  onChanged: (_) => setState(() {}),
+                                )
+                              : _Value(
+                                  p.name,
+                                  key: const Key('profile_name_value'),
+                                ),
+                        ),
+                        const DashedRule(),
+                        _Row(
+                          label: l10n.emailLabel,
+                          child: _editing
+                              ? _Input(
+                                  name: 'profile_email_field',
+                                  controller: _email,
+                                  enabled: !form.busy,
+                                  autofill: AutofillHints.email,
+                                  keyboardType: TextInputType.emailAddress,
+                                  error:
+                                      showErrors && !isValidEmail(_email.text)
+                                      ? l10n.emailInvalid
+                                      : fieldErrors['email'],
+                                  onChanged: (_) => setState(() {}),
+                                )
+                              : _Value(
+                                  p.email,
+                                  key: const Key('profile_email_value'),
+                                ),
+                        ),
+                        if (p.mobile != null) ...[
+                          const DashedRule(),
+                          _Row(
+                            label: l10n.profileMobileFixed,
+                            icon: Icons.lock_outline,
+                            child: _Value(
+                              _displayMobile(p.mobile!),
+                              key: const Key('profile_mobile_value'),
+                            ),
+                          ),
+                        ],
+                        const DashedRule(),
+                        _Row(
+                          label: l10n.languageLabel,
+                          child: _Value(
+                            language,
+                            key: const Key('profile_language_value'),
+                          ),
+                        ),
+                        if (p.verificationStatus != null) ...[
+                          const DashedRule(),
+                          // Backend-supplied status, shown as-is (AGENTS §27): never derived.
+                          _Row(
+                            label: l10n.verificationLabel,
+                            child: _Value(
+                              p.verificationStatus!,
+                              key: const Key('profile_verification_chip'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
+              if (general != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                FormErrorBanner(
+                  general,
+                  key: const Key('profile_error_banner'),
+                ),
+              ],
+              if (!_editing) ...[
+                const SizedBox(height: 18),
+                DiscoverRise(
+                  delayMs: 140,
+                  child: Center(
+                    child: _EditPill(
+                      label: l10n.profileEditBtn,
+                      onPressed: () => setState(() => _editing = true),
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

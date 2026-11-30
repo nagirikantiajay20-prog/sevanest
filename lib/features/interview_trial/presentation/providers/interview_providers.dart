@@ -6,27 +6,49 @@ import 'package:sevanest_customer/core/network/dio_provider.dart';
 import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/data/interview_repository_over_bookings.dart';
 import 'package:sevanest_customer/features/interview_trial/data/interview_repository_remote.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/requirement_draft.dart';
+import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/providers/worker_search_providers.dart';
 import 'package:sevanest_customer/shared/models/paged_state.dart';
+
+/// Sends an "ask staff to find a worker" request built from the draft.
+final staffMatchProvider = Provider<Future<Booking> Function(String key)>((
+  ref,
+) {
+  return (key) {
+    // Reuses the interview adapter's area lookup and request mapping.
+    final repo = InterviewRepositoryOverBookings(
+      ref.read(bookingRepositoryProvider),
+      ref.read(workerSearchRepositoryProvider),
+      areaIdFor: (d) => _areaIdFor(ref, d),
+    );
+    return repo.requestStaffMatch(
+      ref.read(requirementDraftProvider),
+      idempotencyKey: key,
+    );
+  };
+});
+
+Future<String> _areaIdFor(Ref ref, RequirementDraft draft) async {
+  final name = draft.address?.area;
+  if (name == null) throw const ValidationFailure('Address is missing');
+  try {
+    final areas = await ref.read(serviceAreasProvider.future);
+    return serviceAreaIdFor(areas, name) ?? name;
+  } on Object {
+    return name;
+  }
+}
 
 /// Live `/interviews` in stg / prod (and in dev when switched on); in dev's mock mode a view over
 /// the seeded booking state machine.
 final interviewRepositoryProvider = Provider<InterviewRepository>((ref) {
-  Future<String> areaIdFor(RequirementDraft draft) async {
-    final name = draft.address?.area;
-    if (name == null) throw const ValidationFailure('Address is missing');
-    try {
-      final areas = await ref.read(serviceAreasProvider.future);
-      return serviceAreaIdFor(areas, name) ?? name;
-    } on Object {
-      return name;
-    }
-  }
+  Future<String> areaIdFor(RequirementDraft draft) => _areaIdFor(ref, draft);
 
   final bookings = ref.watch(bookingRepositoryProvider);
   final workers = ref.watch(workerSearchRepositoryProvider);

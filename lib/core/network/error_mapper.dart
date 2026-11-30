@@ -53,6 +53,11 @@ AppFailure _byStatus(int? status, Map<String, dynamic> body, DioException e) {
     408 => const NetworkFailure(null, true),
     404 || 410 => NotFoundFailure(message),
     409 => ConflictFailure(message, _code(body['code'])),
+    413 => ValidationFailure(
+      message,
+      const {},
+      _code(body['code']) ?? 'PAYLOAD_TOO_LARGE',
+    ),
     429 => RateLimitedFailure(message, _retryAfter(e.response, body)),
     final int s when s >= 500 => ServerFailure(message),
     _ => UnknownFailure(message),
@@ -64,12 +69,26 @@ Map<String, String> _fieldErrors(Object? raw) {
     return {for (final e in raw.entries) '${e.key}': '${e.value}'};
   }
   if (raw is List) {
-    return {
-      for (final d in raw.whereType<Map<dynamic, dynamic>>())
-        if (d['field'] is String && d['messages'] is List)
-          if ((d['messages'] as List).isNotEmpty)
-            d['field'] as String: '${(d['messages'] as List).first}',
-    };
+    final out = <String, String>{};
+    for (final d in raw.whereType<Map<dynamic, dynamic>>()) {
+      final field = d['field'] ?? d['property'];
+      if (field is! String || field.isEmpty) continue;
+      final messages = d['messages'];
+      if (messages is List && messages.isNotEmpty) {
+        out[field] = '${messages.first}';
+        continue;
+      }
+      final single = d['message'];
+      if (single is String && single.trim().isNotEmpty) {
+        out[field] = single.trim();
+        continue;
+      }
+      final constraints = d['constraints'];
+      if (constraints is Map && constraints.values.isNotEmpty) {
+        out[field] = '${constraints.values.first}';
+      }
+    }
+    return out;
   }
   return const {};
 }

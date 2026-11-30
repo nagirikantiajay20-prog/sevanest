@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +20,6 @@ import 'package:sevanest_customer/features/authentication/presentation/widgets/a
 import 'package:sevanest_customer/features/authentication/presentation/widgets/motion.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Digits only, max 10, shown as `98765 43210`.
 class MobileNumberFormatter extends TextInputFormatter {
@@ -55,8 +53,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     with TickerProviderStateMixin {
   final _controller = TextEditingController();
   final _focus = FocusNode();
-  late final TapGestureRecognizer _terms;
-  late final TapGestureRecognizer _privacy;
   bool _showError = false;
   bool _focused = false;
 
@@ -72,10 +68,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   void initState() {
     super.initState();
-    _terms = TapGestureRecognizer()
-      ..onTap = () => _openLegal((c) => c.termsUrl);
-    _privacy = TapGestureRecognizer()
-      ..onTap = () => _openLegal((c) => c.privacyUrl);
     _focus.addListener(() {
       setState(() => _focused = _focus.hasFocus);
       // Validate once the user leaves a non-empty field.
@@ -87,8 +79,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   void dispose() {
     _clock.dispose();
     _shake.dispose();
-    _terms.dispose();
-    _privacy.dispose();
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -102,25 +92,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     if (!isValidMobile(_digits)) _shake.forward(from: 0);
   }
 
-  Future<void> _openLegal(String? Function(AccountConfig) pick) async {
+  Future<void> _openLegal(String url) async {
     final messenger = ScaffoldMessenger.of(context);
     final unavailable = AppLocalizations.of(context).linkUnavailable;
-    var opened = false;
-    String? url;
-    try {
-      url = pick(await ref.read(accountConfigProvider.future));
-    } on Object {
-      url = null;
-    }
     final uri = parseAllowedUri(url);
-    if (uri != null) {
-      try {
-        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } on Object {
-        opened = false;
-      }
+    final opened =
+        uri != null && await ref.read(openInAppBrowserProvider)(uri.toString());
+    if (!opened && mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(unavailable)));
     }
-    if (!opened) {
+  }
+
+  Future<void> _openContact(Uri uri) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final unavailable = AppLocalizations.of(context).supportUnavailable;
+    final opened = await ref.read(openContactUriProvider)(uri);
+    if (!opened && mounted) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(unavailable)));
@@ -142,6 +131,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final otp = ref.watch(otpControllerProvider);
+    final config = ref.watch(accountConfigProvider).value;
+    final termsUrl = config?.termsUrl;
+    final rawPrivacy = config?.privacyUrl;
+    final privacyUrl = rawPrivacy != null && rawPrivacy != termsUrl
+        ? rawPrivacy
+        : null;
+    final supportUri = config?.preferredSupportUri;
 
     ref.listen(otpControllerProvider, (prev, next) async {
       // Only the visible login screen reacts (a resend on the OTP screen also goes through `sent`).
@@ -250,8 +246,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               loading: loading,
                               onPressed: ready ? _submit : null,
                             ),
-                            const SizedBox(height: 14),
-                            _LegalText(terms: _terms, privacy: _privacy),
+                            if (termsUrl != null || privacyUrl != null) ...[
+                              const SizedBox(height: 14),
+                              _LegalText(
+                                onTerms: termsUrl == null
+                                    ? null
+                                    : () => _openLegal(termsUrl),
+                                onPrivacy: privacyUrl == null
+                                    ? null
+                                    : () => _openLegal(privacyUrl),
+                              ),
+                            ],
+                            if (supportUri != null) ...[
+                              const SizedBox(height: 6),
+                              Center(
+                                child: AuthLink(
+                                  key: const Key('login_support_link'),
+                                  icon: Icons.headset_mic_outlined,
+                                  label: l10n.contactSupport,
+                                  onTap: () => _openContact(supportUri),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1004,26 +1020,36 @@ class _Feedback extends StatelessWidget {
   );
 }
 
-/// An inline link with a key (module 01) that still taps through the shared recognizer.
+/// An inline link with a key (module 01) and a minimum 44 dp hit area.
 InlineSpan _link(
   String key,
   String label,
   TextStyle style,
-  TapGestureRecognizer r,
+  VoidCallback onTap,
 ) => WidgetSpan(
-  alignment: PlaceholderAlignment.baseline,
-  baseline: TextBaseline.alphabetic,
-  child: InkWell(
-    key: Key(key),
-    onTap: r.onTap,
-    child: Text(label, style: style),
+  alignment: PlaceholderAlignment.middle,
+  child: Semantics(
+    link: true,
+    label: label,
+    child: InkWell(
+      key: Key(key),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: kMinTapTarget,
+          minWidth: kMinTapTarget,
+        ),
+        child: Center(widthFactor: 1, child: Text(label, style: style)),
+      ),
+    ),
   ),
 );
 
 class _LegalText extends StatelessWidget {
-  const _LegalText({required this.terms, required this.privacy});
-  final TapGestureRecognizer terms;
-  final TapGestureRecognizer privacy;
+  const _LegalText({this.onTerms, this.onPrivacy});
+  final VoidCallback? onTerms;
+  final VoidCallback? onPrivacy;
 
   @override
   Widget build(BuildContext context) {
@@ -1039,6 +1065,9 @@ class _LegalText extends StatelessWidget {
       decoration: TextDecoration.underline,
       decorationColor: AppColors.teal,
     );
+    final terms = onTerms;
+    final privacy = onPrivacy;
+    if (terms == null && privacy == null) return const SizedBox.shrink();
     return SizedBox(
       width: double.infinity,
       child: Text.rich(
@@ -1046,9 +1075,11 @@ class _LegalText extends StatelessWidget {
           style: base,
           children: [
             TextSpan(text: l10n.legalPrefix),
-            _link('login_terms_link', l10n.termsOfService, link, terms),
-            TextSpan(text: l10n.legalAnd),
-            _link('login_privacy_link', l10n.privacyPolicy, link, privacy),
+            if (terms != null)
+              _link('login_terms_link', l10n.termsOfService, link, terms),
+            if (terms != null && privacy != null) TextSpan(text: l10n.legalAnd),
+            if (privacy != null)
+              _link('login_privacy_link', l10n.privacyPolicy, link, privacy),
             const TextSpan(text: '.'),
           ],
         ),

@@ -18,11 +18,9 @@ import 'package:sevanest_customer/features/service_discovery/presentation/provid
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/schedule_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/budget_widgets.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/choices_ticket.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_parts.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_scaffold.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/ticket_cells.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 export 'package:sevanest_customer/features/service_discovery/presentation/widgets/budget_widgets.dart'
@@ -236,23 +234,11 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         children: [
           DiscoverRise(
             delayMs: 0,
-            child: ChoicesGrid(
-              cells: flowTicketCells(
-                context,
-                ref,
-                timing: true,
-                startDate: true,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          DiscoverRise(
-            delayMs: 80,
             child: StepHeading(heading: l10n.budgetHeading),
           ),
           const SizedBox(height: 8),
           DiscoverRise(
-            delayMs: 140,
+            delayMs: 60,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

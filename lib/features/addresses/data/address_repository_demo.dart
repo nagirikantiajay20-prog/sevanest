@@ -94,11 +94,8 @@ class AddressRepositoryDemo implements AddressRepository {
   Future<void> delete(String id) async {
     final (p, mobile) = await _slot();
     final all = _read(p, mobile)..removeWhere((a) => a.id == id);
-    final needsDefault = all.isNotEmpty && !all.any((a) => a.isDefault);
-    await _write(p, mobile, [
-      for (final (i, a) in all.indexed)
-        i == 0 && needsDefault ? _from(a.id, _input(a), true) : a,
-    ]);
+    // Like the backend: deleting the default leaves none until the customer picks one.
+    await _write(p, mobile, all);
   }
 
   @override
@@ -122,6 +119,9 @@ class AddressRepositoryDemo implements AddressRepository {
     String? name,
     String? city,
   }) async {
+    if (city != null && city.trim().isNotEmpty && !isServiceableCity(city)) {
+      return null;
+    }
     final n = (name ?? '').trim().toLowerCase();
     for (final a in _areas) {
       if (a.toLowerCase() == n) {

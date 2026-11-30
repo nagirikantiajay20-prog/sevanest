@@ -60,6 +60,7 @@ Future<void> addAddressWithoutPhoto(WidgetTester t) async {
   await t.pumpAndSettle();
   await enter('address_line1_field', 'Flat 7B');
   await enter('address_line2_field', 'Lake View Apartments');
+  await enter('address_city_field', 'Hyderabad');
   await t.ensureVisible(k('address_area_field'));
   await t.tap(k('address_area_field'));
   await t.pumpAndSettle();

@@ -13,6 +13,10 @@ abstract final class Routes {
   static const favourites = '/favourites';
   static const account = '/account';
 
+  // Tab screens opened from Account: pushed on top of it, so Back returns there.
+  static const accountBookings = '/account/bookings';
+  static const accountShortlist = '/account/shortlist';
+
   // Addresses
   static const addresses = '/addresses';
   static const addressNew = '/addresses/new';

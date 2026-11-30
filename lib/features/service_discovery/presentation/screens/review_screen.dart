@@ -7,6 +7,7 @@ import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/core/widgets/sn_photo.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/draft_validation.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/discover_navigation.dart';
@@ -30,9 +31,14 @@ class ReviewScreen extends ConsumerStatefulWidget {
 
 class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   bool _searching = false;
-  late final _note = TextEditingController(
-    text: ref.read(requirementNoteProvider),
-  );
+  final _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Not a `late` initializer: "Others" never builds the field, and dispose cannot use ref.
+    _note.text = ref.read(requirementNoteProvider);
+  }
 
   @override
   void dispose() {
@@ -97,6 +103,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 ? null
                 : AppPhotos.forService('${category.id} ${category.name}'),
           ),
+          if (d.serviceId == otherServiceId && d.description != null)
+            (
+              field: 'description',
+              step: DiscoverStep.service,
+              label: l10n.reviewRowDescription,
+              value: d.description!.trim(),
+              icon: Icons.notes_rounded,
+              photo: null,
+            ),
           if (d.engagement != null)
             (
               field: 'engagement',
@@ -211,80 +226,86 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          DiscoverRise(
-            delayMs: 550,
-            child: DiscoverGlass(
-              radius: 24,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        text: l10n.reviewNoteLabel.toUpperCase(),
-                        children: [
-                          TextSpan(
-                            text: ' ${l10n.reviewNoteOptional}',
-                            style: const TextStyle(
-                              letterSpacing: 0,
-                              fontWeight: FontWeight.w600,
+          // "Others" already sends its description as the booking's one free-text field.
+          if (d.serviceId != otherServiceId) ...[
+            const SizedBox(height: 14),
+            DiscoverRise(
+              delayMs: 550,
+              child: DiscoverGlass(
+                radius: 24,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          text: l10n.reviewNoteLabel.toUpperCase(),
+                          children: [
+                            TextSpan(
+                              text: ' ${l10n.reviewNoteOptional}',
+                              style: const TextStyle(
+                                letterSpacing: 0,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: _labelStyle,
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        key: const Key('discover_review_note'),
+                        controller: _note,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 300,
+                        textInputAction: TextInputAction.newline,
+                        keyboardType: TextInputType.multiline,
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (v) => ref
+                            .read(requirementNoteProvider.notifier)
+                            .set(v.trim()),
+                        style: AppText.body.copyWith(
+                          fontSize: 15,
+                          height: 1.4,
+                          color: dsNavy,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: l10n.reviewNoteHint,
+                          hintStyle: AppText.body.copyWith(
+                            fontSize: 15,
+                            color: dsMuted.withValues(alpha: 0.8),
+                          ),
+                          counterText: '',
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.surface.withValues(alpha: 0.8),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: dsNavy.withValues(alpha: 0.18),
                             ),
                           ),
-                        ],
-                      ),
-                      style: _labelStyle,
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      key: const Key('discover_review_note'),
-                      controller: _note,
-                      minLines: 2,
-                      maxLines: 4,
-                      maxLength: 300,
-                      textInputAction: TextInputAction.newline,
-                      keyboardType: TextInputType.multiline,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (v) => ref
-                          .read(requirementNoteProvider.notifier)
-                          .set(v.trim()),
-                      style: AppText.body.copyWith(
-                        fontSize: 15,
-                        height: 1.4,
-                        color: dsNavy,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: l10n.reviewNoteHint,
-                        hintStyle: AppText.body.copyWith(
-                          fontSize: 15,
-                          color: dsMuted.withValues(alpha: 0.8),
-                        ),
-                        counterText: '',
-                        isDense: true,
-                        filled: true,
-                        fillColor: AppColors.surface.withValues(alpha: 0.8),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(
-                            color: dsNavy.withValues(alpha: 0.18),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: dsNavy,
+                              width: 2,
+                            ),
                           ),
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: dsNavy, width: 2),
-                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 14),
           DiscoverRise(
             delayMs: 600,

@@ -19,7 +19,10 @@ import 'package:sevanest_customer/shared/models/paged_state.dart';
 
 /// `/favourites` tab (module 06, screen 6.1): the customer's shortlist.
 class FavouritesScreen extends ConsumerStatefulWidget {
-  const FavouritesScreen({super.key});
+  const FavouritesScreen({this.pushed = false, super.key});
+
+  /// Opened on top of another screen (Account), so it shows a Back button.
+  final bool pushed;
 
   @override
   ConsumerState<FavouritesScreen> createState() => _FavouritesScreenState();
@@ -100,6 +103,8 @@ class _FavouritesScreenState extends ConsumerState<FavouritesScreen> {
     return FindGlassPage(
       title: l10n.favsTitle,
       subtitle: l10n.favsSubtitle,
+      backLabel: l10n.back,
+      onBack: widget.pushed ? () => context.pop() : null,
       body: AsyncValueView<PagedState<FavouriteEntry>>(
         value: list,
         onRetry: notifier.refresh,

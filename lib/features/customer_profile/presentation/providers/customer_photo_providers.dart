@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
+import 'package:sevanest_customer/core/storage/account_data_cleaner.dart';
 import 'package:sevanest_customer/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/data/customer_photo_repository_demo.dart';
 import 'package:sevanest_customer/features/customer_profile/data/customer_photo_repository_remote.dart';
@@ -27,9 +28,23 @@ class ProfilePhotoNotifier extends AsyncNotifier<ProfilePhoto?> {
 
   /// Throws the [AppFailure] when the upload fails, so the screen can say why.
   Future<void> upload(PickedPhoto photo) async {
+    final prevUrl = state.asData?.value?.url;
     await ref.read(customerPhotoRepositoryProvider).upload(photo);
+    if (prevUrl != null && prevUrl.isNotEmpty) {
+      clearImageMemoryCache();
+    }
     // The backend link is short-lived: show the bytes we just sent.
     state = AsyncData(ProfilePhoto(bytes: photo.bytes));
+  }
+
+  /// Removes the profile photo on the server/local demo store and clears any cached network image.
+  Future<void> remove() async {
+    final prevUrl = state.asData?.value?.url;
+    await ref.read(customerPhotoRepositoryProvider).remove();
+    if (prevUrl != null && prevUrl.isNotEmpty) {
+      clearImageMemoryCache();
+    }
+    state = const AsyncData(null);
   }
 }
 

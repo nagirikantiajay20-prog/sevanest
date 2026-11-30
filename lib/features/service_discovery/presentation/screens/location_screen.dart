@@ -4,17 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/services/location_service.dart';
-import 'package:sevanest_customer/core/widgets/sn_photo.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
 import 'package:sevanest_customer/features/addresses/presentation/screens/address_form_screen.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show authSerif;
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
-import 'package:sevanest_customer/features/service_discovery/presentation/widgets/choices_ticket.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_scaffold.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/location_widgets.dart';
@@ -81,6 +77,8 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
               ? found
               : AddressInput(
                   line: found.line,
+                  line2: found.line2,
+                  state: found.state,
                   area: area.name,
                   city: area.city ?? found.city,
                   pincode: found.pincode,
@@ -101,19 +99,9 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
               areas.isEmpty ||
               areas.any((s) => s.name.toLowerCase() == a.area.toLowerCase()));
 
-  Future<void> _changeService() async {
-    await context.push<Object?>('${Routes.discoverCategory}?edit=true');
-    if (!mounted) return;
-    // A different service drops the engagement: pick it again before continuing.
-    if (ref.read(requirementDraftProvider).engagement == null) {
-      await context.push<Object?>('${Routes.discoverEngagement}?edit=true');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final category = ref.watch(selectedCategoryProvider);
     final draft = ref.watch(requirementDraftProvider);
     final addresses = ref.watch(addressesProvider);
     final list = addresses.value;
@@ -178,10 +166,6 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       );
     }
 
-    final engagement = draft.engagement == null
-        ? null
-        : engagementLabels(l10n, draft.engagement!);
-
     return DiscoverScaffold(
       step: 3,
       title: l10n.locationTitle,
@@ -200,41 +184,8 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       body: ListView(
         padding: const EdgeInsets.only(top: 18, bottom: 24),
         children: [
-          if (category != null || engagement != null)
-            DiscoverRise(
-              delayMs: 0,
-              child: ChoicesTicket(
-                cells: [
-                  if (category != null)
-                    TicketCell(
-                      caption: l10n.reviewRowService,
-                      name: category.name,
-                      photo: AppPhotos.forService(
-                        '${category.id} ${category.name}',
-                      ),
-                      icon: category.icon,
-                      semanticLabel: '${l10n.discoverChange}: ${category.name}',
-                      changeKey: const Key('discover_change_service'),
-                      onChange: _changeService,
-                    ),
-                  if (engagement != null)
-                    TicketCell(
-                      caption: l10n.discoverTypeCaption,
-                      name: engagement.name,
-                      icon: engagement.icon,
-                      semanticLabel:
-                          '${l10n.discoverChange}: ${engagement.name}',
-                      changeKey: const Key('discover_change_engagement'),
-                      onChange: () => context.push<Object?>(
-                        '${Routes.discoverEngagement}?edit=true',
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 14),
           DiscoverRise(
-            delayMs: 80,
+            delayMs: 0,
             child: StepHeading(
               heading: l10n.locationHeading,
               sub: l10n.locationSub,

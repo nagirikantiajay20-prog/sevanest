@@ -19,8 +19,24 @@ String failureMessage(AppLocalizations l10n, Object error) {
 
 String? _known(AppLocalizations l10n, Object error) {
   if (isNotServiceable(error)) return l10n.locationNotServed;
+  if (error is ValidationFailure) {
+    switch (error.code) {
+      case 'REPLACEMENT_NOT_ELIGIBLE':
+        return l10n.wcErrNotEligible;
+      case 'REPLACEMENT_REASON_DISABLED':
+        return l10n.wcErrReasonDisabled;
+      case 'IDEMPOTENCY_KEY_REUSED':
+        return l10n.wcErrKeyReused;
+      case 'PAYLOAD_TOO_LARGE':
+        return l10n.profilePhotoTooBig;
+      case 'PHOTO_DELETE_NOT_SUPPORTED':
+        return l10n.profilePhotoDeleteUnsupported;
+    }
+  }
   if (error is ConflictFailure) {
     switch (error.code) {
+      case 'IDEMPOTENCY_IN_PROGRESS':
+        return l10n.wcErrInProgress;
       case 'DUPLICATE_BOOKING':
         return l10n.errorDuplicateBooking;
       case 'WORKER_UNAVAILABLE':
@@ -47,12 +63,95 @@ final _technical = RegExp(
   caseSensitive: false,
 );
 
+bool _isGenericValidationWrapper(String m) {
+  final n = m.trim().toLowerCase();
+  return n == 'request validation failed' || n == 'validation failed';
+}
+
 /// True when a backend message is short, plain text that is safe to show a customer.
 bool isCustomerSafe(String? m) =>
     m != null &&
     m.trim().contains(' ') && // a sentence, not a bare code like ERR_STATE
     m.length <= 200 &&
+    !_isGenericValidationWrapper(m) &&
     !_technical.hasMatch(m);
+
+/// Maps a raw backend validation message for an address/profile field into clear customer text.
+String mapBackendFieldMessage(AppLocalizations l10n, String field, String raw) {
+  final lower = raw.trim().toLowerCase();
+  final emptyHint =
+      lower.contains('should not be empty') ||
+      lower.contains('must not be empty') ||
+      lower.contains('is required') ||
+      lower == 'required';
+  if (emptyHint) {
+    switch (field) {
+      case 'city':
+        return l10n.addressErrCityEmpty;
+      case 'area':
+        return l10n.addressErrAreaEmpty;
+      case 'line':
+        return l10n.addressErrHouseEmpty;
+      case 'line2':
+        return l10n.addressErrStreetEmpty;
+      case 'pincode':
+        return l10n.addressErrPincodeEmpty;
+      case 'email':
+        return l10n.emailRequired;
+    }
+  }
+  if (field == 'pincode' &&
+      (lower.contains('pincode') ||
+          lower.contains('match') ||
+          lower.contains('digit') ||
+          lower.contains('length') ||
+          lower.contains('invalid'))) {
+    return l10n.pincodeInvalid;
+  }
+  if (field == 'city' &&
+      (lower.contains('longer than') || lower.contains('shorter than'))) {
+    return l10n.addressErrCityEmpty;
+  }
+  if (field == 'area' &&
+      (lower.contains('longer than') || lower.contains('shorter than'))) {
+    return l10n.addressErrAreaEmpty;
+  }
+  if (isCustomerSafe(raw)) return raw.trim();
+  switch (field) {
+    case 'city':
+      return l10n.addressErrCityEmpty;
+    case 'area':
+      return l10n.addressErrAreaEmpty;
+    case 'line':
+      return l10n.addressErrHouseEmpty;
+    case 'line2':
+      return l10n.addressErrStreetEmpty;
+    case 'pincode':
+      return l10n.pincodeInvalid;
+    case 'email':
+      return l10n.emailInvalid;
+    case 'name':
+      return l10n.nameInvalid;
+    default:
+      return l10n.addressErrCheckFields;
+  }
+}
+
+/// Customer-friendly error text for address and profile submission flows.
+String addressSubmissionFailureMessage(AppLocalizations l10n, Object error) {
+  if (isNotServiceable(error)) return l10n.locationNotServed;
+  if (error is NetworkFailure) return l10n.addressErrNetwork;
+  if (error is ServerFailure) return l10n.addressErrGeneric;
+  if (error is ValidationFailure) {
+    if (error.fieldErrors.isNotEmpty) {
+      final first = error.fieldErrors.entries.first;
+      return mapBackendFieldMessage(l10n, first.key, first.value);
+    }
+    if (isCustomerSafe(error.message)) return error.message!;
+    return l10n.addressErrCheckFields;
+  }
+  return failureMessage(l10n, error);
+}
 
 /// Like [failureMessage] but never shows text the server wrote (support, safety and notification
 /// screens map the codes they know themselves and fall back to this).

@@ -189,7 +189,7 @@ void main() {
       },
     );
 
-    testWidgets('search-first: empty, focused, filters, no result, cleared', (
+    testWidgets('search-first: lists all, focused, filters, no result', (
       t,
     ) async {
       await launch(t);
@@ -197,7 +197,8 @@ void main() {
       await t.pumpAndSettle();
       const field = Key('discover_search_field');
       const cook = Key('discover_category_tile_cook');
-      expect(find.byKey(cook), findsNothing);
+      const driver = Key('discover_category_tile_driver');
+      expect(find.byKey(cook), findsOneWidget);
       expect(
         t.widget<TextField>(find.byKey(field)).focusNode!.hasFocus,
         isTrue,
@@ -205,10 +206,11 @@ void main() {
 
       await t.enterText(find.byKey(field), 'cook');
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(cook), findsNothing); // still inside the debounce
+      expect(find.byKey(driver), findsOneWidget); // still inside the debounce
       await t.pump(const Duration(milliseconds: 300));
       await t.pumpAndSettle();
       expect(find.byKey(cook), findsOneWidget);
+      expect(find.byKey(driver), findsNothing);
 
       await t.enterText(find.byKey(field), 'xyz');
       await t.pump(const Duration(milliseconds: 400));
@@ -218,9 +220,9 @@ void main() {
         findsOneWidget,
       );
 
-      await t.enterText(find.byKey(field), '');
-      await t.pump();
-      expect(find.byKey(cook), findsNothing);
+      await t.enterText(find.byKey(field), '   ');
+      await t.pumpAndSettle();
+      expect(find.byKey(cook), findsOneWidget);
       expect(find.byKey(const Key('discover_no_result')), findsNothing);
     });
 
@@ -387,25 +389,24 @@ void main() {
       expect(nextEnabled(t), isFalse);
     });
 
-    testWidgets('DISC-03 changing the service clears the engagement', (
+    testWidgets('DISC-03 changing the service via Back clears the engagement', (
       t,
     ) async {
       await launch(t);
       await toEngagement(t);
+      expect(find.byKey(const Key('discover_change_service')), findsNothing);
       await tapKey(t, 'discover_engagement_partTime');
-      await t.drag(find.byType(ListView), const Offset(0, 600));
-      await t.pumpAndSettle();
-      await tapKey(t, 'discover_change_service');
+      await tapKey(t, 'app_back_btn');
       expect(where(t), '/discover/category');
       await tapKey(t, 'discover_category_tile_maid');
       expect(container.read(requirementDraftProvider).engagement, isNull);
-      await tapKey(
-        t,
-        'discover_next_btn',
-      ); // edit mode: returns instead of pushing
+      await tapKey(t, 'discover_next_btn');
       expect(where(t), '/discover/engagement');
-      expect(find.text('Cook'), findsNothing);
-      expect(find.text('Maid'), findsOneWidget);
+      expect(nextEnabled(t), isFalse);
+      expect(
+        find.byKey(const Key('discover_engagement_partTime')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('DISC-06 back keeps the choice', (t) async {
@@ -581,7 +582,9 @@ void main() {
           ..result = const LocationResult(
             LocationOutcome.found,
             AddressInput(
-              line: '',
+              line: 'Flat 101',
+              line2: 'Botanical Garden Rd',
+              state: 'Telangana',
               area: 'Kondapur',
               city: 'Hyderabad',
               pincode: '500084',
@@ -596,7 +599,13 @@ void main() {
           find.byKey(const Key('address_sheet_close_btn')),
           findsOneWidget,
         );
+        expect(find.widgetWithText(TextField, 'Flat 101'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextField, 'Botanical Garden Rd'),
+          findsOneWidget,
+        );
         expect(find.widgetWithText(TextField, 'Kondapur'), findsOneWidget);
+        expect(find.widgetWithText(TextField, 'Telangana'), findsOneWidget);
         expect(find.widgetWithText(TextField, '500084'), findsOneWidget);
       },
     );
@@ -617,17 +626,26 @@ void main() {
       expect(where(t), '/discover/location');
     });
 
-    testWidgets('Change engagement opens edit mode and Continue returns', (
-      t,
-    ) async {
-      await launch(t);
-      await toLocation(t);
-      await tapKey(t, 'discover_change_engagement');
-      expect(where(t), '/discover/engagement');
-      await tapKey(t, 'discover_engagement_daily');
-      await tapKey(t, 'discover_next_btn');
-      expect(where(t), '/discover/location');
-      expect(find.text('Daily'), findsOneWidget);
-    });
+    testWidgets(
+      'Back from Location lets customer change engagement and Continue preserves draft',
+      (t) async {
+        await launch(t);
+        await toLocation(t);
+        expect(find.byKey(const Key('discover_change_service')), findsNothing);
+        expect(
+          find.byKey(const Key('discover_change_engagement')),
+          findsNothing,
+        );
+        await tapKey(t, 'app_back_btn');
+        expect(where(t), '/discover/engagement');
+        await tapKey(t, 'discover_engagement_daily');
+        await tapKey(t, 'discover_next_btn');
+        expect(where(t), '/discover/location');
+        expect(
+          container.read(requirementDraftProvider).engagement,
+          EngagementType.daily,
+        );
+      },
+    );
   });
 }

@@ -450,15 +450,50 @@ class AddressAreaList extends StatelessWidget {
   }
 }
 
-/// Quick label pills (Home, Parents' home, Office) under the label field.
+/// Preset address label choices; `other` reveals the custom label input.
+enum AddressLabelChoice { home, parents, office, other }
+
+({AddressLabelChoice? choice, String custom}) parseAddressLabelChoice(
+  String? raw,
+) {
+  final t = raw?.trim() ?? '';
+  if (t.isEmpty) return (choice: null, custom: '');
+  switch (t.toLowerCase()) {
+    case 'home':
+      return (choice: AddressLabelChoice.home, custom: '');
+    case "parent's home":
+    case "parents' home": // saved before the preset was renamed
+      return (choice: AddressLabelChoice.parents, custom: '');
+    case 'office':
+      return (choice: AddressLabelChoice.office, custom: '');
+    case 'other':
+      return (choice: AddressLabelChoice.other, custom: '');
+    default:
+      return (choice: AddressLabelChoice.other, custom: t);
+  }
+}
+
+String labelForChoice(
+  AppLocalizations l10n,
+  AddressLabelChoice choice, [
+  String custom = '',
+]) => switch (choice) {
+  AddressLabelChoice.home => l10n.addressLabelHome,
+  AddressLabelChoice.parents => l10n.addressLabelParents,
+  AddressLabelChoice.office => l10n.addressLabelOffice,
+  AddressLabelChoice.other =>
+    custom.trim().isEmpty ? l10n.addressLabelOther : custom.trim(),
+};
+
+/// Selectable label pills (Home, Parent's Home, Office, Other).
 class AddressLabelChips extends StatelessWidget {
   const AddressLabelChips({
-    required this.current,
+    required this.selected,
     required this.onPick,
     super.key,
   });
-  final String current;
-  final ValueChanged<String>? onPick;
+  final AddressLabelChoice? selected;
+  final ValueChanged<AddressLabelChoice>? onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -467,17 +502,18 @@ class AddressLabelChips extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final t in [
-          l10n.addressLabelHome,
-          l10n.addressLabelParents,
-          l10n.addressLabelOffice,
+        for (final entry in [
+          (AddressLabelChoice.home, l10n.addressLabelHome),
+          (AddressLabelChoice.parents, l10n.addressLabelParents),
+          (AddressLabelChoice.office, l10n.addressLabelOffice),
+          (AddressLabelChoice.other, l10n.addressLabelOther),
         ])
-          _chip(t, current.trim().toLowerCase() == t.toLowerCase()),
+          _chip(entry.$1, entry.$2, selected == entry.$1),
       ],
     );
   }
 
-  Widget _chip(String t, bool on) => ChoiceChip(
+  Widget _chip(AddressLabelChoice choice, String t, bool on) => ChoiceChip(
     key: Key('address_label_chip_$t'),
     label: Text(t),
     selected: on,
@@ -494,6 +530,6 @@ class AddressLabelChips extends StatelessWidget {
       side: BorderSide(color: on ? AppColors.teal : _slate300, width: 1.5),
     ),
     materialTapTargetSize: MaterialTapTargetSize.padded,
-    onSelected: onPick == null ? null : (_) => onPick!(t),
+    onSelected: onPick == null ? null : (_) => onPick!(choice),
   );
 }

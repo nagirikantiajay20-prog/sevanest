@@ -82,7 +82,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
   );
   final _addressKey = GlobalKey();
   Offset _burstOrigin = Offset.zero;
-  String _language = 'en';
+  final String _language = 'en';
   bool _nameTouched = false;
   bool _emailTouched = false;
 
@@ -160,6 +160,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
       _saving = true;
       _addressFailure = null;
     });
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     // Profile first (the address belongs to it); a retry after an address failure skips this.
     if (!_profileSaved) {
       final saved = await ref
@@ -170,10 +172,26 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
             email: _email.text,
             preferredLanguage: _language,
           );
-      final exists = ref.read(profileFormProvider).failure is ConflictFailure;
+      final formFailure = ref.read(profileFormProvider).failure;
+      final exists = formFailure is ConflictFailure;
       // 409: a profile already exists for this account (e.g. created on another device).
       if (saved == null && !exists) {
-        if (mounted) setState(() => _saving = false);
+        if (mounted) {
+          setState(() => _saving = false);
+          if (formFailure != null) {
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 104),
+                  content: Text(
+                    addressSubmissionFailureMessage(l10n, formFailure),
+                  ),
+                ),
+              );
+          }
+        }
         return;
       }
       _profileSaved = true;
@@ -190,6 +208,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
           _saving = false;
           _addressFailure = f;
         });
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 104),
+              content: Text(addressSubmissionFailureMessage(l10n, f)),
+            ),
+          );
       }
       return;
     }
@@ -210,6 +237,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     if (photo != null) {
       try {
         await ref.read(customerPhotoRepositoryProvider).upload(photo);
+        ref.invalidate(profilePhotoProvider);
       } on AppFailure {
         // ignored on purpose
       }
@@ -234,24 +262,28 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     final emailOk = isValidEmail(_email.text);
     final nameError = _nameTouched && !nameOk
         ? l10n.nameInvalid
-        : fieldErrors['name'];
+        : fieldErrors['name'] == null
+        ? null
+        : mapBackendFieldMessage(l10n, 'name', fieldErrors['name']!);
     final emailError = _emailTouched && !emailOk
         ? (_email.text.trim().isEmpty ? l10n.emailRequired : l10n.emailInvalid)
-        : fieldErrors['email'];
+        : fieldErrors['email'] == null
+        ? null
+        : mapBackendFieldMessage(l10n, 'email', fieldErrors['email']!);
     final busy = form.busy || _saving;
     final addressFailure = _addressFailure;
     final generalError = addressFailure != null
-        ? failureMessage(l10n, addressFailure)
+        ? addressSubmissionFailureMessage(l10n, addressFailure)
         : failure != null &&
               !(failure is ValidationFailure && fieldErrors.isNotEmpty) &&
               failure is! ConflictFailure
-        ? failureMessage(l10n, failure)
+        ? addressSubmissionFailureMessage(l10n, failure)
         : null;
     final filledEmail = _email.text.trim().isNotEmpty && emailOk;
     final percent = profileProgress(
-      nameOk: nameOk,
-      emailOk: filledEmail,
-      hasAddress: _address != null,
+      name: _name.text,
+      email: _email.text,
+      address: _address,
       hasPhoto: _photo != null,
     );
     final hint = !nameOk
@@ -260,6 +292,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
         ? l10n.profileHintEmail
         : _address == null
         ? l10n.profileHintAddress
+        : _photo == null
+        ? l10n.profileHintPhoto
         : l10n.profileHintDone;
 
     return PopScope(
@@ -319,19 +353,44 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                                   ],
                                 ),
                               ),
-                              _AvatarIn(
-                                clock: _clock,
-                                child: ProfileAvatarHalo(
-                                  clock: _clock,
-                                  child: ProfilePhotoAvatar(
-                                    radius: 50,
-                                    initials: profileInitials(_name.text),
-                                    localBytes: _photo?.bytes,
-                                    onPicked: (p) {
-                                      if (!busy) setState(() => _photo = p);
-                                    },
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _AvatarIn(
+                                    clock: _clock,
+                                    child: ProfileAvatarHalo(
+                                      clock: _clock,
+                                      child: ProfilePhotoAvatar(
+                                        radius: 50,
+                                        initials: profileInitials(_name.text),
+                                        localBytes: _photo?.bytes,
+                                        onPicked: (p) {
+                                          if (!busy) setState(() => _photo = p);
+                                        },
+                                        onRemoved: () {
+                                          if (!busy) {
+                                            setState(() => _photo = null);
+                                          }
+                                        },
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(height: 6),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 122,
+                                    ),
+                                    child: Text(
+                                      l10n.profilePhotoMaxSizeHint,
+                                      key: const Key('profile_photo_size_hint'),
+                                      textAlign: TextAlign.center,
+                                      style: AppText.meta.copyWith(
+                                        fontSize: 11.5,
+                                        color: AppColors.slate700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -493,16 +552,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                 Rise(
                   clock: _clock,
                   start: 750,
-                  child: LanguageChips(
-                    threeColumns: true,
-                    selected: _language,
-                    onSelected: busy
-                        ? null
-                        : (c) => setState(() => _language = c),
-                  ),
+                  child: LanguageChips(selected: _language, onSelected: null),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(l10n.chooseLanguageHint, style: AppText.body),
                 const SizedBox(height: AppSpacing.lg),
                 Rise(
                   clock: _clock,
@@ -561,15 +612,6 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                     loadingLabel: l10n.saving,
                     loading: busy,
                     onPressed: nameOk && !busy ? _submit : null,
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    l10n.ageConfirm,
-                    textAlign: TextAlign.center,
-                    style: AppText.body.copyWith(
-                      fontSize: 12.5,
-                      color: AppColors.slate700,
-                    ),
                   ),
                 ],
               ),

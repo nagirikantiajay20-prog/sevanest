@@ -1,14 +1,22 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
+import 'package:sevanest_customer/core/errors/app_failure.dart';
+import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/async_value_view.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show authSerif;
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/favourites/presentation/providers/favourites_providers.dart';
 import 'package:sevanest_customer/features/favourites/presentation/widgets/favourite_button.dart';
+import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
@@ -35,6 +43,43 @@ class ResultsScreen extends ConsumerStatefulWidget {
 
 class _ResultsScreenState extends ConsumerState<ResultsScreen> {
   final _scroll = ScrollController();
+  bool _requesting = false;
+
+  /// One key per visit and requirement: a retry after a lost answer cannot create two bookings.
+  final _visit = DateTime.now().microsecondsSinceEpoch;
+
+  Future<void> _requestStaff() async {
+    if (_requesting) return;
+    setState(() => _requesting = true);
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final draft = ref.read(requirementDraftProvider);
+    try {
+      final booking = await ref.read(staffMatchProvider)(
+        'match-$_visit-${jsonEncode(draft.toJson()).hashCode}',
+      );
+      if (!mounted) return;
+      ref.invalidate(bookingListProvider);
+      final notifier = ref.read(requirementDraftProvider.notifier);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.resultsStaffRequestSent)));
+      router.go(Routes.bookings);
+      unawaited(
+        router.push<Object?>(
+          Routes.path(Routes.bookingDetail, {'id': booking.id}),
+        ),
+      );
+      notifier.reset(); // sent: nothing left to resume or send twice
+    } on AppFailure catch (f) {
+      if (!mounted) return;
+      setState(() => _requesting = false);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, f))));
+    }
+  }
 
   @override
   void initState() {
@@ -153,6 +198,13 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                 child: const _SkeletonCards(),
               ),
               empty: _Empty(
+                // Staff matching is offered for "Others" only, and only when the search says so.
+                onRequestStaff:
+                    draft.serviceId == otherServiceId &&
+                        notifier.canRequestAdminMatching
+                    ? _requestStaff
+                    : null,
+                requesting: _requesting,
                 onEdit: _editRequirement,
                 onRetry: notifier.refresh,
               ),
@@ -558,7 +610,14 @@ class _SkeletonCards extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.onEdit, required this.onRetry});
+  const _Empty({
+    required this.onEdit,
+    required this.onRetry,
+    required this.requesting,
+    this.onRequestStaff,
+  });
+  final VoidCallback? onRequestStaff;
+  final bool requesting;
   final VoidCallback onEdit;
   final VoidCallback onRetry;
 
@@ -600,7 +659,9 @@ class _Empty extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    l10n.resultsEmptyBody,
+                    onRequestStaff == null
+                        ? l10n.resultsEmptyBody
+                        : l10n.resultsStaffRequestBody,
                     textAlign: TextAlign.center,
                     style: AppText.body.copyWith(
                       fontSize: 15,
@@ -609,6 +670,25 @@ class _Empty extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  if (onRequestStaff != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      height: 54,
+                      child: FilledButton(
+                        key: const Key('results_request_staff_btn'),
+                        onPressed: requesting ? null : onRequestStaff,
+                        child: requesting
+                            ? const SizedBox.square(
+                                dimension: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(l10n.resultsStaffRequestCta),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   SizedBox(
                     width: double.infinity,
                     height: 54,

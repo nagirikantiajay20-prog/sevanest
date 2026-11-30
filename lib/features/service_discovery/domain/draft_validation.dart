@@ -1,4 +1,5 @@
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/requirement_draft.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 
@@ -6,6 +7,7 @@ enum DiscoverStep { service, engagement, location, timing, startDate, budget }
 
 enum DraftGapReason {
   noService,
+  noDescription,
   noEngagement,
   noAddress,
   timingIncomplete,
@@ -30,6 +32,10 @@ DraftGap? firstIncompleteStep(
 }) {
   if (d.serviceId == null) {
     return const DraftGap(DiscoverStep.service, DraftGapReason.noService);
+  }
+  if (d.serviceId == otherServiceId &&
+      !isValidServiceDescription(d.description)) {
+    return const DraftGap(DiscoverStep.service, DraftGapReason.noDescription);
   }
   if (d.engagement == null) {
     return const DraftGap(DiscoverStep.engagement, DraftGapReason.noEngagement);

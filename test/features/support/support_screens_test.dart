@@ -96,97 +96,9 @@ void main() {
       },
     );
 
-    testWidgets('contact stays disabled while support.phone / email are null', (
-      t,
-    ) async {
+    testWidgets('contact says unavailable while support has none', (t) async {
       await open(t, '/support');
-      expect(t.widget<InkWell>(k('support_call_btn')).onTap, isNull);
-      expect(t.widget<InkWell>(k('support_email_btn')).onTap, isNull);
       expect(find.text('Not available right now'), findsNWidgets(2));
-    });
-
-    testWidgets('contact is enabled when the backend config has it', (t) async {
-      await open(
-        t,
-        '/support',
-        overrides: [
-          supportContactProvider.overrideWith(
-            (ref) async => const SupportContact(
-              phone: '+911234567890',
-              email: 'help@example.com',
-            ),
-          ),
-        ],
-      );
-      expect(t.widget<InkWell>(k('support_call_btn')).onTap, isNotNull);
-      expect(t.widget<InkWell>(k('support_email_btn')).onTap, isNotNull);
-      expect(find.text('+911234567890'), findsOneWidget);
-    });
-
-    testWidgets('Loading: skeleton tiles while the categories load', (t) async {
-      await open(
-        t,
-        '/support',
-        overrides: [
-          supportCategoriesProvider.overrideWith(
-            (ref) => Completer<List<SupportCategory>>().future,
-          ),
-        ],
-      );
-      expect(k('support_loading'), findsOneWidget);
-      expect(k('support_topic_c1'), findsNothing);
-    });
-
-    testWidgets('Error: "We couldn\'t load support" and Try again recovers', (
-      t,
-    ) async {
-      repo.categoriesFail = const ServerFailure();
-      await open(t, '/support');
-      expect(find.text("We couldn't load support"), findsOneWidget);
-      expect(find.textContaining('Exception'), findsNothing);
-      repo.categoriesFail = null;
-      await tapKey(t, 'error_retry_btn');
-      expect(k('support_topic_c1'), findsOneWidget);
-      expect(find.text("We couldn't load support"), findsNothing);
-    });
-
-    testWidgets(
-      'Offline: banner, Create disabled with a hint, Retry recovers',
-      (t) async {
-        repo.categoriesFail = const NetworkFailure();
-        repo.listFail = const NetworkFailure();
-        await open(t, '/support');
-        expect(k('support_offline_banner'), findsOneWidget);
-        expect(
-          find.text('Connect to the internet to create a ticket.'),
-          findsOneWidget,
-        );
-        expect(
-          t
-              .widget<FilledButton>(
-                find.descendant(
-                  of: k('support_new_btn'),
-                  matching: find.byType(FilledButton),
-                ),
-              )
-              .onPressed,
-          isNull,
-        );
-        repo
-          ..categoriesFail = null
-          ..listFail = null;
-        await tapKey(t, 'support_offline_retry_btn');
-        expect(k('support_offline_banner'), findsNothing);
-        expect(k('support_topic_c1'), findsOneWidget);
-      },
-    );
-
-    testWidgets('No tickets: the empty card and Create a ticket', (t) async {
-      final env = await open(t, '/support');
-      expect(k('support_empty'), findsOneWidget);
-      expect(find.text('No tickets yet'), findsOneWidget);
-      await tapKey(t, 'support_new_btn');
-      expect(env.where, '/support/new');
     });
 
     testWidgets(

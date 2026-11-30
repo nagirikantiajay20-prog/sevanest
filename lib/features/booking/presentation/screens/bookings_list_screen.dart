@@ -21,7 +21,10 @@ import 'package:sevanest_customer/shared/models/paged_state.dart';
 
 /// `/bookings` tab (module 08, screen 8.2): Current | Past.
 class BookingsListScreen extends ConsumerStatefulWidget {
-  const BookingsListScreen({super.key});
+  const BookingsListScreen({this.pushed = false, super.key});
+
+  /// Opened on top of another screen (Account), so it shows a Back button.
+  final bool pushed;
 
   @override
   ConsumerState<BookingsListScreen> createState() => _State();
@@ -58,6 +61,8 @@ class _State extends ConsumerState<BookingsListScreen> {
     final notifier = ref.read(bookingListProvider.notifier);
     return FindGlassPage(
       title: l10n.bookingsTitle,
+      backLabel: l10n.back,
+      onBack: widget.pushed ? () => context.pop() : null,
       body: AsyncValueView<PagedState<Booking>>(
         value: ref.watch(bookingListProvider),
         onRetry: notifier.refresh,

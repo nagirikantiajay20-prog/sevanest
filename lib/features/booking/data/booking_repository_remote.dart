@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/network/guarded.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_remote.dart';
@@ -152,6 +153,27 @@ class BookingRepositoryRemote implements BookingRepository {
 
   @override
   Future<Booking> reopenMatching(String id) => _act(id, 'reopen-matching', {});
+
+  @override
+  Future<FindAnotherResult> findAnotherWorker(
+    String id, {
+    required WorkerChangeInput input,
+    required String idempotencyKey,
+  }) async {
+    final res = await guarded(
+      () => _dio.post<dynamic>(
+        _item(id, '/reopen-matching'),
+        options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+        data: {
+          'reasonCode': input.reasonCode,
+          'reason': ?input.reason,
+          'notes': ?input.notes,
+        },
+      ),
+    );
+    return FindAnotherResult.fromJson(res.data) ??
+        (throw const UnknownFailure());
+  }
 
   @override
   Future<Booking> cancel(String id, String reason) =>

@@ -6,6 +6,7 @@ import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart';
+import 'package:sevanest_customer/features/customer_profile/domain/profile_completion.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 const setupGlassGradient = LinearGradient(
@@ -24,18 +25,19 @@ const setupGlassShadow = [
   ),
 ];
 
-/// Share of the profile that is filled in: name 35, valid email 15, language 10, address 30, photo 10.
+/// Profile completion percentage (0–100) across Name, Email, Address, and Profile Photo.
+/// Delegates to [calculateProfileCompletion] so there is a single source of truth.
 int profileProgress({
-  required bool nameOk,
-  required bool emailOk,
-  required bool hasAddress,
-  required bool hasPhoto,
-}) =>
-    (nameOk ? 35 : 0) +
-    (emailOk ? 15 : 0) +
-    10 +
-    (hasAddress ? 30 : 0) +
-    (hasPhoto ? 10 : 0);
+  String? name,
+  String? email,
+  AddressInput? address,
+  bool hasPhoto = false,
+}) => calculateProfileCompletion(
+  name: name,
+  email: email,
+  addressInput: address,
+  hasPhoto: hasPhoto,
+);
 
 /// Frosted pill: progress ring, "Profile N% complete" and the next thing to fill in.
 class ProfileProgressPill extends StatelessWidget {

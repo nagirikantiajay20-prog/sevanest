@@ -6,10 +6,12 @@ import 'package:sevanest_customer/features/support/data/support_repository_mock.
 import 'package:sevanest_customer/features/support/data/support_repository_remote.dart';
 import 'package:sevanest_customer/features/support/domain/support.dart';
 import 'package:sevanest_customer/shared/models/paged_state.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Limits from the Swagger: `CreateTicketDto.description` 4000, `PostMessageDto.body` 2000,
-/// `CreateReportDto.note` 1000. The Swagger has no minimum; the module doc asks for 10 characters,
+/// `CreateReportDto.note` 1000, `CreateTicketDto.subject` 120. The Swagger has no minimum; the module doc asks for 10 characters,
 /// so that is the form's floor (BACKEND_REQUESTS 46). Tests and a future config override these.
+final ticketSubjectMaxProvider = Provider<int>((ref) => 120);
 final ticketDescriptionMaxProvider = Provider<int>((ref) => 4000);
 final ticketDescriptionMinProvider = Provider<int>((ref) => 10);
 final ticketMessageMaxProvider = Provider<int>((ref) => 2000);
@@ -58,6 +60,25 @@ final supportContactProvider = FutureProvider.autoDispose<SupportContact>((
       ? SupportContact(phone: v(s['phone']), email: v(s['email']))
       : const SupportContact();
 });
+
+/// Hands a support contact URI to the phone; false when nothing could open it.
+final openContactProvider = Provider<Future<bool> Function(Uri)>(
+  (ref) => launchUrl,
+);
+
+/// Dialer URI for a configured number, or null when it is not a phone number.
+Uri? supportPhoneUri(String? phone) {
+  final n = phone?.replaceAll(RegExp(r'[\s().-]'), '') ?? '';
+  return RegExp(r'^\+?\d{3,15}$').hasMatch(n)
+      ? Uri(scheme: 'tel', path: n)
+      : null;
+}
+
+/// Mail composer URI for a configured address, or null when it is not one.
+Uri? supportEmailUri(String? email) =>
+    RegExp(r'^[^@\s?&#]+@[^@\s?&#]+$').hasMatch(email ?? '')
+    ? Uri(scheme: 'mailto', path: email)
+    : null;
 
 /// The customer's tickets, newest first.
 class TicketListNotifier extends AsyncNotifier<PagedState<Ticket>> {

@@ -250,9 +250,16 @@ EngagementType? _engagementFromCode(Object? c) => EngagementType.fromCode(c);
 
 /// One page plus the cursor of the next (null = end).
 class WorkerPage {
-  const WorkerPage(this.items, this.nextCursor);
+  const WorkerPage(
+    this.items,
+    this.nextCursor, {
+    this.canRequestAdminMatching = false,
+  });
   final List<WorkerSummary> items;
   final String? nextCursor;
+
+  /// No worker matches: staff can be asked to find one (`POST /bookings` without `workerId`).
+  final bool canRequestAdminMatching;
 }
 
 abstract interface class WorkerSearchRepository {

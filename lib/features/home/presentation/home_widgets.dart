@@ -176,6 +176,52 @@ class OfflineBanner extends StatelessWidget {
   }
 }
 
+/// Informational notice shown on Home when the active address is outside Hyderabad.
+class ServiceAvailabilityBanner extends StatelessWidget {
+  const ServiceAvailabilityBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      container: true,
+      child: Container(
+        key: const Key('home_service_availability_banner'),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.tealMist,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.tealLineStrong),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.teal,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                l10n.homeCityServiceabilityNotice,
+                style: AppText.body.copyWith(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: AppColors.navyDeep,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AddAddressBanner extends StatelessWidget {
   const AddAddressBanner({super.key});
 

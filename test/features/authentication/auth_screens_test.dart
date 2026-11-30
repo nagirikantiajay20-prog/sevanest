@@ -2,12 +2,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/features/authentication/domain/auth_repository.dart';
 import 'package:sevanest_customer/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:sevanest_customer/features/authentication/presentation/screens/login_screen.dart';
 import 'package:sevanest_customer/features/authentication/presentation/screens/splash_screen.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -31,12 +33,18 @@ void main() {
   late FakeAuthRepository repo;
   late InMemorySessionStore store;
 
-  Future<void> launch(WidgetTester t, {bool withSession = false}) async {
+  Future<void> launch(
+    WidgetTester t, {
+    bool withSession = false,
+    List<Override> overrides = const [],
+  }) async {
     useTestPhone(t);
     store = withSession
         ? InMemorySessionStore((access: 'a', refresh: 'r'))
         : InMemorySessionStore();
-    await t.pumpWidget(testRootApp(store: store, repo: repo));
+    await t.pumpWidget(
+      testRootApp(store: store, repo: repo, overrides: overrides),
+    );
     await t.pumpAndSettle();
   }
 
@@ -296,15 +304,117 @@ void main() {
     });
 
     testWidgets(
-      'legal links: no URL defined yet -> friendly message, no crash',
+      'legal and support links stay hidden while unconfigured (no inactive placeholder toasts)',
       (t) async {
         await launch(t);
+        expect(find.byKey(const Key('login_terms_link')), findsNothing);
+        expect(find.byKey(const Key('login_privacy_link')), findsNothing);
+        expect(find.byKey(const Key('login_support_link')), findsNothing);
+        expect(find.text("This link isn't available yet."), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'configured distinct Terms and Privacy links open their separate URLs',
+      (t) async {
+        final opened = <String>[];
+        await launch(
+          t,
+          overrides: [
+            accountConfigProvider.overrideWith(
+              (ref) async => const AccountConfig(
+                termsUrl: 'https://sevanest.example/terms',
+                privacyUrl: 'https://sevanest.example/privacy',
+              ),
+            ),
+            openInAppBrowserProvider.overrideWithValue((url) async {
+              opened.add(url);
+              return true;
+            }),
+          ],
+        );
+        expect(find.byKey(const Key('login_terms_link')), findsOneWidget);
+        expect(find.byKey(const Key('login_privacy_link')), findsOneWidget);
         await t.ensureVisible(find.byKey(const Key('login_terms_link')));
-        await t.pump();
         await t.tap(find.byKey(const Key('login_terms_link')));
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 100));
-        expect(find.text("This link isn't available yet."), findsOneWidget);
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.byKey(const Key('login_privacy_link')));
+        await t.tap(find.byKey(const Key('login_privacy_link')));
+        await t.pumpAndSettle();
+        expect(opened, [
+          'https://sevanest.example/terms',
+          'https://sevanest.example/privacy',
+        ]);
+      },
+    );
+
+    testWidgets(
+      'duplicate legal URLs never wire both links to the same destination',
+      (t) async {
+        await launch(
+          t,
+          overrides: [
+            accountConfigProvider.overrideWith(
+              (ref) async => const AccountConfig(
+                termsUrl: 'https://sevanest.example/legal',
+                privacyUrl: 'https://sevanest.example/legal',
+              ),
+            ),
+          ],
+        );
+        expect(find.byKey(const Key('login_terms_link')), findsOneWidget);
+        expect(find.byKey(const Key('login_privacy_link')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'configured support contact shows Contact support and opens tel/mailto safely',
+      (t) async {
+        final contacted = <Uri>[];
+        await launch(
+          t,
+          overrides: [
+            accountConfigProvider.overrideWith(
+              (ref) async => const AccountConfig(
+                termsUrl: 'https://sevanest.example/terms',
+                privacyUrl: 'https://sevanest.example/privacy',
+                supportPhone: '+919999900001',
+              ),
+            ),
+            openContactUriProvider.overrideWithValue((uri) async {
+              contacted.add(uri);
+              return true;
+            }),
+          ],
+        );
+        await t.ensureVisible(find.byKey(const Key('login_support_link')));
+        await t.tap(find.byKey(const Key('login_support_link')));
+        await t.pumpAndSettle();
+        expect(contacted, [Uri(scheme: 'tel', path: '+919999900001')]);
+      },
+    );
+
+    testWidgets(
+      'configured legal and support links pass 1.3x scale and 44dp tap targets',
+      (t) async {
+        t.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        final handle = t.ensureSemantics();
+        await launch(
+          t,
+          overrides: [
+            accountConfigProvider.overrideWith(
+              (ref) async => const AccountConfig(
+                termsUrl: 'https://sevanest.example/terms',
+                privacyUrl: 'https://sevanest.example/privacy',
+                supportEmail: 'support@sevanest.example',
+              ),
+            ),
+          ],
+        );
+        expect(t.takeException(), isNull);
+        await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+        handle.dispose();
       },
     );
   });

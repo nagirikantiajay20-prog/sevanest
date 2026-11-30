@@ -24,7 +24,7 @@ import 'package:uuid/uuid.dart';
 /// `/support/new?bookingId=|paymentId=|replacementId=|interviewId=` (module doc 12.2, design
 /// screen 28). The backend ticket has a category, a description and an optional booking, so a
 /// payment, a replacement request or an interview is linked through its booking. NOT built, no
-/// backend support: subject, photos, urgent priority (BACKEND_REQUESTS 46).
+/// backend support: photos, urgent priority (BACKEND_REQUESTS 46).
 class NewTicketScreen extends ConsumerStatefulWidget {
   const NewTicketScreen({
     this.bookingId,
@@ -52,6 +52,7 @@ class NewTicketScreen extends ConsumerStatefulWidget {
 
 class _State extends ConsumerState<NewTicketScreen> {
   final _text = TextEditingController();
+  final _reason = TextEditingController();
   String? _category;
   String? _picked;
   var _unlinked = false;
@@ -68,10 +69,12 @@ class _State extends ConsumerState<NewTicketScreen> {
   @override
   void dispose() {
     _text.dispose();
+    _reason.dispose();
     super.dispose();
   }
 
-  bool get _dirty => _created == null && _text.text.trim().isNotEmpty;
+  bool get _dirty =>
+      _created == null && '${_text.text}${_reason.text}'.trim().isNotEmpty;
 
   /// The booking the ticket will name: picked by hand, or the one the entry point linked.
   String? _bookingId() {
@@ -101,13 +104,14 @@ class _State extends ConsumerState<NewTicketScreen> {
   String? _selected(List<SupportCategory> cats) {
     final id = _category ?? widget.categoryId;
     if (id != null && cats.any((c) => c.id == id)) return id;
-    if (_category == null && widget.safety) {
-      for (final c in cats) {
-        if (c.isSafety) return c.id;
-      }
-    }
+    if (_category == null && widget.safety) return _safetyId(cats);
     return null;
   }
+
+  String? _safetyId(List<SupportCategory> cats) => cats
+      .where((c) => c.code.toUpperCase() == SupportCategory.safetyCode)
+      .firstOrNull
+      ?.id;
 
   int get _min => ref.read(ticketDescriptionMinProvider);
 
@@ -161,7 +165,11 @@ class _State extends ConsumerState<NewTicketScreen> {
     return null;
   }
 
-  Future<void> _submit(String category, String? booking) async {
+  Future<void> _submit(
+    String category,
+    String? booking,
+    String? subject,
+  ) async {
     if (_sending) return;
     final l10n = AppLocalizations.of(context);
     final since = DateTime.now();
@@ -178,6 +186,7 @@ class _State extends ConsumerState<NewTicketScreen> {
             categoryId: category,
             description: _text.text,
             bookingId: booking,
+            subject: subject,
             idempotencyKey: _key,
           );
       _done(t);
@@ -240,7 +249,6 @@ class _State extends ConsumerState<NewTicketScreen> {
     final len = _text.text.trim().length;
     final category = cats.hasValue ? _selected(cats.requireValue) : null;
     final tooShort = len > 0 && len < _min;
-    final valid = category != null && len >= _min && len <= max;
     final linked = booking != null && (_linkedByRoute || _picked != null);
     final dup = booking == null
         ? null
@@ -248,6 +256,18 @@ class _State extends ConsumerState<NewTicketScreen> {
     final selectedCat = cats.hasValue && category != null
         ? cats.requireValue.firstWhere((c) => c.id == category)
         : null;
+    final isOther = selectedCat?.isOther ?? false;
+    // Only an "Other" ticket carries the reason; text left from before is not sent.
+    final reason = isOther ? _reason.text.trim() : '';
+    final subject = reason.isEmpty ? null : reason;
+    final valid =
+        category != null &&
+        len >= _min &&
+        len <= max &&
+        reason.length <= ref.watch(ticketSubjectMaxProvider);
+    // The safety shortcut must never fall back to another category by itself.
+    final safetyMissing =
+        widget.safety && cats.hasValue && _safetyId(cats.requireValue) == null;
     final created = _created;
     return PopScope(
       canPop: !_dirty || _sending,
@@ -287,7 +307,7 @@ class _State extends ConsumerState<NewTicketScreen> {
                       radius: 18,
                       height: 58,
                       onPressed: valid && !_sending && !_offline
-                          ? () => _submit(category, booking)
+                          ? () => _submit(category, booking, subject)
                           : null,
                     ),
                   ),
@@ -295,7 +315,7 @@ class _State extends ConsumerState<NewTicketScreen> {
                     TextButton(
                       key: const Key('ticket_offline_retry_btn'),
                       onPressed: valid && !_sending
-                          ? () => _submit(category, booking)
+                          ? () => _submit(category, booking, subject)
                           : null,
                       child: Text(l10n.retry),
                     ),
@@ -324,6 +344,28 @@ class _State extends ConsumerState<NewTicketScreen> {
                 children: [
                   SupportLabel(l10n.tkNewCategory),
                   _categoryField(l10n, cats, category, selectedCat),
+                  if (safetyMissing)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: SupportNotice(
+                        key: const Key('ticket_safety_unavailable'),
+                        icon: Icons.gpp_maybe_outlined,
+                        iconColor: supportDanger,
+                        tint: supportDangerTint,
+                        title: l10n.tkNewSafetyUnavailableTitle,
+                        body: l10n.tkNewSafetyUnavailableBody,
+                      ),
+                    ),
+                  if (isOther) ...[
+                    const SizedBox(height: 14),
+                    SupportLabel(l10n.tkNewOtherReason),
+                    ReasonField(
+                      controller: _reason,
+                      enabled: !_sending,
+                      max: ref.watch(ticketSubjectMaxProvider),
+                      onChanged: () => _edited(() {}),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   SupportLabel(l10n.tkNewRelatedTo),
                   if (linked)
@@ -432,7 +474,9 @@ class _State extends ConsumerState<NewTicketScreen> {
         children: [
           Expanded(
             child: Text(
-              l10n.tkNewCategoriesError,
+              cats.error is UnauthorizedFailure
+                  ? l10n.tkNewCategoriesSignIn
+                  : l10n.tkNewCategoriesError,
               style: AppText.body.copyWith(fontSize: 14.5, color: dsText),
             ),
           ),

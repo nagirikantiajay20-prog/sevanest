@@ -2,6 +2,10 @@
 
 | Date | Decision | Reason | Approved by |
 |---|---|---|---|
+| 2026-11-30 | Interview worker phone: direct dialer call, shown only at backend `CONFIRMED`; hidden at every other status. "Other help reason" is optional. Safety shortcut selects `SAFETY_ISSUE` only | BUG-CUST-016 / 017 / 021; backend confirmations | Project owner |
+| 2026-11-30 | English is the only language listed (other entries removed). Terms / Privacy links stay off the login screen until the URLs are published, to be added at production. The "you're 18 or older" line is removed from profile setup | BUG-CUST-001 / 002 / 003 | Project owner |
+| 2026-11-30 | "Others" (`OTHER`): required description (1-500, no `<` `>`) on step 1 replaces the Review note; "Ask us to find someone" is offered only for `OTHER` and only when search returns `canRequestAdminMatching`; flexible timing sends 09:00-18:00. Demo addresses no longer promote a new default on delete | BUG-CUST-014; backend dev reply | Pending team confirmation |
+| 2026-11-30 | Home search opens step 1 with every service listed (was: empty until typed). Home tiles and featured cards open step 2 with step 1 underneath, so Back changes the service | BUG-CUST-013 / 015 | Tester reports |
 | 2026-11-04 | Address home photo is switched off (`addressPhotoEnabled = false`): field hidden, not mandatory | Backend has no route or column (Q-138); a mandatory photo would have blocked every address save | Pending product scope |
 | 2026-11-04 | Serviceability: the server `isServiceable` on an address wins; the client Hyderabad / service-area check is only a fallback when the flag is absent. Addresses outside Hyderabad can still be saved, booking is blocked | Backend reply (Option A); one rule in one place | Pending client sign-off |
 | 2026-10-13 | Module 7 uses the deployed routes, not docs/05: `POST /payments {bookingId}` (Idempotency-Key per start), `POST /payments/{id}/verify {providerPaymentId, signature}` (fresh key per attempt), `GET /payments/{id}`, `GET /payments` as the transactions list. No `/transactions`, no `receiptUrl` | The typed OpenAPI is the only contract (AGENTS 0) | Pending backend confirmation (requests 20-27) |
