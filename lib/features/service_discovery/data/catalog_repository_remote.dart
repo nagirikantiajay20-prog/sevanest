@@ -9,8 +9,9 @@ class CatalogRepositoryRemote implements CatalogRepository {
   CatalogRepositoryRemote(this._dio);
   final Dio _dio;
 
-  /// `allowedEngagements` wins when the backend sends it. Empty = not restricted, so we fall back
-  /// to the client's "Initial Service Categories" table, and only for an unknown service offer all.
+  /// A [fixedEngagements] service ignores the list. Otherwise `allowedEngagements` wins when the
+  /// backend sends it. Empty = not restricted, so we fall back to the client's "Initial Service
+  /// Categories" table, and only for an unknown service offer all.
   static List<EngagementOption> _options(
     Object? allowed,
     String code,
@@ -22,9 +23,10 @@ class CatalogRepositoryRemote implements CatalogRepository {
     ];
     return [
       for (final t
-          in types.isNotEmpty
-              ? types
-              : defaultEngagements(code, name) ?? EngagementType.values)
+          in fixedEngagements(code) ??
+              (types.isNotEmpty
+                  ? types
+                  : defaultEngagements(code, name) ?? EngagementType.values))
         EngagementOption(t),
     ];
   }

@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
 import 'package:sevanest_customer/core/security/safe_url.dart';
+import 'package:sevanest_customer/features/support/presentation/providers/support_providers.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// `GET /app-config` -> `legal.terms.url`, `legal.privacy.url`, `languages`. Null URLs mean the
@@ -66,19 +67,8 @@ class AccountConfig {
   final String? supportEmail;
 
   /// First valid approved support contact URI (`tel:` or `mailto:`), or null when unconfigured.
-  Uri? get preferredSupportUri {
-    final phone = supportPhone;
-    if (phone != null && phone.isNotEmpty) {
-      final uri = Uri(scheme: 'tel', path: phone);
-      if (isAllowedUri(uri, schemes: contactSchemes)) return uri;
-    }
-    final email = supportEmail;
-    if (email != null && email.isNotEmpty) {
-      final uri = Uri(scheme: 'mailto', path: email);
-      if (isAllowedUri(uri, schemes: contactSchemes)) return uri;
-    }
-    return null;
-  }
+  Uri? get preferredSupportUri =>
+      supportPhoneUri(supportPhone) ?? supportEmailUri(supportEmail);
 
   static AccountConfig from(Object? data) {
     if (data is! Map) return const AccountConfig();

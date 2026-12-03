@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
 import 'package:sevanest_customer/core/network/guarded.dart';
+import 'package:sevanest_customer/core/security/safe_url.dart';
 import 'package:sevanest_customer/core/widgets/sn_button.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
@@ -47,12 +48,15 @@ final legalStateProvider = FutureProvider.autoDispose<LegalState>((ref) async {
     return d is Map ? _str(d[f]) : null;
   }
 
+  // Anything that is not a well-formed https link leaves its button disabled.
+  String? link(String k) => parseAllowedUri(field(k, 'url'))?.toString();
+
   return LegalState(
     needsAcceptance: !accepted,
     termsVersion: field('terms', 'version'),
     privacyVersion: field('privacy', 'version'),
-    termsUrl: field('terms', 'url'),
-    privacyUrl: field('privacy', 'url'),
+    termsUrl: link('terms'),
+    privacyUrl: link('privacy'),
   );
 });
 

@@ -21,7 +21,7 @@ Elements: "Raise a ticket" button, optional FAQ/contact (only if provided by bac
 Pull-to-refresh; paged.
 
 ## Screen 12.2 — New Ticket (`/support/new`)
-Elements: category dropdown (backend), related item chip (auto when launched from booking/payment/etc.; removable), subject (optional), description (required, min 10, max from backend), Submit. Attachments **not V1**.
+Elements: category dropdown (backend), related item chip (auto when launched from booking/payment/etc.; removable), Other Help Reason (required for `OTHER` only, max 120, sent as `subject`), description (required, min 10, max from backend), Submit. Attachments **not V1**.
 | Element | Key | Enabled when | On tap → Action | On success → | On failure |
 |---|---|---|---|---|---|
 | Category | `ticket_category_dropdown` | — | select | — | — |

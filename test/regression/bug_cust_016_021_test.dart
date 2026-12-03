@@ -71,17 +71,6 @@ void main() {
     matching: find.text(name),
   );
 
-  bool canSubmit(WidgetTester t) =>
-      t
-          .widget<FilledButton>(
-            find.descendant(
-              of: k('ticket_submit_btn'),
-              matching: find.byType(FilledButton),
-            ),
-          )
-          .onPressed !=
-      null;
-
   group('BUG-CUST-016 Other Help Reason', () {
     testWidgets('Quick Help > Others shows it at once and sends it trimmed', (
       t,
@@ -99,7 +88,9 @@ void main() {
       );
 
       await type(t, 'ticket_description_field', _text);
-      expect(canSubmit(t), isTrue); // the reason is optional
+      await tap(t, 'ticket_submit_btn'); // "Others" needs its reason
+      expect(repo.createCalls, 0);
+      expect(find.text('Enter the other help reason.'), findsOneWidget);
       await type(t, 'ticket_other_reason_field', '  Lost keys  ');
       await tap(t, 'ticket_submit_btn');
       expect(repo.lastCategory, 'c4');

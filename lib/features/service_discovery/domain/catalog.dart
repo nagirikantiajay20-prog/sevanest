@@ -41,6 +41,16 @@ class EngagementOption {
   bool get available => unavailableReason == null;
 }
 
+/// Confirmed product rule (BUG-CUST-024 / 025): these services offer exactly these engagements,
+/// whatever the catalogue lists. Keyed by the category code. Null = the catalogue decides.
+List<EngagementType>? fixedEngagements(String serviceId) =>
+    switch (serviceId.toUpperCase().replaceAll(RegExp('[^A-Z]'), '')) {
+      'BABYSITTER' => const [EngagementType.hourly, EngagementType.fullTime],
+      'CLEANINGHELPER' ||
+      'CLEANER' => const [EngagementType.oneTime, EngagementType.hourly],
+      _ => null,
+    };
+
 class ServiceCategory {
   const ServiceCategory({
     required this.id,

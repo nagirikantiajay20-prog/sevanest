@@ -59,6 +59,7 @@ class _State extends ConsumerState<NewTicketScreen> {
   var _sending = false;
   var _offline = false;
   var _failed = false;
+  var _reasonTouched = false;
   String? _error;
   Ticket? _created;
 
@@ -260,11 +261,19 @@ class _State extends ConsumerState<NewTicketScreen> {
     // Only an "Other" ticket carries the reason; text left from before is not sent.
     final reason = isOther ? _reason.text.trim() : '';
     final subject = reason.isEmpty ? null : reason;
-    final valid =
-        category != null &&
-        len >= _min &&
-        len <= max &&
-        reason.length <= ref.watch(ticketSubjectMaxProvider);
+    final reasonMax = ref.watch(ticketSubjectMaxProvider);
+    final reasonProblem = !isOther
+        ? null
+        : reason.isEmpty
+        ? l10n.tkNewOtherReasonMissing
+        : reason.length > reasonMax
+        ? l10n.tkNewOtherReasonTooLong(reasonMax)
+        : null;
+    final valid = category != null && len >= _min && len <= max;
+    // A bad reason blocks the send and says so under its field.
+    void send() => reasonProblem == null
+        ? _submit(category!, booking, subject)
+        : setState(() => _reasonTouched = true);
     // The safety shortcut must never fall back to another category by itself.
     final safetyMissing =
         widget.safety && cats.hasValue && _safetyId(cats.requireValue) == null;
@@ -306,17 +315,13 @@ class _State extends ConsumerState<NewTicketScreen> {
                       showArrow: false,
                       radius: 18,
                       height: 58,
-                      onPressed: valid && !_sending && !_offline
-                          ? () => _submit(category, booking, subject)
-                          : null,
+                      onPressed: valid && !_sending && !_offline ? send : null,
                     ),
                   ),
                   if (_offline)
                     TextButton(
                       key: const Key('ticket_offline_retry_btn'),
-                      onPressed: valid && !_sending
-                          ? () => _submit(category, booking, subject)
-                          : null,
+                      onPressed: valid && !_sending ? send : null,
                       child: Text(l10n.retry),
                     ),
                 ],
@@ -362,8 +367,9 @@ class _State extends ConsumerState<NewTicketScreen> {
                     ReasonField(
                       controller: _reason,
                       enabled: !_sending,
-                      max: ref.watch(ticketSubjectMaxProvider),
-                      onChanged: () => _edited(() {}),
+                      max: reasonMax,
+                      error: _reasonTouched ? reasonProblem : null,
+                      onChanged: () => _edited(() => _reasonTouched = true),
                     ),
                   ],
                   const SizedBox(height: 14),
@@ -464,7 +470,12 @@ class _State extends ConsumerState<NewTicketScreen> {
                   categories: cats.requireValue,
                   current: category,
                 );
-                if (id != null && mounted) _edited(() => _category = id);
+                if (id != null && mounted) {
+                  _edited(() {
+                    _category = id;
+                    _reasonTouched = false;
+                  });
+                }
               },
       );
     }

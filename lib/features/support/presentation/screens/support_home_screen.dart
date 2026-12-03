@@ -36,6 +36,7 @@ class SupportHomeScreen extends ConsumerStatefulWidget {
 class _State extends ConsumerState<SupportHomeScreen>
     with WidgetsBindingObserver {
   var _closedTab = false;
+  var _opening = false;
 
   @override
   void initState() {
@@ -72,6 +73,9 @@ class _State extends ConsumerState<SupportHomeScreen>
       messenger.showSnackBar(SnackBar(content: Text(l10n.supContactNA)));
       return;
     }
+    // A second tap before the other app is up must not open it twice.
+    if (_opening) return;
+    _opening = true;
     var opened = false;
     try {
       if (uri != null && isAllowedUri(uri, schemes: contactSchemes)) {
@@ -79,6 +83,8 @@ class _State extends ConsumerState<SupportHomeScreen>
       }
     } on Object {
       // nothing to open it with
+    } finally {
+      _opening = false;
     }
     if (opened || !mounted) return;
     messenger.showSnackBar(

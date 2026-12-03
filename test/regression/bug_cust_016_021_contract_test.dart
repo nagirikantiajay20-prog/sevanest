@@ -136,13 +136,35 @@ void main() {
       expect(parse(null).title(), 'First line');
     });
 
-    testWidgets('Other: reason is optional and never exceeds 120', (t) async {
+    testWidgets('Other: a nonblank reason is required, capped at 120', (
+      t,
+    ) async {
       final repo = FakeSupportRepository();
       await _open(t, '/support/new?categoryId=c4', support: repo);
       await t.enterText(k('ticket_description_field'), _text);
       await t.pump();
+      await _tap(t, 'ticket_submit_btn');
+      await t.enterText(k('ticket_other_reason_field'), '   ');
+      await t.pump();
+      await _tap(t, 'ticket_submit_btn');
+      expect(repo.createCalls, 0);
+      expect(find.text('Enter the other help reason.'), findsOneWidget);
+      // Another category drops the requirement.
+      await _tap(t, 'ticket_category_field');
+      await _tap(t, 'ticket_category_c1');
+      expect(k('ticket_other_reason_field'), findsNothing);
       expect(_canSubmit(t), isTrue);
-      await t.enterText(k('ticket_other_reason_field'), 'x' * 130);
+      await _tap(t, 'ticket_category_field');
+      await _tap(t, 'ticket_category_c4');
+      await t.enterText(k('ticket_other_reason_field'), 'x' * 121);
+      await t.pump();
+      await _tap(t, 'ticket_submit_btn');
+      expect(repo.createCalls, 0);
+      expect(
+        find.text('Keep the reason to 120 characters or fewer.'),
+        findsOneWidget,
+      );
+      await t.enterText(k('ticket_other_reason_field'), ' ${'x' * 120} ');
       await t.pump();
       await _tap(t, 'ticket_submit_btn');
       expect(repo.lastSubject, 'x' * 120);
@@ -285,16 +307,20 @@ void main() {
       expect(paths, ['/interviews/iv1']);
     });
 
-    test('detail without a worker reads the customer list', () async {
-      final (i, paths) = await get(iv('CONFIRMED'), list);
-      expect(i.workerPhone, _phone);
-      expect(paths, ['/interviews/iv1', '/interviews']);
-    });
+    test(
+      'detail with a null worker or phone: no number, no list lookup',
+      () async {
+        for (final w in ['null', '{"workerId":"w1","phone":null}']) {
+          final (i, paths) = await get(iv('CONFIRMED', worker: w), list);
+          expect(i.workerPhone, isNull);
+          expect(paths, ['/interviews/iv1']);
+        }
+      },
+    );
 
-    test('no list lookup before CONFIRMED', () async {
-      final (i, paths) = await get(iv('REQUESTED'), list);
-      expect(i.workerPhone, isNull);
-      expect(paths, ['/interviews/iv1']);
+    test('the worker id comes from `worker`', () async {
+      final (i, _) = await get(iv('CONFIRMED', worker: withPhone), list);
+      expect(i.workerId, 'w1');
     });
 
     Future<List<Uri>> screen(

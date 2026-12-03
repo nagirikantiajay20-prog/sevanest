@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sevanest_customer/features/payment/data/receipt_pdf_builder.dart';
+import 'package:sevanest_customer/features/payment/data/receipt_pdf_service.dart';
 import 'package:sevanest_customer/features/payment/domain/payment.dart';
 import 'package:sevanest_customer/features/payment/domain/receipt_document.dart';
 import 'package:sevanest_customer/features/payment/presentation/receipt_document_factory.dart';
@@ -13,6 +16,18 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 ByteData _font(String name) =>
     ByteData.sublistView(File('assets/fonts/$name').readAsBytesSync());
+
+/// Like the real iOS plugin: there is no external storage.
+class _IosPaths extends PathProviderPlatform {
+  _IosPaths(this.documents);
+  final String documents;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documents;
+
+  @override
+  Future<String?> getExternalStoragePath() => throw UnsupportedError('iOS');
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -118,6 +133,22 @@ void main() {
         l10n.pdfStatusRow,
       ]);
     });
+  });
+
+  test('save on iOS uses the documents folder', () async {
+    final dir = Directory.systemTemp.createTempSync('receipt');
+    final before = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _IosPaths(dir.path);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      PathProviderPlatform.instance = before;
+      dir.deleteSync(recursive: true);
+    });
+    final doc = buildReceiptDocument(l10n, 'en', payment: payment())!;
+    final file = await const ReceiptPdfService().save(doc);
+    expect(file.path, '${dir.path}/${doc.fileName}');
+    expect(file.existsSync(), isTrue);
   });
 
   group('buildReceiptPdf', () {

@@ -210,7 +210,8 @@
   "streetLabel": "Building or street",
   "streetHint": "Building or street name",
   "areaLabel": "Area",
-  "areaHint": "Enter or select your area",
+  "areaHint": "Enter your area",
+  "areaSelectHint": "Enter or select your area",
   "cityLabel": "City",
   "cityHint": "Enter your city",
   "pincodeLabel": "Pincode",
@@ -228,6 +229,9 @@
   "deleteConfirmTitle": "Delete this address?",
   "deleteConfirmBody": "We will schedule your account and data for deletion. You can cancel the request until it is processed.",
   "addressSaved": "Address saved",
+  "addressSavedOutsideCity": "Address saved. Services are currently available only in Hyderabad.",
+  "addressErrLocation": "We couldn't use your current location. Try locating again, or save to keep the address as typed.",
+  "addressErrLocationContinue": "We couldn't use your current location. Tap Continue to save the address as typed, or tap the address to locate again.",
   "addressDeleted": "Address deleted",
   "defaultUpdated": "Default address updated",
   "addressInUse": "This address is used by an active booking.",
@@ -472,7 +476,7 @@
   "locationTitle": "Location",
   "locationHeading": "Where do you need help?",
   "locationSub": "We'll show workers who serve this area.",
-  "locationNotServed": "Currently, SevaNest services are available only in Hyderabad. We're expanding to more locations soon. Stay tuned!",
+  "locationNotServed": "We currently offer services only in Hyderabad. We plan to expand to more cities in the future.",
   "locationUseCurrent": "Use my current location",
   "setAsDefaultSub": "Used first when you book a worker.",
   "labelOptional": "optional",
@@ -1723,8 +1727,17 @@
     }
   },
   "tkNewRelatedTo": "Related to (optional)",
-  "tkNewOtherReason": "Other help reason (optional)",
+  "tkNewOtherReason": "Other Help Reason (required)",
   "tkNewOtherReasonHint": "What do you need help with?",
+  "tkNewOtherReasonMissing": "Enter the other help reason.",
+  "tkNewOtherReasonTooLong": "Keep the reason to {max} characters or fewer.",
+  "@tkNewOtherReasonTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "tkdTitle": "Ticket",
   "tkdRaised": "Raised",
   "tkdRelatedTo": "Related to",
@@ -1768,6 +1781,7 @@
   "tkNewSafetyUnavailableTitle": "Safety category unavailable",
   "tkNewSafetyUnavailableBody": "If you are in immediate danger, call local emergency services first. To send this ticket you have to choose another category yourself.",
   "interviewCallWorker": "Call worker",
+  "interviewCallAfterConfirm": "You can call the worker once the interview is confirmed.",
   "interviewPhoneUnavailable": "The worker's phone number isn't available yet.",
   "tkNewDupTitle": "You already have an open ticket for this booking",
   "tkNewDupOpen": "Open that ticket",

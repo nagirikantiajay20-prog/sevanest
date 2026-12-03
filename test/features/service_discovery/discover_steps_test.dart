@@ -486,7 +486,7 @@ void main() {
         await toLocation(t);
         expect(find.byKey(const Key('discover_not_served')), findsOneWidget);
         expect(
-          find.textContaining('available only in Hyderabad'),
+          find.textContaining('services only in Hyderabad'),
           findsOneWidget,
         );
         expect(nextEnabled(t), isFalse);

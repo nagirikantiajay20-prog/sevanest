@@ -554,6 +554,13 @@ class _State extends ConsumerState<InterviewRequestScreen> {
                 onChanged: () => setState(() {}),
               ),
             ),
+          const SizedBox(height: 14),
+          Text(
+            l10n.interviewCallAfterConfirm,
+            key: const Key('interview_call_after_confirm'),
+            textAlign: TextAlign.center,
+            style: AppText.body.copyWith(fontSize: 13.5, color: dsText),
+          ),
           if (_error != null) ...[
             const SizedBox(height: 14),
             FormErrorBanner(_error!, key: const Key('interview_error')),

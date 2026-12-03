@@ -153,7 +153,12 @@ class Interview {
       type: '${j['type']}'.toLowerCase() == 'trial'
           ? InterviewType.trial
           : InterviewType.interview,
-      workerId: j['workerId'] is String ? j['workerId'] as String : '',
+      // `CustomerInterviewView` names the worker only inside `worker`.
+      workerId: switch (j) {
+        {'workerId': final String id} => id,
+        {'worker': {'workerId': final String id}} => id,
+        _ => '',
+      },
       bookingId: j['bookingId'] is String ? j['bookingId'] as String : '',
       date: at == null ? null : DateTime(at.year, at.month, at.day),
       slot: at == null ? null : slotId(at.hour * 60 + at.minute),

@@ -2,6 +2,9 @@
 
 | Date | Decision | Reason | Approved by |
 |---|---|---|---|
+| 2026-12-02 | BUG-CUST-023: coordinates are sent with 6 decimals; a create retried after a lost reply or 5xx first looks for the same saved address; a booking is not sent unless the saved addresses can be re-read; coverage copy on the booking location step updated | Suspected decimal limit on the deployed validator (unconfirmed); no idempotency key on the address route | Pending backend confirmation |
+| 2026-12-02 | "Other Help Reason" is required for category `OTHER` (trimmed, 1-120), sent as `subject`; supersedes the "optional" note of 2026-11-30 | BUG-CUST-026; no other field collects the custom reason | Project owner |
+| 2026-12-02 | Babysitter offers exactly Hourly and Full-time, Cleaning Helper exactly One-time and Hourly, even when `allowedEngagements` differs (narrows the 2026-10-27 "backend wins" rule for these two) | BUG-CUST-024 / 025 | Project owner |
 | 2026-11-30 | Interview worker phone: direct dialer call, shown only at backend `CONFIRMED`; hidden at every other status. "Other help reason" is optional. Safety shortcut selects `SAFETY_ISSUE` only | BUG-CUST-016 / 017 / 021; backend confirmations | Project owner |
 | 2026-11-30 | English is the only language listed (other entries removed). Terms / Privacy links stay off the login screen until the URLs are published, to be added at production. The "you're 18 or older" line is removed from profile setup | BUG-CUST-001 / 002 / 003 | Project owner |
 | 2026-11-30 | "Others" (`OTHER`): required description (1-500, no `<` `>`) on step 1 replaces the Review note; "Ask us to find someone" is offered only for `OTHER` and only when search returns `canRequestAdminMatching`; flexible timing sends 09:00-18:00. Demo addresses no longer promote a new default on delete | BUG-CUST-014; backend dev reply | Pending team confirmation |

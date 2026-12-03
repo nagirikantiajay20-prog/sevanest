@@ -222,6 +222,10 @@ class _AddressFormState extends ConsumerState<_AddressForm>
   late bool _default = widget.initial?.isDefault ?? widget.collect;
   late double? _lat = widget.prefill?.latitude;
   late double? _lng = widget.prefill?.longitude;
+
+  /// City and pincode the position was read for: if the form says otherwise, the position is stale.
+  late String _locatedCity = widget.prefill?.city ?? '';
+  late String _locatedPincode = widget.prefill?.pincode ?? '';
   bool _locating = false;
   LocationOutcome? _locationProblem;
   bool _defaultTouched = false;
@@ -372,6 +376,7 @@ class _AddressFormState extends ConsumerState<_AddressForm>
         ? (match ?? await resolveFoundArea(ref, found))
         : null;
     if (!mounted) return;
+    ref.read(addressFormProvider.notifier).clearFailure();
     setState(() {
       if ((!_houseEdited || _house.text.trim().isEmpty) &&
           found.line.isNotEmpty) {
@@ -407,6 +412,8 @@ class _AddressFormState extends ConsumerState<_AddressForm>
       _areaOpen = false;
       _lat = found.latitude;
       _lng = found.longitude;
+      _locatedCity = resolvedCity;
+      _locatedPincode = found.pincode;
       _locationFound = true;
     });
   }
@@ -466,17 +473,15 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     }
     final stateValue = _state.text.trim();
     final labelValue = _submittedLabel(l10n);
-    final lat = _lat;
-    final lng = _lng;
-    final hasCoords =
-        lat != null &&
-        lng != null &&
-        lat.isFinite &&
-        lng.isFinite &&
-        lat >= -90 &&
-        lat <= 90 &&
-        lng >= -180 &&
-        lng <= 180;
+    bool moved(String located, String now) =>
+        located.trim().isNotEmpty &&
+        located.trim().toLowerCase() != now.trim().toLowerCase();
+    final stale =
+        moved(_locatedCity, _city.text) ||
+        moved(_locatedPincode, _pincode.text);
+    final located = !stale && isValidPosition(_lat, _lng);
+    final lat = located ? _lat : null;
+    final lng = located ? _lng : null;
     if (widget.collect) {
       Navigator.of(context).pop((
         input: AddressInput(
@@ -488,14 +493,13 @@ class _AddressFormState extends ConsumerState<_AddressForm>
           city: _city.text.trim(),
           pincode: _pincode.text.trim(),
           isDefault: true,
-          latitude: hasCoords ? lat : null,
-          longitude: hasCoords ? lng : null,
+          latitude: lat,
+          longitude: lng,
         ),
         photo: _photo,
       ));
       return;
     }
-    final savedText = l10n.addressSaved;
     final photoFailedText = l10n.homePhotoUploadFailed;
     final saved = await ref
         .read(addressFormProvider.notifier)
@@ -513,14 +517,21 @@ class _AddressFormState extends ConsumerState<_AddressForm>
             city: _city.text.trim(),
             pincode: _pincode.text.trim(),
             isDefault: _default,
-            latitude: hasCoords ? lat : null,
-            longitude: hasCoords ? lng : null,
+            latitude: lat,
+            longitude: lng,
           ),
         );
     if (!mounted) return;
     if (saved == null) {
       final failure = ref.read(addressFormProvider).failure;
       if (failure != null) {
+        // The next Save sends the typed address alone; locating again brings a new position.
+        if (isCoordinateRejection(failure)) {
+          setState(() {
+            _lat = _lng = null;
+            _locationFound = false;
+          });
+        }
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(
@@ -543,7 +554,15 @@ class _AddressFormState extends ConsumerState<_AddressForm>
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(photoFailed ? photoFailedText : savedText)),
+        SnackBar(
+          content: Text(
+            photoFailed
+                ? photoFailedText
+                : saved.isOutsideServiceCity
+                ? l10n.addressSavedOutsideCity
+                : l10n.addressSaved,
+          ),
+        ),
       );
     if (widget.inSheet) {
       Navigator.of(context).pop(saved);
@@ -786,7 +805,7 @@ class _AddressFormState extends ConsumerState<_AddressForm>
                     label: l10n.areaLabel,
                     requiredMark: true,
                     prefixIcon: Icons.map_outlined,
-                    hint: l10n.areaHint,
+                    hint: picker ? l10n.areaSelectHint : l10n.areaHint,
                     controller: _area,
                     enabled: !form.busy,
                     readOnly: false,

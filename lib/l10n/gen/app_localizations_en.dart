@@ -491,7 +491,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get areaLabel => 'Area';
 
   @override
-  String get areaHint => 'Enter or select your area';
+  String get areaHint => 'Enter your area';
+
+  @override
+  String get areaSelectHint => 'Enter or select your area';
 
   @override
   String get cityLabel => 'City';
@@ -547,6 +550,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addressSaved => 'Address saved';
+
+  @override
+  String get addressSavedOutsideCity =>
+      'Address saved. Services are currently available only in Hyderabad.';
+
+  @override
+  String get addressErrLocation =>
+      'We couldn\'t use your current location. Try locating again, or save to keep the address as typed.';
+
+  @override
+  String get addressErrLocationContinue =>
+      'We couldn\'t use your current location. Tap Continue to save the address as typed, or tap the address to locate again.';
 
   @override
   String get addressDeleted => 'Address deleted';
@@ -1015,7 +1030,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locationNotServed =>
-      'Currently, SevaNest services are available only in Hyderabad. We\'re expanding to more locations soon. Stay tuned!';
+      'We currently offer services only in Hyderabad. We plan to expand to more cities in the future.';
 
   @override
   String get locationUseCurrent => 'Use my current location';
@@ -3542,10 +3557,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tkNewRelatedTo => 'Related to (optional)';
 
   @override
-  String get tkNewOtherReason => 'Other help reason (optional)';
+  String get tkNewOtherReason => 'Other Help Reason (required)';
 
   @override
   String get tkNewOtherReasonHint => 'What do you need help with?';
+
+  @override
+  String get tkNewOtherReasonMissing => 'Enter the other help reason.';
+
+  @override
+  String tkNewOtherReasonTooLong(int max) {
+    return 'Keep the reason to $max characters or fewer.';
+  }
 
   @override
   String get tkdTitle => 'Ticket';
@@ -3659,6 +3682,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get interviewCallWorker => 'Call worker';
+
+  @override
+  String get interviewCallAfterConfirm =>
+      'You can call the worker once the interview is confirmed.';
 
   @override
   String get interviewPhoneUnavailable =>

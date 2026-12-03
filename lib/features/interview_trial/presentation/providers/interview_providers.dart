@@ -35,8 +35,16 @@ final staffMatchProvider = Provider<Future<Booking> Function(String key)>((
 });
 
 Future<String> _areaIdFor(Ref ref, RequirementDraft draft) async {
-  final name = draft.address?.area;
-  if (name == null) throw const ValidationFailure('Address is missing');
+  final address = draft.address;
+  if (address == null) throw const ValidationFailure('Address is missing');
+  // Every new booking passes here. The draft's snapshot may be old (or restored without the
+  // verdict), so ask the backend again; if that read fails, nothing is booked (retry).
+  final saved = await ref.read(addressRepositoryProvider).list();
+  final current = saved.where((a) => a.id == address.id).firstOrNull ?? address;
+  if (current.isServiceable == false) {
+    throw const ValidationFailure(null, {}, 'ADDRESS_NOT_SERVICEABLE');
+  }
+  final name = current.area;
   try {
     final areas = await ref.read(serviceAreasProvider.future);
     return serviceAreaIdFor(areas, name) ?? name;

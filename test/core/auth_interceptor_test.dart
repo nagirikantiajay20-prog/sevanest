@@ -10,10 +10,14 @@ void main() {
   late int expired;
   late Dio dio;
 
-  Dio build({required bool refreshWorks}) {
+  Dio build({required bool refreshWorks, int? refreshOutage}) {
     final adapter = FakeAdapter((o) async {
       if (o.path == '/auth/token/refresh') {
         refreshCalls++;
+        if (refreshOutage == 0) {
+          throw DioException.connectionError(requestOptions: o, reason: 'off');
+        }
+        if (refreshOutage != null) return jsonBody('{}', refreshOutage);
         return refreshWorks
             ? jsonBody('{"accessToken":"new","refreshToken":"r2"}', 200)
             : jsonBody('{"message":"bad"}', 401);
@@ -69,6 +73,24 @@ void main() {
     );
     expect(expired, 1);
   });
+
+  for (final outage in [0, 503]) {
+    test('refresh outage ($outage) keeps the session', () async {
+      dio = build(refreshWorks: true, refreshOutage: outage);
+      await expectLater(
+        dio.get<dynamic>('/a'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.response?.statusCode,
+            'status',
+            outage == 0 ? null : outage,
+          ),
+        ),
+      );
+      expect(expired, 0);
+      expect((await store.read())!.refresh, 'r1');
+    });
+  }
 
   test('auth endpoints never get a bearer or trigger refresh', () async {
     dio = build(refreshWorks: true);

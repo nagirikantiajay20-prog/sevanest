@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
@@ -94,12 +95,14 @@ class ReasonField extends StatelessWidget {
     required this.enabled,
     required this.max,
     required this.onChanged,
+    this.error,
     super.key,
   });
   final TextEditingController controller;
   final bool enabled;
   final int max;
   final VoidCallback onChanged;
+  final String? error;
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -107,13 +110,15 @@ class ReasonField extends StatelessWidget {
     controller: controller,
     enabled: enabled,
     maxLength: max,
+    // Over-long text is kept and explained, not silently cut.
+    maxLengthEnforcement: MaxLengthEnforcement.none,
     textCapitalization: TextCapitalization.sentences,
     textInputAction: TextInputAction.next,
     onChanged: (_) => onChanged(),
     style: AppText.body.copyWith(fontSize: 15, color: dsNavy),
     decoration: _boxDecoration(
       AppLocalizations.of(context).tkNewOtherReasonHint,
-    ),
+    ).copyWith(errorText: error, errorMaxLines: 2),
   );
 }
 

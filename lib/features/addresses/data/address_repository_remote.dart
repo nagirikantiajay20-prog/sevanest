@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:sevanest_customer/core/analytics/telemetry.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
+import 'package:sevanest_customer/core/localization/failure_message.dart'
+    show isCoordinateRejection;
 import 'package:sevanest_customer/core/network/dio_provider.dart'
     show uploadBaseOptions;
 import 'package:sevanest_customer/core/network/guarded.dart';
@@ -25,15 +28,58 @@ class AddressRepositoryRemote implements AddressRepository {
     return listOf(res.data).map(parseAddress).whereType<Address>().toList();
   }
 
+  /// Text of a create whose outcome is unknown (reply lost, 5xx).
+  /// ponytail: in memory only; an idempotency key on the route would also cover an app restart.
+  String? _unsure;
+
+  /// A refused position must not block saving: the contract allows omitting it, and a 400 saved
+  /// nothing, so the typed address is posted once more without it.
   @override
   Future<Address> create(AddressInput input) async {
-    final res = await guarded(
-      () => _dio.post<dynamic>(
-        _base,
-        data: {..._fields(input), 'isDefault': input.isDefault},
-      ),
+    try {
+      return await _create(input);
+    } on ValidationFailure catch (f) {
+      if (!input.hasValidCoordinates || !isCoordinateRejection(f)) rethrow;
+      telemetry.nonFatal(Exception('address coordinates refused'), null);
+      return _create(input.withoutCoordinates());
+    }
+  }
+
+  Future<Address> _create(AddressInput input) async {
+    final text = _text(
+      input.line,
+      input.line2,
+      input.area,
+      input.city,
+      input.pincode,
     );
-    return _one(res.data);
+    // A retry after a lost reply: the first attempt may have saved, so look before posting again.
+    if (_unsure == text) {
+      final hit = (await list())
+          .where(
+            (a) => _text(a.line, a.line2, a.area, a.city, a.pincode) == text,
+          )
+          .firstOrNull;
+      if (hit != null) {
+        _unsure = null;
+        return hit;
+      }
+    }
+    try {
+      final res = await guarded(
+        () => _dio.post<dynamic>(
+          _base,
+          data: {..._fields(input), 'isDefault': input.isDefault},
+        ),
+      );
+      _unsure = null;
+      return _one(res.data);
+    } on AppFailure catch (f) {
+      if (f is ServerFailure || f is NetworkFailure && !f.offline) {
+        _unsure = text;
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -158,6 +204,23 @@ class AddressRepositoryRemote implements AddressRepository {
 String? _nullIfBlank(String? s) =>
     s == null || s.trim().isEmpty ? null : s.trim();
 
+String _text(
+  String line,
+  String? line2,
+  String area,
+  String city,
+  String pin,
+) => [
+  line,
+  line2 ?? '',
+  area,
+  city,
+  pin,
+].map((s) => s.trim().toLowerCase()).join('|');
+
+/// Six decimals is about 0.1 m. A phone reports far more, which a decimal-limited validator refuses.
+double _sixDecimals(double v) => double.parse(v.toStringAsFixed(6));
+
 Map<String, Object?> _fields(AddressInput i) => {
   'line': i.line.trim(),
   'area': i.area.trim(),
@@ -167,9 +230,9 @@ Map<String, Object?> _fields(AddressInput i) => {
   'label': _nullIfBlank(i.label),
   'line2': _nullIfBlank(i.line2),
   'state': _nullIfBlank(i.state),
-  if (i.latitude != null && i.longitude != null) ...{
-    'latitude': i.latitude!,
-    'longitude': i.longitude!,
+  if (i.hasValidCoordinates) ...{
+    'latitude': _sixDecimals(i.latitude!),
+    'longitude': _sixDecimals(i.longitude!),
   },
 };
 

@@ -17,7 +17,7 @@ const _publicAuthPaths = [
 ];
 
 /// Attaches the bearer token and, on 401, refreshes ONCE (shared by concurrent requests) then retries.
-/// If refresh fails the session is considered expired and [onExpired] is invoked.
+/// If the refresh token is rejected the session is considered expired and [onExpired] is invoked.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
     required this.store,
@@ -73,9 +73,15 @@ class AuthInterceptor extends Interceptor {
       return handler.next(err);
     }
 
-    final newAccess = await (_refreshing ??= _refresh().whenComplete(
-      () => _refreshing = null,
-    ));
+    final String? newAccess;
+    try {
+      newAccess = await (_refreshing ??= _refresh().whenComplete(
+        () => _refreshing = null,
+      ));
+    } on DioException catch (e) {
+      // Offline / timeout / 5xx: the session is still good, report that failure instead.
+      return handler.next(e.copyWith(requestOptions: req));
+    }
     if (newAccess == null) {
       await onExpired();
       return handler.next(err);
@@ -107,8 +113,10 @@ class AuthInterceptor extends Interceptor {
       if (access == null || refresh == null) return null;
       await store.write(access: access, refresh: refresh);
       return access;
-    } on DioException {
-      return null;
+    } on DioException catch (e) {
+      // Only a rejected refresh token ends the session.
+      if (const [400, 401, 403].contains(e.response?.statusCode)) return null;
+      rethrow;
     }
   }
 }

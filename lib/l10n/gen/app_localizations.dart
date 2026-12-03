@@ -979,8 +979,14 @@ abstract class AppLocalizations {
   /// No description provided for @areaHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter or select your area'**
+  /// **'Enter your area'**
   String get areaHint;
+
+  /// No description provided for @areaSelectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter or select your area'**
+  String get areaSelectHint;
 
   /// No description provided for @cityLabel.
   ///
@@ -1083,6 +1089,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Address saved'**
   String get addressSaved;
+
+  /// No description provided for @addressSavedOutsideCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Address saved. Services are currently available only in Hyderabad.'**
+  String get addressSavedOutsideCity;
+
+  /// No description provided for @addressErrLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t use your current location. Try locating again, or save to keep the address as typed.'**
+  String get addressErrLocation;
+
+  /// No description provided for @addressErrLocationContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t use your current location. Tap Continue to save the address as typed, or tap the address to locate again.'**
+  String get addressErrLocationContinue;
 
   /// No description provided for @addressDeleted.
   ///
@@ -1903,7 +1927,7 @@ abstract class AppLocalizations {
   /// No description provided for @locationNotServed.
   ///
   /// In en, this message translates to:
-  /// **'Currently, SevaNest services are available only in Hyderabad. We\'re expanding to more locations soon. Stay tuned!'**
+  /// **'We currently offer services only in Hyderabad. We plan to expand to more cities in the future.'**
   String get locationNotServed;
 
   /// No description provided for @locationUseCurrent.
@@ -6529,7 +6553,7 @@ abstract class AppLocalizations {
   /// No description provided for @tkNewOtherReason.
   ///
   /// In en, this message translates to:
-  /// **'Other help reason (optional)'**
+  /// **'Other Help Reason (required)'**
   String get tkNewOtherReason;
 
   /// No description provided for @tkNewOtherReasonHint.
@@ -6537,6 +6561,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What do you need help with?'**
   String get tkNewOtherReasonHint;
+
+  /// No description provided for @tkNewOtherReasonMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the other help reason.'**
+  String get tkNewOtherReasonMissing;
+
+  /// No description provided for @tkNewOtherReasonTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the reason to {max} characters or fewer.'**
+  String tkNewOtherReasonTooLong(int max);
 
   /// No description provided for @tkdTitle.
   ///
@@ -6753,6 +6789,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Call worker'**
   String get interviewCallWorker;
+
+  /// No description provided for @interviewCallAfterConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'You can call the worker once the interview is confirmed.'**
+  String get interviewCallAfterConfirm;
 
   /// No description provided for @interviewPhoneUnavailable.
   ///

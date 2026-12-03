@@ -41,9 +41,31 @@ class InterviewDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<InterviewDetailScreen> createState() => _State();
 }
 
-class _State extends ConsumerState<InterviewDetailScreen> {
+class _State extends ConsumerState<InterviewDetailScreen>
+    with WidgetsBindingObserver {
   bool _busy = false;
   bool _failed = false;
+  bool _calling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The status, and with it the right to call, may have changed while the app was away.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(interviewProvider(widget.interviewId));
+    }
+  }
 
   /// Runs one action once (double taps are ignored), then re-reads the interview so the buttons
   /// follow the new `allowedActions`.
@@ -131,6 +153,8 @@ class _State extends ConsumerState<InterviewDetailScreen> {
 
   /// Opens the dialer with the worker's number; the customer places the call.
   Future<void> _call(String phone) async {
+    if (_calling) return;
+    _calling = true;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     var opened = false;
@@ -141,6 +165,8 @@ class _State extends ConsumerState<InterviewDetailScreen> {
       }
     } on Object {
       // nothing to open it with
+    } finally {
+      _calling = false;
     }
     if (opened || !mounted) return;
     messenger.showSnackBar(
@@ -505,6 +531,14 @@ class _Body extends ConsumerWidget {
               onCalendar: canCalendar ? () => onCalendar(iv, name) : null,
             ),
           ),
+          if (s == InterviewStatus.requested) ...[
+            const SizedBox(height: 14),
+            Text(
+              l10n.interviewCallAfterConfirm,
+              key: const Key('interview_call_after_confirm'),
+              textAlign: TextAlign.center,
+            ),
+          ],
           // Direct calling only while the time is agreed (backend CONFIRMED).
           if (s == InterviewStatus.scheduled) ...[
             const SizedBox(height: 14),

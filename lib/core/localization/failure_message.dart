@@ -140,6 +140,7 @@ String mapBackendFieldMessage(AppLocalizations l10n, String field, String raw) {
 /// Customer-friendly error text for address and profile submission flows.
 String addressSubmissionFailureMessage(AppLocalizations l10n, Object error) {
   if (isNotServiceable(error)) return l10n.locationNotServed;
+  if (isCoordinateRejection(error)) return l10n.addressErrLocation;
   if (error is NetworkFailure) return l10n.addressErrNetwork;
   if (error is ServerFailure) return l10n.addressErrGeneric;
   if (error is ValidationFailure) {
@@ -158,6 +159,14 @@ String addressSubmissionFailureMessage(AppLocalizations l10n, Object error) {
 String plainFailureMessage(AppLocalizations l10n, Object error) {
   return _known(l10n, error) ?? l10n.errorGeneric;
 }
+
+final _coordinateField = RegExp('latitude|longitude', caseSensitive: false);
+
+/// The backend refused the device position. This says nothing about whether the city is served.
+bool isCoordinateRejection(Object error) =>
+    error is ValidationFailure &&
+    (error.fieldErrors.keys.any(_coordinateField.hasMatch) ||
+        _coordinateField.hasMatch(error.message ?? ''));
 
 /// Booking refused because the address or area is outside the enabled service areas (422).
 bool isNotServiceable(Object error) =>

@@ -46,6 +46,10 @@ class Address {
   /// `CITY_NOT_SERVICEABLE` or `AREA_NOT_SERVICEABLE` when [isServiceable] is false.
   final String? unserviceableReason;
 
+  /// Saved, but its city is not served yet: booking with it is refused, saving it is not.
+  bool get isOutsideServiceCity =>
+      isServiceable == false && unserviceableReason == 'CITY_NOT_SERVICEABLE';
+
   /// House and street on one line.
   String get fullLine =>
       [line, line2].where((s) => s != null && s.isNotEmpty).join(', ');
@@ -83,7 +87,25 @@ class AddressInput {
   /// From the device location, when the customer used it (the API accepts both or neither).
   final double? latitude;
   final double? longitude;
+
+  bool get hasValidCoordinates => isValidPosition(latitude, longitude);
+
+  /// The typed address alone, for saving after the backend refused the position.
+  AddressInput withoutCoordinates() => AddressInput(
+    line: line,
+    line2: line2,
+    label: label,
+    state: state,
+    area: area,
+    city: city,
+    pincode: pincode,
+    isDefault: isDefault,
+  );
 }
+
+/// The pair `CreateAddressDto` accepts: both, finite and in range. Anything else is omitted.
+bool isValidPosition(double? lat, double? lng) =>
+    lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180;
 
 /// `GET /service-areas` item (success schema unpublished: only id/name/city are read).
 class ServiceArea {

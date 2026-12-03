@@ -144,9 +144,16 @@ class RequirementDraft {
     final t = j['timing'] as Map<String, dynamic>?;
     final b = j['budget'] as Map<String, dynamic>?;
     final d = j['startDate'] as String?;
+    final service = j['serviceId'] as String?;
+    var engagement = e == null ? null : EngagementType.values.byName(e);
+    // A draft saved before the service's options changed must not resume with a removed one.
+    if (service != null &&
+        !(fixedEngagements(service)?.contains(engagement) ?? true)) {
+      engagement = null;
+    }
     return RequirementDraft(
-      serviceId: j['serviceId'] as String?,
-      engagement: e == null ? null : EngagementType.values.byName(e),
+      serviceId: service,
+      engagement: engagement,
       address: a == null
           ? null
           : Address(

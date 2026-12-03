@@ -288,6 +288,10 @@ class FakeAddressRepository implements AddressRepository {
   @override
   Future<void> removePhoto(String id) async => removePhotoCalls++;
 
+  /// The backend's serviceability verdict on a newly created address.
+  bool? createdServiceable;
+  String? createdUnserviceableReason;
+
   /// What `resolveServiceArea` answers (null = no area matches).
   ServiceArea? resolved;
   var _seq = 100;
@@ -326,6 +330,8 @@ class FakeAddressRepository implements AddressRepository {
     city: i.city,
     pincode: i.pincode,
     isDefault: i.isDefault,
+    isServiceable: createdServiceable,
+    unserviceableReason: createdUnserviceableReason,
   );
 
   @override

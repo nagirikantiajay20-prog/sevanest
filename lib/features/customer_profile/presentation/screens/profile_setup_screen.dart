@@ -148,6 +148,12 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     _burst.forward(from: 0);
   }
 
+  /// This screen's button is Continue, so a refused position must not tell the customer to "save".
+  String _addressErrorText(AppLocalizations l10n, AppFailure f) =>
+      isCoordinateRejection(f)
+      ? l10n.addressErrLocationContinue
+      : addressSubmissionFailureMessage(l10n, f);
+
   Future<void> _submit() async {
     if (_saving) return;
     setState(() {
@@ -207,6 +213,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
         setState(() {
           _saving = false;
           _addressFailure = f;
+          if (isCoordinateRejection(f)) {
+            _address = address?.withoutCoordinates();
+          }
         });
         messenger
           ..hideCurrentSnackBar()
@@ -214,7 +223,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
             SnackBar(
               behavior: SnackBarBehavior.floating,
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 104),
-              content: Text(addressSubmissionFailureMessage(l10n, f)),
+              content: Text(_addressErrorText(l10n, f)),
             ),
           );
       }
@@ -248,6 +257,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     // Navigate first: flipping profileComplete would otherwise race the redirect.
     context.go(Routes.home);
     ref.read(profileCompleteProvider.notifier).set(true);
+    if (created?.isOutsideServiceCity ?? false) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.addressSavedOutsideCity)));
+    }
   }
 
   @override
@@ -273,7 +287,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     final busy = form.busy || _saving;
     final addressFailure = _addressFailure;
     final generalError = addressFailure != null
-        ? addressSubmissionFailureMessage(l10n, addressFailure)
+        ? _addressErrorText(l10n, addressFailure)
         : failure != null &&
               !(failure is ValidationFailure && fieldErrors.isNotEmpty) &&
               failure is! ConflictFailure

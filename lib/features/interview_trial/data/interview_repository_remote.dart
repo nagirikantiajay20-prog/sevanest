@@ -156,45 +156,7 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
     final res = await guarded(
       () => _dio.get<dynamic>(_item(id), cancelToken: cancel),
     );
-    final body = res.data;
-    var iv = _parse(body);
-    // `worker.phone` is documented on the customer list (`CustomerInterviewView`), not on the
-    // detail (`InterviewView`). Read it there only when the detail carries no `worker` at all.
-    if (iv.status == InterviewStatus.scheduled &&
-        body is Map &&
-        !body.containsKey('worker')) {
-      iv = iv.copyWith(workerPhone: await _listedPhone(id, cancel));
-    }
-    return _enrich(iv);
-  }
-
-  /// The worker phone of interview [id] in `GET /interviews?status=CONFIRMED`; null when it is
-  /// not there or the list cannot be read.
-  Future<String?> _listedPhone(String id, CancelToken? cancel) async {
-    try {
-      for (var page = 1; page <= 5; page++) {
-        final res = await guarded(
-          () => _dio.get<dynamic>(
-            '/interviews',
-            queryParameters: {
-              'status': 'CONFIRMED',
-              'page': page,
-              'limit': 100,
-            },
-            cancelToken: cancel,
-          ),
-        );
-        final items = [
-          for (final m in listOf(res.data)) ?Interview.fromJson(m),
-        ];
-        final hit = items.where((i) => i.id == id).firstOrNull;
-        if (hit != null) return hit.workerPhone;
-        if (items.length < 100) return null;
-      }
-    } on Object {
-      // The interview itself is valid without it.
-    }
-    return null;
+    return _enrich(_parse(res.data));
   }
 
   @override

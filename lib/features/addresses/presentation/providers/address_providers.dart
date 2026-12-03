@@ -8,7 +8,8 @@ import 'package:sevanest_customer/features/authentication/presentation/providers
 import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
 import 'package:sevanest_customer/shared/utils/submit_state.dart';
 
-/// Hyderabad is the launch market (AGENTS header); the form pre-fills it, the user can change it.
+/// Hyderabad is the launch market (AGENTS header): its service areas feed the area picker. The
+/// address form never pre-fills a city.
 const defaultCity = 'Hyderabad';
 
 /// Kept on the device while the demo login is active (dev flavor); otherwise the backend.
@@ -114,6 +115,11 @@ class AddressFormController extends Notifier<SubmitState> {
       state = SubmitState(failure: f);
       return null;
     }
+  }
+
+  /// Drops the last save error once the input it complained about has been replaced.
+  void clearFailure() {
+    if (!state.busy) state = const SubmitState();
   }
 
   /// Returns true when deleted; a failure (e.g. 409 in use) is left in [state].
