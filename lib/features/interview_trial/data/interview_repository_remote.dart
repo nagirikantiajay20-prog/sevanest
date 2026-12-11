@@ -82,12 +82,14 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
     InterviewRequest r, {
     required String idempotencyKey,
   }) async {
-    final booking = _bookingByKey[idempotencyKey] ??= await createBooking(
-      r,
-      '$idempotencyKey-booking',
-    );
+    final bookingId =
+        r.bookingId ??
+        (_bookingByKey[idempotencyKey] ??= await createBooking(
+          r,
+          '$idempotencyKey-booking',
+        )).id;
     final body = {
-      'bookingId': booking.id,
+      'bookingId': bookingId,
       'type': r.type == InterviewType.trial ? 'TRIAL' : 'INTERVIEW',
       'preferredAt': _iso(r.date, r.slot),
       if (r.note != null && r.note!.isNotEmpty) 'note': r.note,

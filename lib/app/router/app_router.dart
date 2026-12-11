@@ -211,6 +211,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => InterviewRequestScreen(
           workerId: state.uri.queryParameters['workerId'] ?? '',
           rescheduleId: state.uri.queryParameters['rescheduleId'],
+          bookingId: state.uri.queryParameters['bookingId'],
+          fromShortlist: state.uri.queryParameters['from'] == 'shortlist',
         ),
       ),
       GoRoute(
@@ -311,8 +313,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.workerDetail,
-        builder: (context, state) =>
-            WorkerDetailScreen(workerId: state.pathParameters['id']!),
+        builder: (context, state) => WorkerDetailScreen(
+          workerId: state.pathParameters['id']!,
+          fromShortlist: state.uri.queryParameters['from'] == 'shortlist',
+        ),
       ),
       if (config.env == AppEnv.dev)
         GoRoute(

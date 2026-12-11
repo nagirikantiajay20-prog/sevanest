@@ -725,6 +725,45 @@ void main() {
       );
     });
 
+    testWidgets('BUG-CUST-012 Cancel discards the toggle, Save persists it', (
+      t,
+    ) async {
+      addresses.items = [_home, _office];
+      await launch(t);
+      await openList(t);
+      bool value() => t
+          .widget<SwitchListTile>(
+            find.byKey(const Key('address_default_switch')),
+          )
+          .value;
+      Future<void> open(String id) async {
+        await t.tap(find.byKey(Key('address_card_$id')));
+        await t.pumpAndSettle();
+      }
+
+      await open('o1');
+      await tapKey(t, 'address_default_switch');
+      expect(value(), isTrue);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('address_discard_confirm_btn')));
+      await t.pumpAndSettle();
+      expect(addresses.defaultCalls, 0);
+      await open('o1');
+      expect(value(), isFalse);
+
+      await tapKey(t, 'address_default_switch');
+      await addHomePhoto(t);
+      await tapKey(t, 'address_save_btn');
+      expect(addresses.defaultCalls, 1);
+      await open('o1');
+      expect(value(), isTrue);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await open('h1');
+      expect(value(), isFalse);
+    });
+
     testWidgets('the default address cannot be un-defaulted from the form', (
       t,
     ) async {

@@ -56,3 +56,17 @@ final selectedAddressProvider =
     NotifierProvider<SelectedAddressNotifier, Address?>(
       SelectedAddressNotifier.new,
     );
+
+/// Set by onboarding when the saved address is outside Hyderabad; Home shows the notice and
+/// clears it, so it appears once.
+class CoverageNoticeNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}
+
+final coverageNoticeProvider = NotifierProvider<CoverageNoticeNotifier, bool>(
+  CoverageNoticeNotifier.new,
+);

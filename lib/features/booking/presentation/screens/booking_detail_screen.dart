@@ -171,9 +171,10 @@ class _State extends ConsumerState<BookingDetailScreen>
     if (!mounted) return;
     if (reschedule) {
       final worker = Uri.encodeComponent(b.workerId!);
+      // With no interview to move, the new one belongs to this booking.
       await context.push(
         '${Routes.interviewNew}?workerId=$worker'
-        '${id == null ? '' : '&rescheduleId=${Uri.encodeComponent(id)}'}',
+        '${id == null ? '&bookingId=${Uri.encodeComponent(b.id)}' : '&rescheduleId=${Uri.encodeComponent(id)}'}',
       );
     } else if (id != null) {
       await context.push(Routes.path(Routes.interviewDetail, {'id': id}));

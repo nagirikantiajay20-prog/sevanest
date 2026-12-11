@@ -194,8 +194,9 @@ class _FavouritesScreenState extends ConsumerState<FavouritesScreen> {
   }
 
   Widget _card(BuildContext context, FavouriteEntry e) {
-    void open() =>
-        context.push(Routes.path(Routes.workerDetail, {'id': e.workerId}));
+    void open() => context.push(
+      '${Routes.path(Routes.workerDetail, {'id': e.workerId})}?from=shortlist',
+    );
     final heart = FavouriteButton(
       workerId: e.workerId,
       keyName: 'worker_card_fav_btn_${e.workerId}',
@@ -210,7 +211,12 @@ class _FavouritesScreenState extends ConsumerState<FavouritesScreen> {
       heart: heart,
       onOpen: open,
       onInterview: w.canRequestInterview
-          ? () => requestInterviewFor(context, ref, e.workerId)
+          ? () => requestInterviewFor(
+              context,
+              ref,
+              e.workerId,
+              fromShortlist: true,
+            )
           : null,
     );
   }

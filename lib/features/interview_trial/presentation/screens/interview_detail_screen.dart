@@ -531,7 +531,8 @@ class _Body extends ConsumerWidget {
               onCalendar: canCalendar ? () => onCalendar(iv, name) : null,
             ),
           ),
-          if (s == InterviewStatus.requested) ...[
+          if (s == InterviewStatus.requested ||
+              s == InterviewStatus.rescheduleProposed) ...[
             const SizedBox(height: 14),
             Text(
               l10n.interviewCallAfterConfirm,

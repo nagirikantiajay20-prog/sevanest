@@ -245,6 +245,7 @@ class InterviewRequest {
     required this.slot,
     required this.requirement,
     this.note,
+    this.bookingId,
   });
 
   final String workerId;
@@ -253,6 +254,10 @@ class InterviewRequest {
   final String slot;
   final RequirementDraft requirement;
   final String? note;
+
+  /// An existing booking with this worker to hang the interview on; null = make one from
+  /// [requirement].
+  final String? bookingId;
 }
 
 class InterviewPage {

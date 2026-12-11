@@ -24,6 +24,7 @@ import 'package:sevanest_customer/features/customer_profile/presentation/provide
 import 'package:sevanest_customer/features/customer_profile/presentation/widgets/language_chips.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/widgets/profile_photo_avatar.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/widgets/profile_setup_widgets.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 import 'package:sevanest_customer/shared/utils/validators.dart';
 
@@ -112,6 +113,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
       initialPhoto: _homePhoto,
     );
     if (picked != null && mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       setState(() {
         _address = picked.input;
         _homePhoto = picked.photo;
@@ -148,10 +150,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     _burst.forward(from: 0);
   }
 
-  /// This screen's button is Continue, so a refused position must not tell the customer to "save".
+  /// The repository has already retried without the position, so a coordinate refusal reaching
+  /// this screen means the typed address was refused too: blaming "current location" would mislead.
   String _addressErrorText(AppLocalizations l10n, AppFailure f) =>
       isCoordinateRejection(f)
-      ? l10n.addressErrLocationContinue
+      ? l10n.addressErrGeneric
       : addressSubmissionFailureMessage(l10n, f);
 
   Future<void> _submit() async {
@@ -254,14 +257,14 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     if (!mounted) return;
     ref.invalidate(addressesProvider);
     setState(() => _saving = false);
+    // An error from an earlier try must not follow the customer to Home.
+    messenger.hideCurrentSnackBar();
+    if (created != null && isNonHyderabadAddress(created)) {
+      ref.read(coverageNoticeProvider.notifier).set(true);
+    }
     // Navigate first: flipping profileComplete would otherwise race the redirect.
     context.go(Routes.home);
     ref.read(profileCompleteProvider.notifier).set(true);
-    if (created?.isOutsideServiceCity ?? false) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(l10n.addressSavedOutsideCity)));
-    }
   }
 
   @override

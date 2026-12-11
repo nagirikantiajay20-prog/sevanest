@@ -131,9 +131,9 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
     InterviewRequest r, {
     required String idempotencyKey,
   }) async {
-    final booking = await createBooking(r, idempotencyKey);
+    final id = r.bookingId ?? (await createBooking(r, idempotencyKey)).id;
     return _toInterview(
-      await bookings.schedule(booking.id, r.type, at(r.date, r.slot)),
+      await bookings.schedule(id, r.type, at(r.date, r.slot)),
     );
   }
 

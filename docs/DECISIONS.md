@@ -2,6 +2,7 @@
 
 | Date | Decision | Reason | Approved by |
 |---|---|---|---|
+| 2026-12-11 | Request Interview from the shortlist (or with an incomplete requirement) no longer sends the customer to a search: an open request with that worker is opened or reused, otherwise the interview form asks for the missing service, type of work and address. The search draft is not changed | BUG-CUST-027 | Project owner |
 | 2026-12-02 | BUG-CUST-023: coordinates are sent with 6 decimals; a create retried after a lost reply or 5xx first looks for the same saved address; a booking is not sent unless the saved addresses can be re-read; coverage copy on the booking location step updated | Suspected decimal limit on the deployed validator (unconfirmed); no idempotency key on the address route | Pending backend confirmation |
 | 2026-12-02 | "Other Help Reason" is required for category `OTHER` (trimmed, 1-120), sent as `subject`; supersedes the "optional" note of 2026-11-30 | BUG-CUST-026; no other field collects the custom reason | Project owner |
 | 2026-12-02 | Babysitter offers exactly Hourly and Full-time, Cleaning Helper exactly One-time and Hourly, even when `allowedEngagements` differs (narrows the 2026-10-27 "backend wins" rule for these two) | BUG-CUST-024 / 025 | Project owner |

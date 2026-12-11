@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
@@ -11,15 +12,21 @@ import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/core/widgets/labeled_field.dart';
 import 'package:sevanest_customer/core/widgets/sn_states.dart';
+import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/addresses/presentation/screens/address_form_screen.dart'
+    show showAddAddressSheet;
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/interview_labels.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_request_parts.dart';
+import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_requirement_fields.dart';
 import 'package:sevanest_customer/features/legal/legal_consent.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/push_providers.dart';
 import 'package:sevanest_customer/features/notifications/presentation/push_prompt.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
+import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
@@ -41,11 +48,19 @@ class InterviewRequestScreen extends ConsumerStatefulWidget {
   const InterviewRequestScreen({
     required this.workerId,
     this.rescheduleId,
+    this.bookingId,
+    this.fromShortlist = false,
     super.key,
   });
 
   final String workerId;
   final String? rescheduleId;
+
+  /// An existing booking with this worker that still needs its interview.
+  final String? bookingId;
+
+  /// No search led here, so a leftover draft is only used if it fits this worker.
+  final bool fromShortlist;
 
   @override
   ConsumerState<InterviewRequestScreen> createState() => _State();
@@ -57,7 +72,15 @@ class _State extends ConsumerState<InterviewRequestScreen> {
   String? _slot;
   final _note = TextEditingController();
   bool _busy = false;
+
+  /// Set from the tap until the submit ends, including the consent check before [_busy].
+  bool _submitting = false;
   String? _error;
+
+  /// Picks for the details the draft does not have (see [InterviewRequirement]).
+  String? _service;
+  EngagementType? _engagement;
+  String? _addressId;
 
   /// The request that was just created: the "Request sent" card shows until View request.
   String? _sentId;
@@ -71,9 +94,50 @@ class _State extends ConsumerState<InterviewRequestScreen> {
       _sentId == null &&
       (_date != null ||
           _slot != null ||
+          _service != null ||
+          _engagement != null ||
+          _addressId != null ||
           _note.text != ref.read(requirementNoteProvider));
   bool get _canSubmit =>
-      _date != null && _slot != null && !_busy && _check == TimeCheck.ok;
+      _date != null &&
+      _slot != null &&
+      !_busy &&
+      _check == TimeCheck.ok &&
+      (!_needsDetails || (_details(ref.read)?.complete ?? false));
+
+  /// A new booking is made from the requirement: ask for what the draft lacks. A complete draft
+  /// from a search is used as it is.
+  bool get _needsDetails =>
+      !_isReschedule &&
+      widget.bookingId == null &&
+      (widget.fromShortlist ||
+          !hasBookableRequirement(ref.read(requirementDraftProvider)));
+
+  /// Null until the worker, the catalogue and the saved addresses are all loaded.
+  InterviewRequirement? _details(
+    T Function<T>(ProviderListenable<T> provider) get,
+  ) {
+    final worker = get(workerDetailProvider(widget.workerId)).value;
+    final catalogue = get(categoriesProvider).value;
+    final saved = get(addressesProvider).value;
+    if (worker == null || catalogue == null || saved == null) return null;
+    return InterviewRequirement.resolve(
+      draft: get(requirementDraftProvider),
+      workerServices: worker.categories,
+      catalogue: catalogue,
+      saved: saved,
+      serviceId: _service,
+      engagement: _engagement,
+      addressId: _addressId,
+    );
+  }
+
+  Future<void> _addAddress() async {
+    final saved = await showAddAddressSheet(context);
+    if (saved == null || !mounted) return;
+    ref.invalidate(addressesProvider);
+    setState(() => _addressId = saved.id);
+  }
 
   /// Verdict on the chosen time against now and the worker's free windows from the backend; null
   /// until a date, a time and that day's availability are all known.
@@ -140,8 +204,18 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     return DateTime(n.year, n.month, n.day);
   }
 
+  Future<void> _submitOnce() async {
+    // [_sentId]: a tap that lands after the answer but before the success card is drawn.
+    if (_submitting || _sentId != null || !_canSubmit) return;
+    _submitting = true;
+    try {
+      await _submit();
+    } finally {
+      _submitting = false;
+    }
+  }
+
   Future<void> _submit() async {
-    if (!_canSubmit) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -150,6 +224,10 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     final slot = _slot!;
     final startedAt = DateTime.now();
     var gone = false;
+    // Read before any wait, so the request is what the customer saw when tapping.
+    final requirement = _needsDetails
+        ? _details(ref.read)!.requirement
+        : ref.read(requirementDraftProvider);
     if (!_isReschedule && !await ref.read(legalConsentProvider)(context)) {
       return;
     }
@@ -193,7 +271,8 @@ class _State extends ConsumerState<InterviewRequestScreen> {
             date: date,
             slot: slot,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            requirement: ref.read(requirementDraftProvider),
+            requirement: requirement,
+            bookingId: widget.bookingId,
           ),
           idempotencyKey: _key,
         );
@@ -366,6 +445,8 @@ class _State extends ConsumerState<InterviewRequestScreen> {
             interviewSlotsProvider((workerId: widget.workerId, date: date)),
           );
     final kind = interviewTypeName(l10n, _type).toLowerCase();
+    // Watched here so the submit button follows the missing details as they load and are picked.
+    final details = _needsDetails ? _details(ref.watch) : null;
 
     return PopScope(
       canPop: !_dirty || _busy,
@@ -378,7 +459,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
             : l10n.interviewRequestTitle,
         backLabel: l10n.back,
         onBack: () => Navigator.of(context).maybePop(),
-        body: _form(context, l10n, worker, slots, date),
+        body: _form(context, l10n, worker, slots, date, details),
         bottom: RequestSubmitBar(
           summary: date == null || _slot == null || _check != TimeCheck.ok
               ? null
@@ -391,7 +472,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
               : l10n.interviewSubmit,
           loadingLabel: l10n.interviewSubmitting,
           loading: _busy,
-          onPressed: _canSubmit ? _submit : null,
+          onPressed: _canSubmit ? _submitOnce : null,
         ),
         overlay: _sentId == null
             ? null
@@ -441,6 +522,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     AsyncValue<WorkerSummary> worker,
     AsyncValue<List<InterviewSlot>>? slots,
     DateTime? date,
+    InterviewRequirement? details,
   ) {
     var n = 0;
     return SingleChildScrollView(
@@ -486,6 +568,24 @@ class _State extends ConsumerState<InterviewRequestScreen> {
                         ref.invalidate(workerDetailProvider(widget.workerId)),
                   ),
           ),
+          if (_needsDetails && (details?.asksAnything ?? true))
+            RequestSection(
+              number: ++n,
+              title: l10n.interviewDetailsTitle,
+              delayMs: 40,
+              child: details == null
+                  ? _detailsPending(l10n)
+                  : InterviewRequirementFields(
+                      value: details,
+                      onService: (id) => setState(() {
+                        _service = id;
+                        _engagement = null;
+                      }),
+                      onEngagement: (e) => setState(() => _engagement = e),
+                      onAddress: (id) => setState(() => _addressId = id),
+                      onAddAddress: _addAddress,
+                    ),
+            ),
           if (!_isReschedule)
             RequestSection(
               number: ++n,
@@ -567,6 +667,20 @@ class _State extends ConsumerState<InterviewRequestScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  /// The catalogue or the addresses are still loading, or failed.
+  Widget _detailsPending(AppLocalizations l10n) {
+    final error =
+        ref.watch(categoriesProvider).error ??
+        ref.watch(addressesProvider).error;
+    if (error == null) return const LinearProgressIndicator();
+    return SnErrorState(
+      message: failureMessage(l10n, error),
+      onRetry: () => ref
+        ..invalidate(categoriesProvider)
+        ..invalidate(addressesProvider),
     );
   }
 

@@ -480,3 +480,9 @@ Open questions (the app assumes none of these):
 - **Q-C. Alternatives route.** Section "Module 9" says `GET /replacement-requests/{id}/alternatives` shipped in commit `ad37f66`, but `docs/backend_openapi_2026-10-13.json` has no such path (it predates 2026-10-14). Please publish the current OpenAPI.
 - **Q-D. Reason list (Q-54) and notes limit.** No approved reason list; the app sends free text from its own list. Design says notes 500, backend allows 2000; the app uses 2000 (`replacementNotesMaxProvider`). Client must pick.
 - **Q-E. Money.** No rule for fee, refund or re-payment when a replacement booking is created; the app creates no payment and changes no amount.
+
+## BUG-CUST-021 re-check (2026-12-11): the call button depends on a field the contract does not have
+
+- `docs/openapi.json`: `InterviewWorkerView` is `{workerId, name, initials, photoUrl}` (no `phone`), and `GET /interviews/{interviewId}` returns `InterviewView`, which has no `worker`.
+- The app reads `worker.phone` from the detail only (the list fallback described under 2026-11-30 was removed on 2026-12-03). Without it a CONFIRMED interview shows "We don't have a phone number for this worker".
+- **Needed:** return `worker.phone` (E.164) on `GET /interviews/{interviewId}` while the interview is CONFIRMED, only to the booking's customer, and publish it in the OpenAPI.

@@ -52,8 +52,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     // Bring back a requirement left unfinished when the app was closed (shown as a Resume card).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(ref.read(requirementDraftProvider.notifier).restore());
+      if (!mounted) return;
+      unawaited(ref.read(requirementDraftProvider.notifier).restore());
+      if (ref.read(coverageNoticeProvider)) {
+        ref.read(coverageNoticeProvider.notifier).set(false);
+        unawaited(showCoverageNotice(context));
       }
     });
   }

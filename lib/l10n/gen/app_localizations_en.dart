@@ -560,10 +560,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t use your current location. Try locating again, or save to keep the address as typed.';
 
   @override
-  String get addressErrLocationContinue =>
-      'We couldn\'t use your current location. Tap Continue to save the address as typed, or tap the address to locate again.';
-
-  @override
   String get addressDeleted => 'Address deleted';
 
   @override
@@ -3689,7 +3685,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get interviewPhoneUnavailable =>
-      'The worker\'s phone number isn\'t available yet.';
+      'We don\'t have a phone number for this worker. Your interview time is unchanged. Contact support if you need to reach them.';
+
+  @override
+  String get interviewDetailsTitle => 'About the job';
+
+  @override
+  String get interviewDetailsService => 'Service';
+
+  @override
+  String get interviewDetailsEngagement => 'Type of work';
+
+  @override
+  String get interviewDetailsAddress => 'Address';
 
   @override
   String get tkNewDupTitle =>
@@ -4883,6 +4891,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stateHint => 'Enter your state';
+
+  @override
+  String get coverageNoticeBody =>
+      'Our services are currently available in Hyderabad. You can still explore the app, and we plan to expand to more cities.';
+
+  @override
+  String get coverageNoticeOk => 'Got it';
 
   @override
   String get homeCityServiceabilityNotice =>

@@ -33,9 +33,11 @@ const _gps = AddressInput(
   longitude: 78.03727340000002,
 );
 
-const _onProfile =
-    "We couldn't use your current location. Tap Continue to save the address "
-    'as typed, or tap the address to locate again.';
+const _onProfile = 'Something went wrong. Please try again.';
+
+const _coverage =
+    'Our services are currently available in Hyderabad. You can still explore '
+    'the app, and we plan to expand to more cities.';
 
 /// The addresses route of a backend: stores what it is sent, answers with a Kurnool verdict.
 class _Backend {
@@ -163,8 +165,8 @@ void main() {
     expect(api.saved, hasLength(1));
   });
 
-  testWidgets('profile setup: a refused position names the Continue button; '
-      'Continue then saves once and opens Home', (t) async {
+  testWidgets('profile setup: a save refused even without the position shows '
+      'no location error; Continue then saves once and opens Home', (t) async {
     // Refused with and without the position: the error stays visible.
     final api = _Backend()..script.addAll(['reject', 'reject']);
     final location = FakeLocationService()
@@ -199,6 +201,8 @@ void main() {
     await tap('address_save_btn');
     await tap('profile_continue_btn');
     expect(find.text(_onProfile), findsWidgets);
+    expect(find.textContaining('current location'), findsNothing);
+    expect(k('nav_home'), findsNothing);
     expect(api.saved, isEmpty);
 
     await tap('profile_continue_btn');
@@ -287,6 +291,18 @@ void main() {
         await tap('address_save_btn');
         await tap('profile_continue_btn');
         expect(k('nav_home'), findsOneWidget);
+        // Outside coverage only: the notice, dismissed for good by "Got it".
+        if (city == 'Hyderabad') {
+          expect(find.text(_coverage), findsNothing);
+        } else {
+          expect(find.text(_coverage), findsOneWidget);
+          await tap('home_coverage_ok_btn');
+          expect(find.text(_coverage), findsNothing);
+          // Leaving Home and coming back does not show it again.
+          await tap('nav_account');
+          await tap('nav_home');
+          expect(find.text(_coverage), findsNothing);
+        }
         expect(api.posts, hasLength(1));
         expect(api.posts.single.containsKey('latitude'), auto);
         // Real Dio futures do not complete under the fake clock.

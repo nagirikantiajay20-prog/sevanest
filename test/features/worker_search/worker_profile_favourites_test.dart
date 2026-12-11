@@ -310,16 +310,15 @@ void main() {
       expect(isFav(env, 'cook-2'), isFalse);
     });
 
-    testWidgets('SRCH-13 interview with no requirement prompts to search', (
+    testWidgets('SRCH-13 with no requirement the form asks for the details', (
       t,
     ) async {
       final env = await open(t, withDraft: false);
-      await env.go('/workers/cook-2');
+      await env.go('/workers/cook-4');
       await settle(t);
       await tapKey(t, 'worker_request_interview_btn');
-      expect(find.text('Start a search first'), findsOneWidget);
-      await tapKey(t, 'worker_start_search_btn');
-      expect(env.where, '/discover/category');
+      expect(env.where, '/interviews/new');
+      expect(find.text('About the job'), findsOneWidget);
     });
 
     testWidgets('SRCH-13 with a requirement it opens /interviews/new', (

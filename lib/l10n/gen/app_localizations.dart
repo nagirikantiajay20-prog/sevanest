@@ -1099,12 +1099,6 @@ abstract class AppLocalizations {
   /// **'We couldn\'t use your current location. Try locating again, or save to keep the address as typed.'**
   String get addressErrLocation;
 
-  /// No description provided for @addressErrLocationContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'We couldn\'t use your current location. Tap Continue to save the address as typed, or tap the address to locate again.'**
-  String get addressErrLocationContinue;
-
   /// No description provided for @addressDeleted.
   ///
   /// In en, this message translates to:
@@ -6796,8 +6790,32 @@ abstract class AppLocalizations {
   /// No description provided for @interviewPhoneUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'The worker\'s phone number isn\'t available yet.'**
+  /// **'We don\'t have a phone number for this worker. Your interview time is unchanged. Contact support if you need to reach them.'**
   String get interviewPhoneUnavailable;
+
+  /// No description provided for @interviewDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About the job'**
+  String get interviewDetailsTitle;
+
+  /// No description provided for @interviewDetailsService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get interviewDetailsService;
+
+  /// No description provided for @interviewDetailsEngagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Type of work'**
+  String get interviewDetailsEngagement;
+
+  /// No description provided for @interviewDetailsAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get interviewDetailsAddress;
 
   /// No description provided for @tkNewDupTitle.
   ///
@@ -8826,6 +8844,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter your state'**
   String get stateHint;
+
+  /// No description provided for @coverageNoticeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Our services are currently available in Hyderabad. You can still explore the app, and we plan to expand to more cities.'**
+  String get coverageNoticeBody;
+
+  /// No description provided for @coverageNoticeOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get coverageNoticeOk;
 
   /// No description provided for @homeCityServiceabilityNotice.
   ///

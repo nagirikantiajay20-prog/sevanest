@@ -7,7 +7,11 @@ import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/sn_states.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show AuthCta;
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/favourites/presentation/widgets/favourite_button.dart';
+import 'package:sevanest_customer/features/interview_trial/presentation/open_request.dart';
+import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
+import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_requirement_fields.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/support/presentation/widgets/safety_actions.dart';
@@ -17,49 +21,72 @@ import 'package:sevanest_customer/features/worker_search/presentation/providers/
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_page.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
-/// Request interview from the profile or the shortlist: needs a requirement draft first.
+/// Set while an existing request is being looked up, so a second tap does nothing.
+bool _lookingUp = false;
+
+/// Request interview from the results, the profile or the shortlist: always for exactly
+/// [workerId]. From a search the requirement is already complete and the form opens at once.
+/// Otherwise an existing request with this worker is opened or reused, and the form asks for
+/// whatever is still missing.
 Future<void> requestInterviewFor(
   BuildContext context,
   WidgetRef ref,
-  String workerId,
-) async {
-  // An interview request carries the requirement, so there must be one.
-  if (ref.read(requirementDraftProvider).isEmpty) {
-    final l10n = AppLocalizations.of(context);
-    final start = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.workerStartSearchTitle),
-        content: Text(l10n.workerStartSearchBody),
-        actions: [
-          TextButton(
-            key: const Key('worker_start_search_cancel_btn'),
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            key: const Key('worker_start_search_btn'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.workerStartSearch),
-          ),
-        ],
-      ),
+  String workerId, {
+  bool fromShortlist = false,
+}) async {
+  final form =
+      '${Routes.interviewNew}?workerId=${Uri.encodeComponent(workerId)}';
+  if (!fromShortlist &&
+      hasBookableRequirement(ref.read(requirementDraftProvider))) {
+    await context.push<Object?>(form);
+    return;
+  }
+  if (_lookingUp) return;
+  _lookingUp = true;
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final OpenRequest? open;
+  try {
+    open = await findOpenRequest(
+      ref.read(bookingRepositoryProvider),
+      ref.read(interviewRepositoryProvider),
+      workerId,
     );
-    if ((start ?? false) && context.mounted) {
-      await context.push<Object?>(Routes.discoverCategory);
-    }
+  } on Object catch (e) {
+    // Not knowing whether a request exists, don't risk a second one: the customer retries.
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, e))));
+    return;
+  } finally {
+    _lookingUp = false;
+  }
+  if (!context.mounted) return;
+  final interviewId = open?.interviewId;
+  if (interviewId != null) {
+    await context.push<Object?>(
+      Routes.path(Routes.interviewDetail, {'id': interviewId}),
+    );
     return;
   }
   await context.push<Object?>(
-    '${Routes.interviewNew}?workerId=${Uri.encodeComponent(workerId)}',
+    '$form&from=shortlist'
+    '${open == null ? '' : '&bookingId=${Uri.encodeComponent(open.bookingId)}'}',
   );
 }
 
 /// `/workers/:id` (module 05, screen 5.3). Shows only the allow-listed public card: no KYC, no
 /// contact details, no account id.
 class WorkerDetailScreen extends ConsumerWidget {
-  const WorkerDetailScreen({required this.workerId, super.key});
+  const WorkerDetailScreen({
+    required this.workerId,
+    this.fromShortlist = false,
+    super.key,
+  });
   final String workerId;
+
+  /// Opened from the shortlist, where there is no search behind the request.
+  final bool fromShortlist;
 
   /// "Find another": refetch the list (the gone worker drops out) and go back to it.
   void _findAnother(BuildContext context, WidgetRef ref) {
@@ -121,7 +148,12 @@ class WorkerDetailScreen extends ConsumerWidget {
           : _StickyBar(
               workerId: workerId,
               canRequest: worker.canRequestInterview,
-              onRequest: () => requestInterviewFor(context, ref, workerId),
+              onRequest: () => requestInterviewFor(
+                context,
+                ref,
+                workerId,
+                fromShortlist: fromShortlist,
+              ),
             ),
     );
   }

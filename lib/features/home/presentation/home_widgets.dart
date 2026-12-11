@@ -176,6 +176,25 @@ class OfflineBanner extends StatelessWidget {
   }
 }
 
+/// Shown once, on the first Home after onboarding with an address outside Hyderabad.
+Future<void> showCoverageNotice(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      key: const Key('home_coverage_dialog'),
+      content: Text(l10n.coverageNoticeBody),
+      actions: [
+        TextButton(
+          key: const Key('home_coverage_ok_btn'),
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(l10n.coverageNoticeOk),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Informational notice shown on Home when the active address is outside Hyderabad.
 class ServiceAvailabilityBanner extends StatelessWidget {
   const ServiceAvailabilityBanner({super.key});
