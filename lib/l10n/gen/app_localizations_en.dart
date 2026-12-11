@@ -4894,7 +4894,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coverageNoticeBody =>
-      'Our services are currently available in Hyderabad. You can still explore the app, and we plan to expand to more cities.';
+      'Our services are currently available in Hyderabad. You can still explore the app as we expand to more cities.';
 
   @override
   String get coverageNoticeOk => 'Got it';

@@ -155,11 +155,10 @@ abstract interface class AddressRepository {
 bool isServiceableCity(String city) => city.trim().toLowerCase() == 'hyderabad';
 
 /// True when this address is outside Hyderabad (service availability notice shown on Home).
-bool isNonHyderabadAddress(Address address) {
-  if (address.isServiceable == true) return false;
-  if (address.unserviceableReason == 'CITY_NOT_SERVICEABLE') return true;
-  return !isServiceableCity(address.city);
-}
+/// The server's verdict decides; the city name is read only when it sent none.
+bool isNonHyderabadAddress(Address address) => address.isServiceable == null
+    ? !isServiceableCity(address.city)
+    : address.isOutsideServiceCity;
 
 /// The backend has no address photo route or column (Q-138, still open), so the photo field is
 /// hidden and not required. Flip when the backend ships it. Tests set it true (test/flutter_test_config.dart).

@@ -2431,7 +2431,7 @@
   "addressCustomLabelName": "Custom label",
   "stateLabel": "State",
   "stateHint": "Enter your state",
-  "coverageNoticeBody": "Our services are currently available in Hyderabad. You can still explore the app, and we plan to expand to more cities.",
+  "coverageNoticeBody": "Our services are currently available in Hyderabad. You can still explore the app as we expand to more cities.",
   "coverageNoticeOk": "Got it",
   "homeCityServiceabilityNotice": "You can explore all our services here. Bookings are currently available only in Hyderabad. We plan to expand to more cities.",
   "profilePhotoMaxSizeHint": "Maximum image size: 5 MB",

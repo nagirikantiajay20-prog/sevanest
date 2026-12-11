@@ -8848,7 +8848,7 @@ abstract class AppLocalizations {
   /// No description provided for @coverageNoticeBody.
   ///
   /// In en, this message translates to:
-  /// **'Our services are currently available in Hyderabad. You can still explore the app, and we plan to expand to more cities.'**
+  /// **'Our services are currently available in Hyderabad. You can still explore the app as we expand to more cities.'**
   String get coverageNoticeBody;
 
   /// No description provided for @coverageNoticeOk.

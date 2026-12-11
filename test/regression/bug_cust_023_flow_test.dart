@@ -37,7 +37,7 @@ const _onProfile = 'Something went wrong. Please try again.';
 
 const _coverage =
     'Our services are currently available in Hyderabad. You can still explore '
-    'the app, and we plan to expand to more cities.';
+    'the app as we expand to more cities.';
 
 /// The addresses route of a backend: stores what it is sent, answers with a Kurnool verdict.
 class _Backend {
@@ -46,7 +46,8 @@ class _Backend {
   var bookingPosts = 0;
   var listDown = false;
 
-  /// Answers for the next POSTs: 'reject' (400 on latitude), 'lost' (saved, reply lost).
+  /// Answers for the next POSTs: 'reject' (400 on latitude), 'badPincode' (400 on pincode),
+  /// 'lost' (saved, reply lost).
   final script = <String>[];
 
   late final dio = Dio(BaseOptions(baseUrl: 'http://x'))
@@ -68,6 +69,14 @@ class _Backend {
           '{"code":"VALIDATION_FAILED","message":"Request validation failed",'
           '"details":[{"field":"latitude","messages":["latitude must be a '
           'number conforming to the specified constraints"]}]}',
+          400,
+        );
+      }
+      if (step == 'badPincode') {
+        return jsonBody(
+          '{"code":"VALIDATION_FAILED","message":"Request validation failed",'
+          '"details":[{"field":"pincode","messages":["pincode must match '
+          '^[0-9]{6}"]}]}',
           400,
         );
       }
@@ -210,6 +219,77 @@ void main() {
     expect(k('nav_home'), findsOneWidget);
     expect(api.saved.single['city'], 'Kurnool');
     expect(api.posts.last.containsKey('latitude'), isFalse);
+  });
+
+  test('the server verdict decides the coverage notice, not the city name', () {
+    bool notice(String city, bool? served, [String? reason]) =>
+        isNonHyderabadAddress(
+          Address(
+            id: 'a',
+            line: '1',
+            area: 'x',
+            city: city,
+            pincode: '500081',
+            isServiceable: served,
+            unserviceableReason: reason,
+          ),
+        );
+    expect(notice('Kurnool', false, 'CITY_NOT_SERVICEABLE'), isTrue);
+    expect(notice('Secunderabad', true), isFalse);
+    expect(notice('Secunderabad', false, 'AREA_NOT_SERVICEABLE'), isFalse);
+    // No verdict from the server: the city name is all there is.
+    expect(notice('Kurnool', null), isTrue);
+    expect(notice('Hyderabad', null), isFalse);
+  });
+
+  testWidgets('profile setup: a genuine 400 keeps the form and shows the field '
+      'error, with no retry', (t) async {
+    final api = _Backend()..script.add('badPincode');
+    final location = FakeLocationService()
+      ..result = const LocationResult(LocationOutcome.found, _gps);
+    useTestPhone(t);
+    t.view.physicalSize = const Size(1170, 3400);
+    await t.pumpWidget(
+      testRootApp(
+        store: InMemorySessionStore((access: 'a', refresh: 'r')),
+        repo: FakeAuthRepository()..onProfile = () async => false,
+        overrides: [
+          customerProfileRepositoryProvider.overrideWithValue(
+            FakeProfileRepository(),
+          ),
+          addressRepositoryProvider.overrideWithValue(api.repo),
+          locationServiceProvider.overrideWithValue(location),
+        ],
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await t.ensureVisible(k(key));
+      await t.tap(k(key));
+      await t.pumpAndSettle();
+    }
+
+    await t.enterText(k('profile_name_field'), 'Test User');
+    await t.enterText(k('profile_email_field'), 'test@example.com');
+    await t.pump();
+    await tap('profile_address_card');
+    await tap('address_use_location_btn');
+    await tap('address_save_btn');
+    await tap('profile_continue_btn');
+
+    expect(find.text('Please enter a valid 6-digit pincode.'), findsWidgets);
+    expect(k('profile_error_banner'), findsOneWidget);
+    expect(find.text('Test User'), findsOneWidget);
+    expect(k('nav_home'), findsNothing);
+    expect(find.text(_coverage), findsNothing);
+    expect(api.posts, hasLength(1));
+    expect(api.saved, isEmpty);
+
+    // The address is still there: Continue sends it again, position included.
+    await tap('profile_continue_btn');
+    expect(api.posts.last['latitude'], 15.828126);
+    expect(k('nav_home'), findsOneWidget);
+    expect(find.text(_coverage), findsOneWidget);
   });
 
   for (final (city, pin) in [('Hyderabad', '500081'), ('Kurnool', '518002')]) {
