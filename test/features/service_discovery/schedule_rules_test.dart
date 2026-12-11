@@ -314,6 +314,13 @@ void main() {
       expect(budgetStatus(b(null, null, flexible: true), g), BudgetStatus.ok);
     });
 
+    test('UT-BUD-05 negative minimum is invalid; zero is allowed', () {
+      expect(budgetIssue(b(-500, 100)), BudgetIssue.missing);
+      expect(budgetIssue(b(-1, 100)), BudgetIssue.missing);
+      expect(budgetStatus(b(-500, 100), g), BudgetStatus.invalid);
+      expect(budgetIssue(b(0, 100)), isNull);
+    });
+
     test('absurd amounts are invalid', () {
       expect(budgetIssue(b(1000, 600000)), BudgetIssue.tooHigh);
     });

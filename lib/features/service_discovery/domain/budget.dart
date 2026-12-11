@@ -132,7 +132,9 @@ BudgetIssue? budgetIssue(Budget? b) {
   if (b.flexible) return null;
   final min = b.min;
   final max = b.max;
-  if (min == null || max == null || max <= 0) return BudgetIssue.missing;
+  if (min == null || max == null || min < 0 || max <= 0) {
+    return BudgetIssue.missing;
+  }
   if (min > max) return BudgetIssue.minAboveMax;
   if (max > budgetCap(b.period)) return BudgetIssue.tooHigh;
   return null;

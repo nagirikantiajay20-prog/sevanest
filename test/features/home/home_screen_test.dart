@@ -1,4 +1,6 @@
 // WIDGET tests: real app + router + Home, with fake repositories (docs/modules/03 HOME-01..10).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_profile.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/features/favourites/presentation/providers/favourites_providers.dart';
@@ -50,15 +54,37 @@ final _returning = HomeData(
 
 const _elderCta = 'Find a helper';
 
+/// Only `list` is used by Home.
+class _Bookings implements BookingRepository {
+  List<Booking> items = const [];
+  Object? fail;
+  Completer<void>? gate;
+
+  @override
+  Future<BookingPage> list({String? cursor}) async {
+    await gate?.future;
+    final f = fail;
+    if (f != null) throw f;
+    return BookingPage(items, null);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late FakeHomeRepository home;
   late FakeAddressRepository addresses;
+  late _Bookings bookings;
+
+  setUp(() => bookings = _Bookings());
 
   Future<ProviderContainer> launch(
     WidgetTester t, {
     HomeData? data,
     List<Address> addrs = const [_addr],
     CatalogRepository? catalog,
+    bool settle = true,
   }) async {
     useTestPhone(t);
     home = FakeHomeRepository(data ?? _returning);
@@ -71,6 +97,7 @@ void main() {
         home: home,
         catalog: catalog,
         overrides: [
+          bookingRepositoryProvider.overrideWithValue(bookings),
           addressRepositoryProvider.overrideWithValue(addresses),
           favouritesRepositoryProvider.overrideWithValue(
             FakeFavouritesRepository(),
@@ -87,7 +114,14 @@ void main() {
         ],
       ),
     );
-    await t.pumpAndSettle();
+    if (settle) {
+      await t.pumpAndSettle();
+    } else {
+      // The skeleton animates forever, so step through the splash by hand.
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
     return ProviderScope.containerOf(t.element(find.byType(HomeScreen)));
   }
 
@@ -257,6 +291,49 @@ void main() {
       await tapKey(t, 'home_onboarding_cta');
       expect(location(t), '/discover/category');
       expect(c.read(requirementDraftProvider).serviceId, isNull);
+    });
+  });
+
+  group('BUG-004 first-booking prompt', () {
+    const past = Booking(
+      id: 'bk_old',
+      status: BookingStatus.completed,
+      actions: {BookingAction.rebook},
+    );
+
+    testWidgets('past bookings only: no first-booking prompt', (t) async {
+      bookings.items = const [past];
+      await launch(t, data: const HomeData());
+      expect(find.text('No bookings yet'), findsNothing);
+      expect(find.byKey(const Key('home_onboarding_cta')), findsNothing);
+      expect(find.byKey(const Key('home_find_worker_btn')), findsOneWidget);
+      expect(find.text('Your activity'), findsNothing);
+    });
+
+    testWidgets('active booking: activity card, no prompt', (t) async {
+      await launch(t);
+      expect(find.text('Your activity'), findsOneWidget);
+      expect(find.text('Lakshmi Devi'), findsOneWidget);
+      expect(find.text('No bookings yet'), findsNothing);
+    });
+
+    testWidgets('bookings still loading: no prompt yet', (t) async {
+      bookings.gate = Completer<void>();
+      await launch(t, data: const HomeData(), settle: false);
+      expect(find.text('No bookings yet'), findsNothing);
+      bookings.gate!.complete();
+      await t.pumpAndSettle();
+      expect(find.text('No bookings yet'), findsOneWidget);
+    });
+
+    testWidgets('bookings failed: error with retry, not the prompt', (t) async {
+      bookings.fail = const ServerFailure();
+      await launch(t, data: const HomeData());
+      expect(find.text('No bookings yet'), findsNothing);
+      expect(find.text("We couldn't load your home"), findsOneWidget);
+      bookings.fail = null;
+      await tapKey(t, 'home_retry_btn');
+      expect(find.text('No bookings yet'), findsOneWidget);
     });
   });
 

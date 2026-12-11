@@ -110,6 +110,7 @@ Future<DiscoverEnv> launchDiscover(
   CustomerProfileRepository? profiles,
   List<Override> overrides = const [],
   FakeCatalogRepository? catalogRepository,
+  FakeHomeRepository? homeRepository,
 }) async {
   useTestPhone(t);
   if (height != 844) {
@@ -126,7 +127,7 @@ Future<DiscoverEnv> launchDiscover(
       config: config,
       store: InMemorySessionStore((access: 'a', refresh: 'r')),
       repo: auth,
-      home: FakeHomeRepository(const HomeData()),
+      home: homeRepository ?? FakeHomeRepository(const HomeData()),
       catalog: catalog,
       schedule: schedule,
       guidance: guidance,

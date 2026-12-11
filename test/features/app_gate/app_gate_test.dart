@@ -174,6 +174,8 @@ void main() {
       await t.pumpAndSettle();
       expect(calls, greaterThan(before));
       expect(find.byKey(const Key('gate_retry_btn')), findsOneWidget);
+      // Let the mock booking list Home asked for finish.
+      await t.pump(const Duration(seconds: 1));
     });
   });
 

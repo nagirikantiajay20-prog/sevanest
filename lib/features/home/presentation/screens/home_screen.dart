@@ -8,6 +8,7 @@ import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/customer_profile_providers.dart';
 import 'package:sevanest_customer/features/home/domain/home_data.dart';
 import 'package:sevanest_customer/features/home/presentation/home_attendance.dart';
@@ -129,6 +130,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(addressesProvider);
     ref.invalidate(profileProvider);
     ref.invalidate(categoriesProvider);
+    ref.invalidate(bookingListProvider);
     await ref.read(homeProvider.notifier).refresh();
   }
 
@@ -166,7 +168,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final loading = !home.hasValue && !home.hasError;
     final offline = data?.fromCache ?? false;
     final categories = ref.watch(categoriesProvider).value ?? const [];
-    final returning = data != null && !data.isNewUser;
+    // The Home aggregate carries no past bookings, so an empty one is not proof of a new customer:
+    // ask the same list the Bookings tab shows.
+    final bookings = data != null && data.isNewUser
+        ? ref.watch(bookingListProvider)
+        : null;
+    final page = bookings?.value;
+    final noBookings = page != null && page.items.isEmpty && !page.hasMore;
+    final returning =
+        data != null && (!data.isNewUser || (page != null && !noBookings));
 
     return Scaffold(
       backgroundColor: AppColors.ivory,
@@ -255,7 +265,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         const SizedBox(height: 24),
                       ],
                       if (returning) const HomeBookAgain(),
-                      ..._content(home, data, loading),
+                      ..._content(data, loading, bookings, noBookings),
                       if (data != null) HomeTopRated(workers: data.topRated),
                       const HomeFeaturedHeading(),
                       PromoCarousel(onCta: _promoCta),
@@ -277,17 +287,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   List<Widget> _content(
-    AsyncValue<HomeData> home,
     HomeData? data,
     bool loading,
+    AsyncValue<Object?>? bookings,
+    bool noBookings,
   ) {
-    if (loading) {
+    // [bookings] is set only when the answer decides between the first-booking prompt and not.
+    final unconfirmed = bookings != null && !bookings.hasValue;
+    if (loading || (unconfirmed && !bookings.hasError)) {
       return const [HomeSkeleton(), SizedBox(height: 24)];
     }
-    if (data == null) {
+    if (data == null || unconfirmed) {
       return [HomeErrorCard(onRetry: _refresh), const SizedBox(height: 24)];
     }
-    if (data.isNewUser) {
+    if (noBookings) {
       return [OnboardingCard(onFind: _startHire), const SizedBox(height: 24)];
     }
     return [

@@ -3,6 +3,7 @@
 // tests (see the table in docs/PROGRESS.md).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
@@ -32,6 +33,9 @@ void main() {
           t,
           height: 1400,
           overrides: [mockFavouritesOverride()],
+          // Home loads the booking list once it has data; start it failed so each route loads fresh.
+          homeRepository: FakeHomeRepository()
+            ..failNext = const ServerFailure(),
         );
         env.container
             .read(mockApiProvider.notifier)

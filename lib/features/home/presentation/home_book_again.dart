@@ -46,7 +46,8 @@ class HomeBookAgain extends ConsumerWidget {
             ),
           ),
           SizedBox(
-            height: 122,
+            // Grows with the user's text size; a fixed height overflows at 1.3x.
+            height: MediaQuery.textScalerOf(context).scale(122),
             child: ListView.separated(
               key: const Key('home_book_again'),
               scrollDirection: Axis.horizontal,
