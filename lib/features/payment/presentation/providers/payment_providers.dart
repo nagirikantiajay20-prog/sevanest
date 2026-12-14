@@ -61,6 +61,7 @@ class PendingPaymentStore {
   static const _bookingKey = 'pending_payment_booking_id';
   static const _atKey = 'pending_payment_saved_at';
   static const _statusKey = 'pending_payment_last_status';
+  static const _paidKey = 'pending_payment_sdk_paid_id';
 
   Future<String?> read() async =>
       (await SharedPreferences.getInstance()).getString(_key);
@@ -79,8 +80,19 @@ class PendingPaymentStore {
     if (status != null) await p.setString(_statusKey, status);
   }
 
-  Future<void> clear() async {
+  /// The gateway reported this payment as paid: after a restart too, it is confirmed and never
+  /// offered again. Only the payment id is kept, never the SDK's payment id or signature.
+  Future<void> markReportedPaid(String id) async =>
+      (await SharedPreferences.getInstance()).setString(_paidKey, id);
+
+  Future<bool> wasReportedPaid(String id) async =>
+      (await SharedPreferences.getInstance()).getString(_paidKey) == id;
+
+  /// Clears the record of [id] only; another payment's record stays.
+  Future<void> clearFor(String id) async {
     final p = await SharedPreferences.getInstance();
+    if (p.getString(_paidKey) == id) await p.remove(_paidKey);
+    if (p.getString(_key) != id) return;
     for (final k in [_key, _bookingKey, _atKey, _statusKey]) {
       await p.remove(k);
     }
@@ -209,12 +221,16 @@ class TransactionListNotifier extends AsyncNotifier<PagedState<Payment>> {
     final cur = state.value;
     if (cur == null || !cur.canLoadMore) return;
     state = AsyncData(cur.loadingMore());
+    // A refresh or filter change rebuilds the list: an older page must not replace it.
+    final asked = ref;
     try {
       final page = await ref
           .read(paymentRepositoryProvider)
           .list(cursor: cur.nextCursor, status: _status, refunded: _refunded);
+      if (!asked.mounted) return;
       state = AsyncData(cur.appended(page.items, page.nextCursor));
     } on Object catch (e) {
+      if (!asked.mounted) return;
       state = AsyncData(cur.failedMore(e));
     }
   }

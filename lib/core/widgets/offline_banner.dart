@@ -27,43 +27,47 @@ class OfflineBannerHost extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final offline = ref.watch(onlineProvider).value == false;
-    if (!offline) return child;
+    // The same tree shape online and offline: returning [child] on its own would rebuild every
+    // host below from scratch on each change of connection.
     return Column(
       children: [
-        Material(
-          color: AppColors.warnBg,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              key: const Key('offline_banner'),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.wifi_off_rounded,
-                    size: 18,
-                    color: AppColors.warnIcon,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context).offlineBanner,
-                      style: AppText.label.copyWith(color: AppColors.warnText),
+        if (offline)
+          Material(
+            color: AppColors.warnBg,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                key: const Key('offline_banner'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.wifi_off_rounded,
+                      size: 18,
+                      color: AppColors.warnIcon,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        AppLocalizations.of(context).offlineBanner,
+                        style: AppText.label.copyWith(
+                          color: AppColors.warnText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
         // The strip already covers the status bar, so the page below must not pad for it again.
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: true,
+            removeTop: offline,
             child: child,
           ),
         ),

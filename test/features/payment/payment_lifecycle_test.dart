@@ -187,6 +187,8 @@ void main() {
           'pending_payment_booking_id',
           'pending_payment_saved_at',
           'pending_payment_last_status',
+          // BUG-R2-002: the id of a payment the gateway reported paid, so a restart cannot offer it.
+          'pending_payment_sdk_paid_id',
         });
         expect(prefs.getString('pending_payment_id'), 'pay_1');
         expect(prefs.getString('pending_payment_booking_id'), 'bk_1');

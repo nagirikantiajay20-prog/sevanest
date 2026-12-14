@@ -65,13 +65,19 @@ class _State extends ConsumerState<PaymentScreen> {
   String get _bookingId =>
       _s.payment?.bookingId ?? _s.bookingId ?? widget.bookingId ?? '';
 
-  void _showCancelled() {
+  void _showNotice(PayNotice notice) {
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(l10n.payCancelledSnack),
+          content: Text(switch (notice) {
+            PayNotice.cancelled => l10n.payCancelledSnack,
+            PayNotice.offline => failureMessage(
+              l10n,
+              const NetworkFailure(null, false, true),
+            ),
+          }),
           // Above the Pay bar, so the button stays tappable while it shows.
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -121,7 +127,7 @@ class _State extends ConsumerState<PaymentScreen> {
     final locale = Localizations.localeOf(context).toString();
     final s = ref.watch(paymentFlowProvider);
     ref.listen(paymentFlowProvider.select((f) => f.notice), (_, n) {
-      if (n == PayNotice.cancelled) _showCancelled();
+      if (n != null) _showNotice(n);
     });
     final flow = _flow;
     final p = s.payment;
@@ -224,7 +230,7 @@ class _State extends ConsumerState<PaymentScreen> {
             label: l10n.payRefresh,
             onPressed: flow.refresh,
           ),
-          if (s.resumed && (p?.canPay ?? false))
+          if (s.canPayAgain)
             PayOutline(
               key: const Key('payment_pay_again_btn'),
               label: l10n.payAgain,
