@@ -18,7 +18,6 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 class ResultWorkerCard extends ConsumerWidget {
   const ResultWorkerCard({
     required this.worker,
-    required this.bestMatch,
     required this.onView,
     required this.onInterview,
     this.trailing,
@@ -27,8 +26,6 @@ class ResultWorkerCard extends ConsumerWidget {
 
   final WorkerSummary worker;
 
-  /// First card of a default-ordered list gets the amber "Best match" ribbon.
-  final bool bestMatch;
   final VoidCallback onView;
 
   /// Null disables Interview (the backend will not take requests for this worker).
@@ -45,7 +42,6 @@ class ResultWorkerCard extends ConsumerWidget {
         ? (worker.ratingAverage! / scale).clamp(0.0, 1.0)
         : 0.0;
     final months = worker.experienceMonths;
-    final window = worker.availability.firstOrNull;
     final rating = worker.hasRating
         ? ratingText(worker.ratingAverage!, scale)
         : l10n.workerNew;
@@ -79,7 +75,7 @@ class ResultWorkerCard extends ConsumerWidget {
             borderRadius: BorderRadius.circular(28),
             onTap: onView,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(16, bestMatch ? 34 : 16, 16, 16),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -189,7 +185,7 @@ class ResultWorkerCard extends ConsumerWidget {
                       Icons.notes_rounded,
                       worker.languages.map(languageName).join(' · '),
                     ),
-                  if (window != null)
+                  for (final window in worker.availability)
                     _Meta(
                       Icons.schedule_rounded,
                       l10n.workerAvailableWindow(window.start, window.end),
@@ -220,49 +216,6 @@ class ResultWorkerCard extends ConsumerWidget {
               ),
             ),
           ),
-          if (bestMatch)
-            Positioned(
-              top: 0,
-              left: 16,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.amber, AppColors.amber400],
-                  ),
-                  borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(12),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.amber.withValues(alpha: 0.45),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      size: 13,
-                      color: AppColors.orange4A2C00,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      AppLocalizations.of(context).resultsSortBest,
-                      style: AppText.body.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.4,
-                        color: AppColors.orange4A2C00,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
         ],
       ),
     );

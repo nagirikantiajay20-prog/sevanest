@@ -197,21 +197,22 @@ class _FilterSheetState extends ConsumerState<_FilterSheet>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    section(
-                      l10n.filterAvailability,
-                      l10n.filterAvailabilitySub,
-                      [
-                        for (final a in AvailabilityFilter.values)
-                          _chip(
-                            key: Key('filter_availability_${a.name}'),
-                            label: _availabilityLabel(l10n, a),
-                            icon: _availabilityIcon(a),
-                            value: a,
-                            current: _availability,
-                            onChanged: (v) => _availability = v,
-                          ),
-                      ],
-                    ),
+                    if (base?.hours == null)
+                      section(
+                        l10n.filterAvailability,
+                        l10n.filterAvailabilitySub,
+                        [
+                          for (final a in AvailabilityFilter.values)
+                            _chip(
+                              key: Key('filter_availability_${a.name}'),
+                              label: _availabilityLabel(l10n, a),
+                              icon: _availabilityIcon(a),
+                              value: a,
+                              current: _availability,
+                              onChanged: (v) => _availability = v,
+                            ),
+                        ],
+                      ),
                     section(l10n.filterLanguage, l10n.filterLanguageSub, [
                       for (final e in workerLanguages.entries)
                         _chip(
@@ -243,13 +244,6 @@ class _FilterSheetState extends ConsumerState<_FilterSheet>
                         ),
                     ]),
                     section(l10n.filterSort, l10n.filterSortSub, [
-                      _chip(
-                        key: const Key('filter_sort_bestMatch'),
-                        label: l10n.filterSortBest,
-                        value: WorkerSort.bestMatch,
-                        current: _sort,
-                        onChanged: (v) => _sort = v,
-                      ),
                       _chip(
                         key: const Key('filter_sort_rating'),
                         label: l10n.filterSortRating,

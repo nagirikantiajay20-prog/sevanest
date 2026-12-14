@@ -17,6 +17,7 @@ import 'package:sevanest_customer/features/favourites/presentation/providers/fav
 import 'package:sevanest_customer/features/favourites/presentation/widgets/favourite_button.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
@@ -118,8 +119,12 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     final filters = ref.watch(workerFiltersProvider);
     final draft = ref.watch(requirementDraftProvider);
     final category = ref.watch(selectedCategoryProvider);
-    final results = ref.watch(workerSearchProvider);
+    final search = ref.watch(workerSearchProvider);
     final notifier = ref.read(workerSearchProvider.notifier);
+    final query = ref.watch(workerQueryProvider);
+    final results = notifier.loadedQuery == query
+        ? search
+        : search.unwrapPrevious();
     final saved = ref.watch(favouriteProvider).value?.ids.length ?? 0;
     final area = draft.address?.area ?? '';
     final locale = Localizations.localeOf(context).toString();
@@ -132,8 +137,21 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
           Routes.discoverEngagement,
         ),
       if (area.isNotEmpty) (area, Routes.discoverLocation),
+      if (draft.timing?.hours != null)
+        (
+          formatTimeSpan(
+            draft.timing!.startMinutes!,
+            draft.timing!.endMinutes!,
+          ),
+          Routes.discoverTiming,
+        ),
       if (draft.startDate != null)
-        (formatDate(draft.startDate!, locale), Routes.discoverStartDate),
+        (
+          formatDate(draft.startDate!, locale),
+          draft.skipsStartDateStep
+              ? Routes.discoverTiming
+              : Routes.discoverStartDate,
+        ),
     ];
 
     return FindGlassPage(
@@ -211,11 +229,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
               data: (p) {
                 loadMoreIfShort(_scroll, p, notifier.loadMore);
                 final items = p.items;
-                // The true total from the count endpoint; the loaded count until it answers.
-                final query = ref.watch(workerQueryProvider);
-                final total = query == null
-                    ? null
-                    : ref.watch(workerCountProvider(query)).value;
+                final total = notifier.total;
                 return RefreshIndicator(
                   onRefresh: notifier.refresh,
                   child: ListView(
@@ -249,6 +263,26 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                           ),
                         ),
                       ),
+                      // Say what the search could not take into account.
+                      for (final note in [
+                        if ((draft.budget != null && !draft.budget!.flexible) ||
+                            (draft.timing?.days.isNotEmpty ?? false))
+                          l10n.resultsNotFiltered,
+                        if (draft.timing?.window == TimeWindow.night &&
+                            draft.timing?.hours == null)
+                          l10n.resultsNightNotFiltered,
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+                          child: Text(
+                            note,
+                            style: AppText.body.copyWith(
+                              fontSize: 13,
+                              height: 1.35,
+                              color: dsMuted,
+                            ),
+                          ),
+                        ),
                       for (final (i, w) in items.indexed) ...[
                         KeyedSubtree(
                           key: Key('worker_card_${w.id}'),
@@ -256,10 +290,6 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                             delayMs: 120.0 + 100 * i.clamp(0, 5),
                             child: ResultWorkerCard(
                               worker: w,
-                              bestMatch:
-                                  i == 0 &&
-                                  (filters.sort == null ||
-                                      filters.sort == WorkerSort.bestMatch),
                               trailing: SizedBox(
                                 width: 48,
                                 height: 48,
@@ -353,26 +383,18 @@ class _RequirementChip extends StatelessWidget {
   );
 }
 
-/// Best match / Rating / Experience as one frosted track with a navy thumb that slides.
+/// Experience / Rating as one frosted track with a navy thumb that slides.
 class _SortSegments extends StatelessWidget {
   const _SortSegments({required this.sort, required this.onChanged});
   final WorkerSort? sort;
   final ValueChanged<WorkerSort> onChanged;
 
-  static const _order = [
-    WorkerSort.bestMatch,
-    WorkerSort.highestRated,
-    WorkerSort.mostExperienced,
-  ];
+  static const _order = [WorkerSort.mostExperienced, WorkerSort.highestRated];
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final labels = [
-      l10n.resultsSortBest,
-      l10n.resultsSortRating,
-      l10n.resultsSortExperience,
-    ];
+    final labels = [l10n.resultsSortExperience, l10n.resultsSortRating];
     final selected = sort == null ? 0 : _order.indexOf(sort!);
     return DiscoverGlass(
       radius: 18,
@@ -385,9 +407,9 @@ class _SortSegments extends StatelessWidget {
               AnimatedAlign(
                 duration: const Duration(milliseconds: 400),
                 curve: const Cubic(.34, 1.4, .64, 1),
-                alignment: Alignment(-1 + selected.toDouble(), 0),
+                alignment: Alignment(selected == 0 ? -1 : 1, 0),
                 child: FractionallySizedBox(
-                  widthFactor: 1 / 3,
+                  widthFactor: 1 / _order.length,
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -413,7 +435,7 @@ class _SortSegments extends StatelessWidget {
                 label: l10n.resultsSortLabel,
                 child: Row(
                   children: [
-                    for (var i = 0; i < 3; i++)
+                    for (var i = 0; i < _order.length; i++)
                       Expanded(
                         child: Semantics(
                           button: true,

@@ -110,3 +110,12 @@
 | 2026-10-27 | Android/iOS native launch screens made plain white with no icon, so only the Flutter splash shows | Android 12+ system splash drew the launcher icon first | Native |
 | 2026-12-14 | "View active service" and "Receipt" on booking detail follow the booking status (`bookingScreenLinks`), in addition to `allowedActions`; Replace / Rate / Cancel / Pay still come only from the backend | `CustomerBookingView.allowedActions` (docs/openapi.json) never lists the two screen links, so live ACTIVE / CONFIRMED bookings lost them | R2-SVC-001 |
 | 2026-12-14 | The cancel sheet links the backend's `policy` text (`GET /app-config`) when configured; replaces the 2026-10-13 "no refund text is shown". The refund box on the receipt names only the status: no amount, timeline or destination | Module 08 screen 8.4; the contract has no refund amount or timeline | R2-PAY-021 |
+
+## 2026-12-14 worker search and interview audit
+
+| Date | Decision | Why | Type |
+| --- | --- | --- | --- |
+| 2026-12-14 | Interview time is chosen only from the start times `GET /search/workers/{id}/slots` returns; the free clock picker and client-side window checks are removed | Audit brief from the project owner; supersedes the earlier free-minute picker | Owner |
+| 2026-12-14 | Search sends the draft's working hours; overnight or flexible hours are not sent | Contract requires from < to | Contract |
+| 2026-12-14 | A booking created to hold an interview sends `forInterview: true` | Without it the live API returns 422 | Contract, live verified |
+| 2026-12-14 | "Best match" sort removed; budget, weekdays and night hours are disclosed as not filtering | No backend ranking or parameters | Honesty rule |

@@ -358,6 +358,7 @@ class BookingRequest {
     this.availableFrom,
     this.availableTo,
     this.workerId,
+    this.forInterview = false,
     this.budgetMin,
     this.budgetMax,
     this.budgetPeriod,
@@ -372,6 +373,7 @@ class BookingRequest {
   final String? availableFrom;
   final String? availableTo;
   final String? workerId;
+  final bool forInterview;
   final int? budgetMin;
   final int? budgetMax;
   final BudgetPeriod? budgetPeriod;

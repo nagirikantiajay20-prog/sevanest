@@ -23,6 +23,7 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 /// Set while an existing request is being looked up, so a second tap does nothing.
 bool _lookingUp = false;
+bool _opening = false;
 
 /// Request interview from the results, the profile or the shortlist: always for exactly
 /// [workerId]. From a search the requirement is already complete and the form opens at once.
@@ -36,12 +37,15 @@ Future<void> requestInterviewFor(
 }) async {
   final form =
       '${Routes.interviewNew}?workerId=${Uri.encodeComponent(workerId)}';
+  if (_lookingUp || _opening) return;
   if (!fromShortlist &&
       hasBookableRequirement(ref.read(requirementDraftProvider))) {
+    // Two taps in one frame would open two forms.
+    _opening = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
     await context.push<Object?>(form);
     return;
   }
-  if (_lookingUp) return;
   _lookingUp = true;
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);

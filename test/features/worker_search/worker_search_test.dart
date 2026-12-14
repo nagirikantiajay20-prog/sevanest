@@ -5,9 +5,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
+import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_remote.dart';
 import 'package:sevanest_customer/features/worker_search/domain/worker_search.dart';
@@ -45,11 +48,16 @@ class _FakeRepo implements WorkerSearchRepository {
   }
 }
 
-ProviderContainer _container(_FakeRepo repo) {
+ProviderContainer _container(_FakeRepo repo, {bool emptyAreas = false}) {
   final c = ProviderContainer(
+    retry: (_, _) => null, // Match SessionResetHost.
     overrides: [
       workerSearchRepositoryProvider.overrideWithValue(repo),
-      serviceAreasProvider.overrideWith((ref) async => const []),
+      serviceAreasProvider.overrideWith(
+        (ref) async => emptyAreas
+            ? const <ServiceArea>[]
+            : const [ServiceArea(id: 'a1', name: 'Madhapur')],
+      ),
     ],
   );
   addTearDown(c.dispose);
@@ -150,6 +158,7 @@ void main() {
 
       final first = await repo.search(q);
       expect(first.nextCursor, '2');
+      expect(first.total, 25);
       expect(seen.single.path, '/search/workers');
       expect(seen.single.queryParameters, {
         'page': 1,
@@ -165,6 +174,50 @@ void main() {
   });
 
   group('WorkerSearchNotifier', () {
+    test(
+      'draft hours, area and date reach both search and count after filtering',
+      () async {
+        final c = _container(_FakeRepo());
+        c.read(requirementDraftProvider.notifier)
+          ..setTiming(initialTiming(TimingVariant.fullTime))
+          ..setStartDate(DateTime(2026, 10, 20));
+        await c.read(workerSearchProvider.future);
+        final query = c
+            .read(workerQueryProvider)!
+            .withFilters(const WorkerFilters(language: 'en'));
+        final seen = <RequestOptions>[];
+        final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+          ..httpClientAdapter = FakeAdapter((o) async {
+            seen.add(o);
+            return jsonBody('{"total":0,"data":[]}', 200);
+          });
+        final remote = WorkerSearchRepositoryRemote(dio);
+        await remote.search(query);
+        await remote.count(query);
+        for (final o in seen) {
+          final params = o.queryParameters;
+          expect(params['areaId'], 'a1');
+          expect(params['availableFrom'], '08:00');
+          expect(params['availableTo'], '16:00');
+          expect(params['startDate'], '2026-10-20');
+          expect(params['language'], 'en');
+        }
+      },
+    );
+
+    test(
+      'unknown area never sends the address name as the service ID',
+      () async {
+        final repo = _FakeRepo();
+        final c = _container(repo, emptyAreas: true);
+        await expectLater(
+          c.read(workerSearchProvider.future),
+          throwsA(isA<ValidationFailure>()),
+        );
+        expect(repo.cursors, isEmpty);
+      },
+    );
+
     test('SRCH-06 next page uses the cursor the backend gave', () async {
       final repo = _FakeRepo();
       final c = _container(repo);
@@ -301,6 +354,20 @@ void main() {
       expect(find.textContaining('earlier'), findsOneWidget);
     });
 
+    testWidgets(
+      'failed filter change cannot show the previous query as a match',
+      (t) async {
+        final env = await open(t);
+        mock(env).set(const MockApiState(mode: MockMode.error));
+        env.container
+            .read(workerFiltersProvider.notifier)
+            .set(const WorkerFilters(language: 'ta'));
+        await settle(t);
+        expect(find.byKey(const Key('worker_card_cook-1')), findsNothing);
+        expect(find.byKey(const Key('error_retry_btn')), findsOneWidget);
+      },
+    );
+
     testWidgets('error with no earlier list shows Retry', (t) async {
       final env = await launchDiscover(t);
       env.stepsOneToThree(EngagementType.fullTime);
@@ -314,4 +381,33 @@ void main() {
       expect(find.byKey(const Key('worker_card_cook-1')), findsOneWidget);
     });
   });
+  test(
+    'filters do not carry into another service; hours follow Timing',
+    () async {
+      final c = _container(_FakeRepo());
+      c.listen(workerFiltersProvider, (_, _) {});
+      c
+          .read(workerFiltersProvider.notifier)
+          .set(const WorkerFilters(language: 'en'));
+      expect(c.read(workerFiltersProvider).count, 1);
+      c.read(requirementDraftProvider.notifier).setService('driver');
+      expect(c.read(workerFiltersProvider), const WorkerFilters());
+    },
+  );
+
+  test(
+    'night hours cross midnight, which search cannot take, so none are sent',
+    () {
+      const night = Timing(
+        window: TimeWindow.night,
+        startMinutes: 1200,
+        endMinutes: 300,
+      );
+      expect(night.hours, isNull);
+      expect(const Timing(startMinutes: 540, endMinutes: 1020).hours, (
+        from: '09:00',
+        to: '17:00',
+      ));
+    },
+  );
 }

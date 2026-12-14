@@ -10,6 +10,7 @@ import 'package:sevanest_customer/features/interview_trial/data/interview_reposi
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/requirement_draft.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_mock.dart';
 
 import '../../helpers/fakes.dart';
@@ -46,6 +47,8 @@ void main() {
       BookingRepositoryRemote(dio),
       WorkerSearchRepositoryMock(() => const MockApiState(returningUser: true)),
       areaIdFor: (d) async => 'a1',
+      // Before the fixtures' dates, whatever day the suite runs on.
+      now: () => DateTime(2026, 10, 30),
     );
   }
 
@@ -93,8 +96,9 @@ void main() {
     );
     final posts = seen.where((o) => o.method == 'POST').toList();
     expect(posts.map((o) => o.path), ['/bookings', '/interviews']);
-    expect(posts[0].headers['Idempotency-Key'], 'k1-booking');
+    expect(posts[0].headers['Idempotency-Key'], startsWith('k1-booking-'));
     expect((posts[0].data as Map)['workerId'], 'cook-1');
+    expect((posts[0].data as Map)['forInterview'], isTrue);
     // A flexible requirement still sends the hours window the backend requires.
     expect((posts[0].data as Map)['availableFrom'], isNotNull);
     expect((posts[0].data as Map)['availableTo'], isNotNull);
@@ -120,6 +124,26 @@ void main() {
         slot: slot,
         requirement: requirement,
       );
+
+  test(
+    'request from a matched booking never creates a duplicate booking',
+    () async {
+      await repo(routes).create(
+        InterviewRequest(
+          bookingId: 'bk1',
+          workerId: 'w1',
+          type: InterviewType.trial,
+          date: DateTime(2026, 11, 3),
+          slot: '10:00',
+          requirement: const RequirementDraft(),
+        ),
+        idempotencyKey: 'existing',
+      );
+      final write = seen.where((o) => o.method == 'POST').single;
+      expect(write.path, '/interviews');
+      expect((write.data as Map)['bookingId'], 'bk1');
+    },
+  );
 
   test('trial 7 Nov 4 PM goes out as 16:00 India time (10:30 UTC)', () async {
     await repo(
@@ -151,6 +175,7 @@ void main() {
       expect((posts[1].data as Map)['bookingId'], 'bk1');
       final booking = posts[0].data as Map;
       expect(booking['workerId'], 'cook-1');
+      expect(booking['forInterview'], isTrue);
       // The booking carries the requirement's hours, never the interview time.
       expect('$booking', isNot(contains('18:00')));
       expect(booking['startDate'], '2026-11-05');
@@ -265,7 +290,7 @@ void main() {
       posts.every((o) => '${o.headers['Idempotency-Key']}'.isNotEmpty),
       isTrue,
     );
-    expect(posts[0].headers['Idempotency-Key'], 'k2');
+    expect(posts[0].headers['Idempotency-Key'], startsWith('k2-'));
     expect((posts[0].data as Map)['preferredAt'], isA<String>());
     expect((posts[1].data as Map)['reason'], 'Plans changed');
     expect((posts[2].data as Map)['outcomeNote'], isNotEmpty);
@@ -304,6 +329,139 @@ void main() {
     });
     expect((await r.list(cursor: '3')).nextCursor, isNull);
     expect(seen.last.queryParameters['page'], 3);
+  });
+
+  test(
+    'INT-06 lost write response is reconciled only against its own booking',
+    () async {
+      final r = repo((o) async {
+        if (o.path == '/interviews') return jsonBody('{}', 503);
+        if (o.path == '/bookings/bk1/interviews') {
+          return jsonBody('[${interviewJson()}]', 200);
+        }
+        return routes(o);
+      });
+      final result = await r.create(
+        InterviewRequest(
+          workerId: 'w1',
+          type: InterviewType.trial,
+          date: DateTime(2026, 11, 3),
+          slot: '10:00',
+          requirement: requirement.withTiming(
+            initialTiming(TimingVariant.fullTime),
+          ),
+        ),
+        idempotencyKey: 'retry',
+      );
+      expect(result.id, 'iv1');
+      expect(result.status, InterviewStatus.requested);
+      expect(seen.where((o) => o.method == 'POST'), hasLength(2));
+      await expectLater(
+        r.create(
+          req(InterviewType.interview, '10:00', day: 3),
+          idempotencyKey: 'other',
+        ),
+        throwsA(isA<ServerFailure>()),
+      );
+    },
+  );
+
+  test(
+    'missing length and wrong day are errors, not empty or assumed slots',
+    () async {
+      final day = DateTime(2026, 11, 3);
+      for (final body in [
+        '{"date":"2026-11-03","slots":[]}',
+        '{"date":"2026-11-04","slotMinutes":60,"slots":[]}',
+      ]) {
+        await expectLater(
+          repo((o) async => jsonBody(body, 200)).slots('w1', day),
+          throwsA(isA<UnknownFailure>()),
+        );
+      }
+    },
+  );
+
+  // A refused duplicate: the matched booking an earlier attempt made is picked up again, so the
+  // customer is not stuck; with a request already open on it, it stays a duplicate.
+  for (final open in [false, true]) {
+    test('duplicate booking with ${open ? 'an' : 'no'} open request', () async {
+      const matched =
+          '{"id":"bk9","status":"MATCHED","workerId":"cook-1",'
+          '"category":{"code":"COOK","name":"Cook"},"engagement":"PART_TIME",'
+          '"addressId":"ad1"}';
+      final r = repo((o) async {
+        if (o.path == '/bookings' && o.method == 'POST') {
+          return jsonBody('{"code":"DUPLICATE_BOOKING"}', 409);
+        }
+        if (o.path == '/bookings') {
+          return jsonBody('{"data":[$matched],"meta":{"total":1}}', 200);
+        }
+        if (o.path == '/bookings/bk9/interviews') {
+          return jsonBody(open ? '[${interviewJson()}]' : '[]', 200);
+        }
+        if (o.path == '/bookings/bk9') return jsonBody(matched, 200);
+        return jsonBody(interviewJson(), 201);
+      });
+      final sent = r.create(
+        InterviewRequest(
+          workerId: 'cook-1',
+          type: InterviewType.trial,
+          date: DateTime(2026, 11, 3),
+          slot: '10:00',
+          requirement: requirement,
+        ),
+        idempotencyKey: 'k9',
+      );
+      if (open) {
+        await expectLater(sent, throwsA(isA<ConflictFailure>()));
+        expect(
+          seen.where((o) => o.method == 'POST' && o.path == '/interviews'),
+          isEmpty,
+        );
+      } else {
+        await sent;
+        final post = seen.lastWhere(
+          (o) => o.method == 'POST' && o.path == '/interviews',
+        );
+        expect((post.data as Map)['bookingId'], 'bk9');
+      }
+    });
+  }
+
+  test(
+    'a start date that has passed is replaced by the interview day',
+    () async {
+      await repo(routes).create(
+        InterviewRequest(
+          workerId: 'cook-1',
+          type: InterviewType.interview,
+          date: DateTime(2026, 11, 3),
+          slot: '10:00',
+          requirement: requirement.withStartDate(DateTime(2026, 10, 1)),
+        ),
+        idempotencyKey: 'k',
+      );
+      expect((seen.first.data as Map)['startDate'], '2026-11-03');
+    },
+  );
+
+  test('a new time gets a new reschedule key; a retry keeps it', () async {
+    final r = repo(routes);
+    for (final slot in ['10:00', '10:00', '11:00']) {
+      await r.reschedule(
+        'iv1',
+        DateTime(2026, 11, 3),
+        slot,
+        idempotencyKey: 'k',
+      );
+    }
+    final keys = [
+      for (final o in seen.where((o) => o.path == '/interviews/iv1/reschedule'))
+        o.headers['Idempotency-Key'],
+    ];
+    expect(keys[0], keys[1]);
+    expect(keys[2], isNot(keys[0]));
   });
 
   test('slots reads the day, keeps valid times; a 400 is a failure', () async {

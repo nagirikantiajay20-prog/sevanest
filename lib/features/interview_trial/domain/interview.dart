@@ -226,12 +226,12 @@ int? parseSlot(String? s) {
 String slotId(int minutes) =>
     '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
 
-/// One bookable start time. One hour long (assumed: the backend has no slot endpoint yet).
+/// One start time returned for the selected worker and date.
 class InterviewSlot {
   const InterviewSlot(this.id, {this.minutes = 60});
   final String id;
 
-  /// Slot length from `GET /search/workers/{id}/slots` -> `slotMinutes` (60 when absent).
+  /// Slot length from `GET /search/workers/{id}/slots` -> `slotMinutes` (required for live responses).
   final int minutes;
   int get startMinutes => parseSlot(id) ?? 0;
   int get endMinutes => startMinutes + minutes;
@@ -266,9 +266,8 @@ class InterviewPage {
   final String? nextCursor;
 }
 
-/// Hourly start times inside a worker's availability window (09:00-18:00 when it states none). On
-/// the current day a slot must start at least an hour from [now]. The backend only checks that the
-/// time is in the future, so the windows are the app's own guard against pointless requests.
+/// Only used by the test booking adapter. Live scheduling always loads the
+/// selected worker's actual starts from the slots endpoint.
 List<InterviewSlot> generateInterviewSlots({
   required DateTime date,
   required DateTime now,
@@ -287,49 +286,27 @@ List<InterviewSlot> generateInterviewSlots({
   ];
 }
 
-/// Outcome of checking a customer-chosen start time (see [checkInterviewTime]).
-enum TimeCheck { ok, past, tooEarly, unavailable }
+/// Only exact starts in the response can be selected. Adjacent starts do
+/// not guarantee the availability of any time between them.
+bool isFutureStart(DateTime date, int minutes, DateTime now) => DateTime(
+  date.year,
+  date.month,
+  date.day,
+  minutes ~/ 60,
+  minutes % 60,
+).isAfter(now);
 
-/// The worker's free stretches (minutes since midnight, start to end) on one day: the slots the
-/// backend returned, merged where they touch.
-List<({int start, int end})> freeWindows(List<InterviewSlot> slots) {
-  final sorted = [...slots]
-    ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
-  final out = <({int start, int end})>[];
-  for (final s in sorted) {
-    if (out.isNotEmpty && s.startMinutes <= out.last.end) {
-      final last = out.removeLast();
-      out.add((
-        start: last.start,
-        end: s.endMinutes > last.end ? s.endMinutes : last.end,
-      ));
-    } else {
-      out.add((start: s.startMinutes, end: s.endMinutes));
-    }
-  }
-  return out;
-}
+bool isOfferedSlot(
+  String? slot,
+  DateTime date,
+  DateTime now,
+  List<InterviewSlot> slots,
+) => slots.any((s) => s.id == slot && isFutureStart(date, s.startMinutes, now));
 
-/// Is a visit starting at [minutes] (since midnight) on [date] bookable? It must be in the future
-/// and the whole visit ([InterviewSlot.minutes] long) must sit inside the worker's free windows
-/// from the backend, so any minute is allowed, not just the hour marks.
-TimeCheck checkInterviewTime({
-  required int minutes,
-  required DateTime date,
-  required DateTime now,
-  required List<InterviewSlot> slots,
-}) {
-  final isToday =
-      DateTime(date.year, date.month, date.day) ==
-      DateTime(now.year, now.month, now.day);
-  if (isToday && minutes <= now.hour * 60 + now.minute) return TimeCheck.past;
-  if (slots.isEmpty) return TimeCheck.unavailable;
-  final end = minutes + slots.first.minutes;
-  if (minutes < freeWindows(slots).first.start) return TimeCheck.tooEarly;
-  final fits = freeWindows(
-    slots,
-  ).any((w) => minutes >= w.start && end <= w.end);
-  return fits ? TimeCheck.ok : TimeCheck.unavailable;
+/// The availability API uses India calendar dates even when the device travels.
+DateTime indiaWallTime(DateTime instant) {
+  final i = instant.toUtc().add(_istOffset);
+  return DateTime(i.year, i.month, i.day, i.hour, i.minute, i.second);
 }
 
 /// The interview screens' view of a booking (see `InterviewRepositoryOverBookings`).

@@ -17,6 +17,8 @@ Entry points: `lib/main_dev.dart`, `lib/main_stg.dart`, `lib/main_prod.dart`.
 Firebase client files (`android/app/google-services.json`, `ios/Runner/GoogleService-Info.plist`) and the
 release keystore (`android/key.properties`) are described in [docs/HANDOFF.md](docs/HANDOFF.md).
 
+Live journey test (dev backend, read-only unless `SEVANEST_CREATE_TEST_INTERVIEW=1`): set `SEVANEST_LIVE=1`, `SEVANEST_TEST_MOBILE` and `SEVANEST_TEST_OTP` in the environment, then run `flutter test test/live/worker_interview_live_test.dart`. Never commit these values.
+
 ## Layout
 
 | Path | What is in it |

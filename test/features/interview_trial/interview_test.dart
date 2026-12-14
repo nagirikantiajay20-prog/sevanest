@@ -14,10 +14,11 @@ import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/interview_trial/data/interview_repository_over_bookings.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
+import 'package:sevanest_customer/features/legal/legal_consent.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_mock.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/discover_harness.dart';
@@ -62,6 +63,11 @@ class _Spy implements InterviewRepository {
 
   /// Create succeeds server-side but the answer is lost (network error).
   bool loseAnswer = false;
+  bool awaitingReply = false;
+  int slotCalls = 0;
+  bool noSlots = false;
+  Completer<void>? slotGate;
+  bool failSlots = false;
   Completer<void>? gate;
   Interview? forced;
 
@@ -90,6 +96,20 @@ class _Spy implements InterviewRepository {
     if (f != null) throw f;
     final made = await inner.create(r, idempotencyKey: idempotencyKey);
     if (loseAnswer) throw const NetworkFailure();
+    // The dev backend starts at REQUESTED, while the seeded booking mock
+    // schedules immediately. Exercise both receipts with the same selection.
+    if (awaitingReply) {
+      forced = Interview(
+        id: made.id,
+        bookingId: made.bookingId,
+        workerId: r.workerId,
+        type: r.type,
+        status: InterviewStatus.requested,
+        slot: r.slot,
+        date: r.date,
+      );
+      return forced!;
+    }
     return made;
   }
 
@@ -131,10 +151,14 @@ class _Spy implements InterviewRepository {
       inner.answerProposal(id, accept: accept);
 
   @override
-  Future<List<InterviewSlot>> slots(String workerId, DateTime date) async =>
-      createCalls > 0 && slotsAfterCreate != null
-      ? slotsAfterCreate!
-      : inner.slots(workerId, date);
+  Future<List<InterviewSlot>> slots(String workerId, DateTime date) async {
+    slotCalls++;
+    await slotGate?.future;
+    if (failSlots) throw const NetworkFailure();
+    if (noSlots) return [];
+    if (createCalls > 0 && slotsAfterCreate != null) return slotsAfterCreate!;
+    return inner.slots(workerId, date);
+  }
 }
 
 void main() {
@@ -373,61 +397,25 @@ void main() {
     expect(noWindow.first.id, '09:00');
   });
 
-  test(
-    'checkInterviewTime: any minute inside the free windows, never past',
-    () {
-      final slots = [
-        const InterviewSlot('09:00'),
-        const InterviewSlot('10:00'),
-        const InterviewSlot('14:00'),
-      ]; // free 09:00-11:00 and 14:00-15:00
-      final day = DateTime(2026, 10, 10);
-      final now = DateTime(2026, 10, 9, 10, 30);
-      TimeCheck c(int m, {DateTime? d}) => checkInterviewTime(
-        minutes: m,
-        date: d ?? day,
-        now: now,
-        slots: slots,
-      );
-      expect(freeWindows(slots), [
-        (start: 540, end: 660),
-        (start: 840, end: 900),
-      ]);
-      expect(c(9 * 60 + 25), TimeCheck.ok);
-      expect(c(10 * 60 + 0), TimeCheck.ok); // ends 11:00 exactly
-      expect(c(10 * 60 + 1), TimeCheck.unavailable); // would run past 11:00
-      expect(c(12 * 60), TimeCheck.unavailable); // gap
-      expect(c(8 * 60 + 59), TimeCheck.tooEarly);
-      final today = DateTime(2026, 10, 9);
-      expect(c(10 * 60 + 30, d: today), TimeCheck.past); // not after now
-      expect(c(14 * 60, d: today), TimeCheck.ok);
-      expect(
-        checkInterviewTime(minutes: 600, date: day, now: now, slots: const []),
-        TimeCheck.unavailable,
-      );
-    },
-  );
-
-  test(
-    'trial needs the whole visit inside free hours; 7 Nov 4 PM in 4-7 PM',
-    () {
-      final slots = [
-        const InterviewSlot('16:00'),
-        const InterviewSlot('17:00'),
-        const InterviewSlot('18:00'),
-      ]; // worker free 16:00-19:00
-      final day = DateTime(2026, 11, 7);
-      final now = DateTime(2026, 11, 6, 9);
-      TimeCheck c(int m) =>
-          checkInterviewTime(minutes: m, date: day, now: now, slots: slots);
-      expect(c(16 * 60), TimeCheck.ok);
-      expect(c(18 * 60), TimeCheck.ok); // ends 19:00 exactly
-      expect(c(18 * 60 + 1), TimeCheck.unavailable);
-      expect(c(15 * 60), TimeCheck.tooEarly);
-      expect(istInstant(day, '16:00'), DateTime.utc(2026, 11, 7, 10, 30));
-      expect(istInstant(day, '00:15'), DateTime.utc(2026, 11, 6, 18, 45));
-    },
-  );
+  test('only listed starts on future dates or later today are available', () {
+    const slots = [
+      InterviewSlot('09:00'),
+      InterviewSlot('10:00'),
+      InterviewSlot('14:00'),
+    ];
+    final day = DateTime(2026, 10, 10);
+    final now = DateTime(2026, 10, 9, 10, 30);
+    expect(isOfferedSlot('09:25', day, now, slots), isFalse);
+    expect(isOfferedSlot('10:00', day, now, slots), isTrue);
+    expect(isOfferedSlot('10:00', now, now, slots), isFalse);
+    expect(isOfferedSlot('14:00', DateTime(2026, 10, 8), now, slots), isFalse);
+    expect(isOfferedSlot('14:00', day, now, []), isFalse);
+    expect(istInstant(day, '00:15'), DateTime.utc(2026, 10, 9, 18, 45));
+    expect(
+      indiaWallTime(istInstant(day, '00:15')),
+      DateTime(2026, 10, 10, 0, 15),
+    );
+  });
 
   group('screens', () {
     // cook-4 is not in the seeded bookings, so a request for it is not a duplicate.
@@ -459,32 +447,8 @@ void main() {
       await settle(t);
     }
 
-    /// Opens the time picker, types [hhmm] ("16:25", 24 h) with its AM/PM toggle and confirms.
-    Future<void> pickTime(WidgetTester t, String hhmm) async {
-      final h24 = int.parse(hhmm.split(':')[0]);
-      final min = int.parse(hhmm.split(':')[1]);
-      await tapKey(t, 'interview_time_btn');
-      final toggle = find.byIcon(Icons.keyboard_outlined);
-      if (toggle.evaluate().isNotEmpty) {
-        await t.tap(toggle);
-        await t.pumpAndSettle();
-      }
-      final fields = find.descendant(
-        of: find.byType(Dialog),
-        matching: find.byType(TextField),
-      );
-      await t.enterText(fields.at(0), '${h24 % 12 == 0 ? 12 : h24 % 12}');
-      await t.enterText(fields.at(1), '$min');
-      await t.tap(find.text(h24 < 12 ? 'AM' : 'PM'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('OK'));
-      await settle(t);
-    }
-
-    String shownTime(WidgetTester t) => t
-        .widget<Text>(find.byKey(const Key('interview_time_value')))
-        .data!
-        .replaceAll(' ', ' ');
+    Future<void> pickTime(WidgetTester t, String hhmm) =>
+        tapKey(t, 'interview_slot_$hhmm');
 
     /// Picks tomorrow (second chip of the date strip) and a slot.
     Future<void> pickDateAndSlot(
@@ -514,6 +478,62 @@ void main() {
     }
 
     group('request form', () {
+      testWidgets('Back cannot leave while the request is being sent', (
+        t,
+      ) async {
+        final spy = _Spy()..gate = Completer();
+        final env = await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t);
+        await t.ensureVisible(find.byKey(const Key('interview_submit_btn')));
+        await t.tap(find.byKey(const Key('interview_submit_btn')));
+        for (var i = 0; i < 30 && spy.createCalls == 0; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        await t.binding.handlePopRoute();
+        await t.pump(const Duration(milliseconds: 500));
+        expect(env.where, '/interviews/new');
+        expect(
+          find.byKey(const Key('interview_discard_confirm_btn')),
+          findsNothing,
+        );
+        spy.gate!.complete();
+        await settle(t);
+        expect(find.text('Request sent'), findsOneWidget);
+      });
+
+      testWidgets('returning to the app reads the day again', (t) async {
+        final spy = _Spy();
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t);
+        spy.noSlots = true;
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(s);
+        }
+        await settle(t);
+        expect(spy.slotCalls, 2);
+        expect(submitEnabled(t), isFalse);
+        expect(find.byKey(const Key('interview_no_slots')), findsOneWidget);
+      });
+
+      testWidgets('a search for a service this worker does not offer asks', (
+        t,
+      ) async {
+        final spy = _Spy();
+        // The draft is a cook search; this worker is a driver.
+        await open(t, route: '/interviews/new?workerId=driver-4', spy: spy);
+        expect(
+          find.byKey(const Key('interview_service_driver')),
+          findsOneWidget,
+        );
+      });
+
       testWidgets(
         'INT-02 Submit stays disabled until date and slot are chosen',
         (t) async {
@@ -530,47 +550,132 @@ void main() {
         },
       );
 
-      testWidgets('any minute and AM/PM can be chosen and is shown', (t) async {
+      testWidgets(
+        'only offered starts appear and changing day clears the selection',
+        (t) async {
+          await open(t, route: newRoute);
+          await pickDateAndSlot(t);
+          expect(find.byKey(const Key('interview_slot_10:25')), findsNothing);
+          await tapKey(t, 'interview_date_2');
+          expect(submitEnabled(t), isFalse);
+        },
+      );
+
+      testWidgets('today does not show a past start', (t) async {
         await open(t, route: newRoute);
-        await tapKey(t, 'interview_date_1');
-        await pickTime(t, '16:25');
-        expect(shownTime(t), '4:25 PM');
-        expect(submitEnabled(t), isTrue);
-        await pickTime(t, '09:40');
-        expect(shownTime(t), '9:40 AM');
-        expect(submitEnabled(t), isTrue);
+        await tapKey(t, 'interview_date_0');
+        expect(find.byKey(const Key('interview_slot_09:00')), findsNothing);
+        expect(submitEnabled(t), isFalse);
       });
 
-      testWidgets('a time outside the free hours is refused with a message', (
+      testWidgets('empty day and slot error with retry do not enable submit', (
         t,
       ) async {
-        await open(t, route: newRoute);
+        final spy = _Spy()..noSlots = true;
+        await open(t, route: newRoute, spy: spy);
         await tapKey(t, 'interview_date_1');
-        await pickTime(t, '03:15');
-        expect(find.byKey(const Key('interview_time_error')), findsOneWidget);
+        expect(find.byKey(const Key('interview_no_slots')), findsOneWidget);
         expect(submitEnabled(t), isFalse);
-        await pickTime(t, '11:05');
-        expect(find.byKey(const Key('interview_time_error')), findsNothing);
+        spy
+          ..noSlots = false
+          ..failSlots = true;
+        await tapKey(t, 'interview_date_2');
+        expect(submitEnabled(t), isFalse);
+        spy.failSlots = false;
+        await tapKey(t, 'error_retry_btn');
+        await pickTime(t, '14:00');
         expect(submitEnabled(t), isTrue);
       });
 
-      testWidgets('today: a time that has passed cannot be sent', (t) async {
-        await open(t, route: newRoute);
-        await tapKey(t, 'interview_date_0'); // now is 10:00
-        await pickTime(t, '09:30');
-        expect(find.byKey(const Key('interview_time_error')), findsOneWidget);
+      testWidgets('an in-flight slot read shows progress and blocks submit', (
+        t,
+      ) async {
+        final spy = _Spy()..slotGate = Completer();
+        await open(t, route: newRoute, spy: spy);
+        final date = find.byKey(const Key('interview_date_1'));
+        await t.ensureVisible(date);
+        await t.tap(date);
+        await t.pump();
+        expect(find.byType(LinearProgressIndicator), findsWidgets);
         expect(submitEnabled(t), isFalse);
+        spy.slotGate!.complete();
+        await settle(t);
+        expect(find.byKey(const Key('interview_slot_10:00')), findsOneWidget);
+      });
+
+      testWidgets('last-minute availability change stops both writes', (
+        t,
+      ) async {
+        final spy = _Spy();
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t);
+        spy.noSlots = true;
+        await tapKey(t, 'interview_submit_btn');
+        expect(spy.createCalls, 0);
+        expect(spy.slotCalls, 2);
+        expect(submitEnabled(t), isFalse);
+        expect(find.byKey(const Key('interview_no_slots')), findsOneWidget);
+      });
+
+      testWidgets('an in-progress request is not reported as a taken slot', (
+        t,
+      ) async {
+        final spy = _Spy()
+          ..createFails = const ConflictFailure(
+            null,
+            'IDEMPOTENCY_IN_PROGRESS',
+          );
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t);
+        await tapKey(t, 'interview_submit_btn');
+        expect(find.byKey(const Key('interview_error')), findsOneWidget);
+        expect(
+          find.text('That time is no longer available. Pick another.'),
+          findsNothing,
+        );
+        expect(spy.slotCalls, 2);
+      });
+
+      testWidgets('rapid taps before consent completes trigger one check', (
+        t,
+      ) async {
+        final gate = Completer<bool>();
+        var calls = 0;
+        final spy = _Spy();
+        final env = await launchDiscover(
+          t,
+          overrides: [
+            interviewRepositoryProvider.overrideWithValue(spy),
+            legalConsentProvider.overrideWithValue((_) {
+              calls++;
+              return gate.future;
+            }),
+          ],
+        );
+        env.stepsOneToThree(EngagementType.fullTime);
+        await env.go(newRoute);
+        await settle(t);
+        await pickDateAndSlot(t);
+        final btn = find.byKey(const Key('interview_submit_btn'));
+        await t.tap(btn);
+        await t.tap(btn);
+        await t.pump();
+        expect(calls, 1);
+        expect(spy.createCalls, 0);
+        gate.complete(false);
+        await settle(t);
+        expect(submitEnabled(t), isTrue);
       });
 
       testWidgets('trial type is sent with the chosen time', (t) async {
         final spy = _Spy();
         await open(t, route: newRoute, spy: spy);
         await tapKey(t, 'interview_type_trial');
-        await pickDateAndSlot(t, slot: '14:35');
+        await pickDateAndSlot(t, slot: '14:00');
         await tapKey(t, 'interview_submit_btn');
         expect(spy.createCalls, 1);
         expect(spy.lastRequest?.type, InterviewType.trial);
-        expect(spy.lastRequest?.slot, '14:35');
+        expect(spy.lastRequest?.slot, '14:00');
       });
 
       testWidgets('INT-11 the date strip runs from today to 13 days on', (
@@ -632,6 +737,21 @@ void main() {
         expect(env.where, isNot(contains('/interviews/new')));
       });
 
+      testWidgets('REQUESTED receipt and detail wait for the worker', (
+        t,
+      ) async {
+        final spy = _Spy()..awaitingReply = true;
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t);
+        await tapKey(t, 'interview_submit_btn');
+        expect(find.text('Request sent'), findsOneWidget);
+        expect(find.text('Waiting for reply'), findsOneWidget);
+        expect(find.text('Scheduled'), findsNothing);
+        await viewRequest(t);
+        expect(chipText('Requested'), findsOneWidget);
+        expect(chipText('Scheduled'), findsNothing);
+      });
+
       testWidgets('INT-04 double tap sends one request', (t) async {
         final spy = _Spy()..gate = Completer();
         await open(t, route: newRoute, spy: spy);
@@ -667,8 +787,9 @@ void main() {
           findsOneWidget,
         );
         expect(env.where, '/interviews/new');
-        // The date and time stay chosen, so the same request can simply be sent again.
-        expect(submitEnabled(t), isTrue);
+        // Require an explicit new choice even if a stale refresh repeats this start.
+        expect(submitEnabled(t), isFalse);
+        expect(spy.slotCalls, 3);
         await pickTime(t, '16:00');
         await tapKey(t, 'interview_submit_btn');
         await viewRequest(t);
@@ -739,17 +860,18 @@ void main() {
         expect(submitEnabled(t), isTrue); // choices kept
       });
 
-      testWidgets('INT-06 lost answer: finds the request and opens it', (
-        t,
-      ) async {
-        final spy = _Spy()..loseAnswer = true;
-        final env = await open(t, route: newRoute, spy: spy);
-        await pickDateAndSlot(t);
-        await tapKey(t, 'interview_submit_btn');
-        expect(spy.createCalls, 1);
-        await viewRequest(t);
-        expect(env.where, '/interviews/iv_401');
-      });
+      testWidgets(
+        'unknown outcome without repository confirmation stays on form',
+        (t) async {
+          final spy = _Spy()..loseAnswer = true;
+          final env = await open(t, route: newRoute, spy: spy);
+          await pickDateAndSlot(t);
+          await tapKey(t, 'interview_submit_btn');
+          expect(spy.createCalls, 1);
+          expect(find.text('Request sent'), findsNothing);
+          expect(env.where, '/interviews/new');
+        },
+      );
 
       testWidgets('a real network failure shows the error and stays', (
         t,
@@ -985,10 +1107,60 @@ void main() {
       });
     });
 
+    testWidgets(
+      'Home through service search, profile and slot to request detail',
+      (t) async {
+        final spy = _Spy();
+        final env = await launchDiscover(
+          t,
+          overrides: [interviewRepositoryProvider.overrideWithValue(spy)],
+        );
+        await env.tapKey('home_find_worker_btn');
+        await env.search('cook');
+        await env.tapKey('discover_category_tile_cook');
+        await env.tapKey('discover_next_btn');
+        await env.tapKey('discover_engagement_partTime');
+        await env.tapKey('discover_next_btn');
+        await env.tapKey('discover_next_btn');
+        await env.tapKey('discover_window_morning');
+        await env.tapKey('discover_next_btn');
+        await env.tapKey('discover_shortcut_tomorrow');
+        await env.tapKey('discover_next_btn');
+        await env.tapKey('discover_next_btn');
+        expect(env.where, '/discover/review');
+        await tapKey(t, 'discover_search_btn');
+        expect(env.where, '/workers');
+        await t.scrollUntilVisible(
+          find.byKey(const Key('worker_card_cook-4')),
+          300,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tapKey(t, 'worker_card_cook-4');
+        expect(env.where, '/workers/cook-4');
+        await tapKey(t, 'worker_request_interview_btn');
+        await pickDateAndSlot(t);
+        await tapKey(t, 'interview_submit_btn');
+        expect(spy.createCalls, 1);
+        expect(spy.lastRequest?.workerId, 'cook-4');
+        expect(spy.lastRequest?.requirement.timing?.hours, (
+          from: '08:00',
+          to: '12:00',
+        ));
+        expect(find.text('Request sent'), findsOneWidget);
+        await viewRequest(t);
+        expect(env.where, '/interviews/iv_401');
+        expect(chipText('Scheduled'), findsOneWidget);
+      },
+    );
+
     testWidgets('Flow D: worker profile -> request -> date/time -> detail', (
       t,
     ) async {
       final env = await open(t, route: '/workers/cook-4');
+      env.draftNotifier
+        ..setTiming(initialTiming(TimingVariant.fullTime))
+        ..setStartDate(DateTime(2026, 10, 10))
+        ..setBudget(const Budget(period: BudgetPeriod.monthly, flexible: true));
       await tapKey(t, 'worker_request_interview_btn');
       expect(env.where, '/interviews/new');
       await pickDateAndSlot(t);

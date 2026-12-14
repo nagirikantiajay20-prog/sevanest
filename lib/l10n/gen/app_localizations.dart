@@ -8083,11 +8083,17 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 worker matches your requirement} other{{count} workers match your requirement}}'**
   String resultsMatchCount(int count);
 
-  /// No description provided for @resultsSortBest.
+  /// No description provided for @resultsNotFiltered.
   ///
   /// In en, this message translates to:
-  /// **'Best match'**
-  String get resultsSortBest;
+  /// **'Budget and days of the week do not narrow these results. Confirm them with the worker.'**
+  String get resultsNotFiltered;
+
+  /// No description provided for @resultsNightNotFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Night hours do not narrow these results. Confirm them with the worker.'**
+  String get resultsNightNotFiltered;
 
   /// No description provided for @resultsSortRating.
   ///
@@ -8202,12 +8208,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How to order the results'**
   String get filterSortSub;
-
-  /// No description provided for @filterSortBest.
-  ///
-  /// In en, this message translates to:
-  /// **'Best match'**
-  String get filterSortBest;
 
   /// No description provided for @filterSortExperienced.
   ///
@@ -8386,62 +8386,14 @@ abstract class AppLocalizations {
   /// No description provided for @interviewDateHorizon.
   ///
   /// In en, this message translates to:
-  /// **'You can book up to {days} days ahead.'**
+  /// **'Choose from {days} days including today. Times are in India time (IST).'**
   String interviewDateHorizon(int days);
-
-  /// No description provided for @interviewTimeChoose.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a time'**
-  String get interviewTimeChoose;
-
-  /// No description provided for @interviewTimeChooseHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick any hour and minute'**
-  String get interviewTimeChooseHint;
-
-  /// No description provided for @interviewTimeSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Set'**
-  String get interviewTimeSet;
-
-  /// No description provided for @interviewTimeChange.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get interviewTimeChange;
 
   /// No description provided for @interviewTimeLength.
   ///
   /// In en, this message translates to:
   /// **'{minutes} min visit'**
   String interviewTimeLength(int minutes);
-
-  /// No description provided for @interviewTimeWindows.
-  ///
-  /// In en, this message translates to:
-  /// **'Available: {windows}'**
-  String interviewTimeWindows(String windows);
-
-  /// No description provided for @interviewTimePast.
-  ///
-  /// In en, this message translates to:
-  /// **'That time has already passed. Pick a later time.'**
-  String get interviewTimePast;
-
-  /// No description provided for @interviewTimeTooEarly.
-  ///
-  /// In en, this message translates to:
-  /// **'Too soon: the earliest time you can book is {time}.'**
-  String interviewTimeTooEarly(String time);
-
-  /// No description provided for @interviewTimeUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'The worker is not available then. Pick a time inside the available hours.'**
-  String get interviewTimeUnavailable;
 
   /// No description provided for @interviewNoteTitle.
   ///

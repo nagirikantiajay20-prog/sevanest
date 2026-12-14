@@ -47,3 +47,11 @@ Status: `OPEN` | `ANSWERED` | `ASSUMED(temporary)`. Update here; never bury in c
 | 41 | Customer-facing endpoint for a worker's reviews (`/workers/:id/reviews` in the module doc) | Backend | OPEN | Only `/ratings` (my own) and worker-side `/workers/me/ratings` exist. Reviews screen runs on a mock |
 | 42 | `GET /shortlist` entry shape (card inline vs wrapped) and whether `meta.total` is returned | Backend | OPEN | Parser accepts inline, `card` or `worker`; paging stops when `total` is missing |
 | 43 | "Others" / custom service request (BUG-CUST-014) | Product / Backend | ANSWERED (backend dev, 2026-11-30; not verified against a live server) | Category code `OTHER`; description sent as `requirementNote`; no worker -> `canRequestAdminMatching` -> `POST /bookings` without `workerId`. Description is required in the app only (server optional) |
+
+## Worker search and interview audit (2026-12-14)
+
+- Is the one-hour same-day notice the rule? (BACKEND_REQUESTS BE-WS-1)
+- Should a pending interview request reserve the slot? (BE-WS-4)
+- How should night shifts be searched and booked? (BE-WS-3)
+- Should a matched booking left by a failed interview request expire or be cancelled?
+- Worker test login and a second customer test account are needed to verify responses and slot conflicts.
