@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/core/analytics/telemetry.dart';
+import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
@@ -23,7 +24,25 @@ final workerSearchRepositoryProvider = Provider<WorkerSearchRepository>((ref) {
 /// starts clean.
 class WorkerFiltersNotifier extends Notifier<WorkerFilters> {
   @override
-  WorkerFilters build() => const WorkerFilters();
+  WorkerFilters build() {
+    // Filters chosen for one service do not carry into another.
+    ref.watch(requirementDraftProvider.select((d) => d.serviceId));
+    // Fixed hours must not leave a hidden availability preset in the badge.
+    ref.listen(requirementDraftProvider.select((d) => d.timing?.hours), (
+      _,
+      next,
+    ) {
+      if (next != null && state.availability != null) {
+        state = WorkerFilters(
+          language: state.language,
+          minExperienceMonths: state.minExperienceMonths,
+          minRating: state.minRating,
+          sort: state.sort,
+        );
+      }
+    });
+    return const WorkerFilters();
+  }
 
   // ignore: use_setters_to_change_properties
   void set(WorkerFilters f) => state = f;
@@ -42,16 +61,18 @@ final workerQueryProvider = Provider.autoDispose<WorkerQuery?>((ref) {
   // The address stores the area name; the search wants the service-area id.
   final areas = ref.watch(serviceAreasProvider).asData?.value ?? const [];
   final areaId = serviceAreaIdFor(areas, address.area);
+  if (areaId == null || address.isServiceable == false) return null;
   return WorkerQuery(
     category: d.serviceId!,
-    areaId: areaId ?? address.area,
+    areaId: areaId,
     engagement: d.engagement,
     startDate: d.startDate,
+    hours: d.timing?.hours,
     filters: ref.watch(workerFiltersProvider),
   );
 });
 
-/// How many workers match a query, for the filter sheet's "Show N workers" and the results line.
+/// How many workers match a query, for the filter sheet's "Show N workers".
 final workerCountProvider = FutureProvider.autoDispose.family<int, WorkerQuery>(
   (ref, q) {
     ref.watch(mockApiProvider);
@@ -84,6 +105,10 @@ final ratingScaleMaxProvider = FutureProvider<int>((ref) async {
 class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
   CancelToken? _token;
 
+  /// Earlier results are safe to display on refresh only for the same query.
+  WorkerQuery? loadedQuery;
+  int? total;
+
   /// From the first page of the current search.
   bool canRequestAdminMatching = false;
 
@@ -96,19 +121,24 @@ class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
   Future<PagedState<WorkerSummary>> build() async {
     canRequestAdminMatching = false;
     ref.onDispose(() => _token?.cancel('disposed'));
-    // The search needs the area id, so wait for the service areas (a failed lookup falls back to
-    // the area name) instead of firing a request that would be rejected and then repeated.
-    try {
-      await ref.watch(serviceAreasProvider.future);
-    } on Object {
-      // fall through with the name
-    }
+    await ref.watch(serviceAreasProvider.future);
+    if (!ref.mounted) return const PagedState();
     final q = ref.watch(workerQueryProvider);
-    if (q == null) return const PagedState();
+    if (q == null) {
+      final draft = ref.read(requirementDraftProvider);
+      if (draft.address != null && draft.serviceId != null) {
+        throw const ValidationFailure(null, {}, 'AREA_NOT_AVAILABLE');
+      }
+      return const PagedState();
+    }
     telemetry.event(TelemetryEvent.search);
+    final token = _newToken();
     final page = await ref
         .read(workerSearchRepositoryProvider)
-        .search(q, cancel: _newToken());
+        .search(q, cancel: token);
+    if (token.isCancelled) return const PagedState();
+    loadedQuery = q;
+    total = page.total;
     canRequestAdminMatching = page.canRequestAdminMatching;
     return const PagedState<WorkerSummary>().appended(
       page.items,
@@ -119,6 +149,10 @@ class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
   /// Re-runs the search from page 1. Riverpod keeps the old list while it loads, and on failure
   /// keeps it with the error attached, which the screen shows as the stale banner.
   Future<void> refresh() async {
+    if (ref.read(serviceAreasProvider).hasError ||
+        ref.read(workerQueryProvider) == null) {
+      ref.invalidate(serviceAreasProvider);
+    }
     ref.invalidateSelf();
     try {
       await future;
@@ -132,7 +166,13 @@ class WorkerSearchNotifier extends AsyncNotifier<PagedState<WorkerSummary>> {
   Future<void> loadMore() async {
     final cur = state.value;
     final q = ref.read(workerQueryProvider);
-    if (cur == null || q == null || !cur.canLoadMore) return;
+    if (state.isLoading ||
+        state.hasError ||
+        cur == null ||
+        q == null ||
+        !cur.canLoadMore) {
+      return;
+    }
     final token = _token ?? _newToken();
     state = AsyncData(cur.loadingMore());
     try {

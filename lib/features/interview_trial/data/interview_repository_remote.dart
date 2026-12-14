@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/network/guarded.dart';
@@ -73,21 +75,21 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
   static String _iso(DateTime date, String slot) =>
       istInstant(date, slot).toIso8601String();
 
-  /// The booking made for a form, by its key: a retry after the interview step failed reuses it
-  /// instead of making (and being refused) a second booking for the same worker and service.
-  final _bookingByKey = <String, Booking>{};
+  /// The booking made for a form: a retry after the interview step failed reuses it instead of
+  /// making (and being refused) a second booking. Keyed by what the booking was made from, so a
+  /// changed service or address does not silently keep the old one.
+  final _bookingByForm = <String, String>{};
 
   @override
   Future<Interview> create(
     InterviewRequest r, {
     required String idempotencyKey,
   }) async {
+    final form =
+        '$idempotencyKey|${r.workerId}|${jsonEncode(r.requirement.toJson())}';
     final bookingId =
         r.bookingId ??
-        (_bookingByKey[idempotencyKey] ??= await createBooking(
-          r,
-          '$idempotencyKey-booking',
-        )).id;
+        (_bookingByForm[form] ??= await _bookingFor(r, idempotencyKey));
     final body = {
       'bookingId': bookingId,
       'type': r.type == InterviewType.trial ? 'TRIAL' : 'INTERVIEW',
@@ -96,11 +98,74 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
     };
     // The key follows the content: the same request retried is deduplicated, while a changed
     // time or type is a new request and must not collide with the failed one.
-    return _post(
-      '/interviews',
-      body,
-      key: '$idempotencyKey-interview-${body.toString().hashCode}',
-    );
+    try {
+      return await _post(
+        '/interviews',
+        body,
+        key: '$idempotencyKey-interview-${body.toString().hashCode}',
+      );
+    } on AppFailure catch (e) {
+      if (e is! NetworkFailure && e is! ServerFailure && e is! UnknownFailure) {
+        rethrow;
+      }
+      // The answer was lost, so the request may exist. Only an open session of this very
+      // booking, with the same worker, type and time, proves it.
+      final found = await _sentAnyway(bookingId, r);
+      if (found != null) return found;
+      rethrow;
+    }
+  }
+
+  /// A new booking for [r], or the matched one an earlier attempt already made for the same
+  /// worker, service, engagement and address (the backend allows one open booking of those).
+  Future<String> _bookingFor(InterviewRequest r, String idempotencyKey) async {
+    // The key follows the content too: the backend refuses a key reused with another body.
+    final key =
+        '$idempotencyKey-booking-'
+        '${'${jsonEncode(r.requirement.toJson())}|${r.date}|${r.note}'.hashCode}';
+    try {
+      return (await createBooking(r, key)).id;
+    } on ConflictFailure catch (e) {
+      if (e.code != 'DUPLICATE_BOOKING') rethrow;
+      final d = r.requirement;
+      final page = await bookings.list();
+      final same = page.items
+          .where(
+            (b) =>
+                b.status == BookingStatus.matched &&
+                b.workerId == r.workerId &&
+                b.categoryCode == d.serviceId &&
+                b.engagement == d.engagement &&
+                b.addressId == d.address?.id,
+          )
+          .firstOrNull;
+      // With a request already open on it, this really is a duplicate.
+      if (same == null ||
+          await interviewIdFor(same.id, openOnly: true) != null) {
+        rethrow;
+      }
+      return same.id;
+    }
+  }
+
+  Future<Interview?> _sentAnyway(String bookingId, InterviewRequest r) async {
+    try {
+      final id = await interviewIdFor(bookingId, openOnly: true);
+      if (id == null) return null;
+      final found = await get(id);
+      final same =
+          found.bookingId == bookingId &&
+          found.workerId == r.workerId &&
+          found.type == r.type &&
+          found.date == r.date &&
+          found.slot == r.slot &&
+          (found.status == InterviewStatus.requested ||
+              found.status == InterviewStatus.scheduled);
+      return same ? found : null;
+    } on AppFailure {
+      // Keep the original failure; the same keys make a retry safe.
+      return null;
+    }
   }
 
   @override
@@ -111,7 +176,7 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
     required String idempotencyKey,
   }) => _post(_item(id, '/reschedule'), {
     'preferredAt': _iso(date, slot),
-  }, key: idempotencyKey);
+  }, key: '$idempotencyKey-${_iso(date, slot).hashCode}');
 
   @override
   Future<InterviewPage> list({String? cursor}) async {
@@ -200,12 +265,21 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
     final body = res.data;
     final raw = body is Map ? body['slots'] : null;
     final len = body is Map ? body['slotMinutes'] : null;
-    final minutes = len is num && len > 0 ? len.toInt() : 60;
+    if (body is! Map ||
+        body['date'] != d ||
+        raw is! List ||
+        len is! int ||
+        len <= 0) {
+      throw const UnknownFailure();
+    }
+    final starts = <int>{
+      for (final s in raw)
+        if (s is String) ?parseSlot(s),
+    };
+    if (raw.isNotEmpty && starts.isEmpty) throw const UnknownFailure();
     return [
-      if (raw is List)
-        for (final s in raw)
-          if (s is String && parseSlot(s) != null)
-            InterviewSlot(s, minutes: minutes),
+      for (final start in starts.toList()..sort())
+        InterviewSlot(slotId(start), minutes: len),
     ];
   }
 }

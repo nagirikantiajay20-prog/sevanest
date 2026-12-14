@@ -8,10 +8,8 @@ import 'package:sevanest_customer/features/service_discovery/domain/requirement_
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/worker_search/domain/worker_search.dart';
 
-/// The deployed backend has no interview resource: an interview or trial is a state of a
-/// booking (`MATCHED` -> `INTERVIEW_TRIAL_SCHEDULED` -> `INTERVIEW_TRIAL_COMPLETED`), driven by
-/// `POST /bookings` and `POST /bookings/{id}/{action}`. This adapter gives the interview screens
-/// their own view of that.
+/// Booking-backed mock. The remote adapter shares the requirement mapping and
+/// uses the deployed /interviews endpoints for scheduling.
 class InterviewRepositoryOverBookings implements InterviewRepository {
   InterviewRepositoryOverBookings(
     this.bookings,
@@ -32,16 +30,6 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
     return DateTime(date.year, date.month, date.day, m ~/ 60, m % 60);
   }
 
-  /// "09:00"-style window of the draft's timing, when it has explicit hours.
-  static (String?, String?) _window(Timing? t) {
-    final s = t?.startMinutes;
-    final e = t?.endMinutes;
-    if (s == null || e == null || t?.window == TimeWindow.flexible) {
-      return (null, null);
-    }
-    return (slotId(s), slotId(e % (24 * 60)));
-  }
-
   /// The booking an interview request hangs on (it names the worker). The backend requires an
   /// hours window, so a flexible requirement falls back to the worker's own window. The same key on
   /// a retry returns the first booking, so a lost answer cannot create two.
@@ -55,18 +43,25 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
     if (address == null || category == null) {
       throw const ValidationFailure('Requirement is incomplete');
     }
-    var (from, to) = _window(d.timing);
+    var from = d.timing?.hours?.from;
+    var to = d.timing?.hours?.to;
     if (from == null || to == null) {
       final win = (await workers.detail(r.workerId)).availability.firstOrNull;
-      from = win?.start ?? '09:00';
-      to = win?.end ?? '18:00';
+      if (win == null) {
+        throw const ValidationFailure(null, {}, 'WORKER_NOT_ELIGIBLE');
+      }
+      from = win.start;
+      to = win.end;
     }
     return bookings.create(
       bookingRequest(
         d,
         areaId: await areaIdFor(d),
-        startDate:
-            d.startDate ?? DateTime(r.date.year, r.date.month, r.date.day),
+        // A resumed draft can hold a start date that has since passed; the
+        // backend refuses it, so the interview day stands in.
+        startDate: d.startDate == null || d.startDate!.isBefore(istDate(_now()))
+            ? DateTime(r.date.year, r.date.month, r.date.day)
+            : d.startDate!,
         from: from,
         to: to,
         workerId: r.workerId,
@@ -77,7 +72,6 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
   }
 
   /// Asks staff to find a worker: the same booking with no `workerId` (it starts as NEW_REQUEST).
-  /// A requirement without hours uses the same default window as above.
   Future<Booking> requestStaffMatch(
     RequirementDraft d, {
     required String idempotencyKey,
@@ -85,14 +79,14 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
     if (d.address == null || d.serviceId == null || d.startDate == null) {
       throw const ValidationFailure('Requirement is incomplete');
     }
-    final (from, to) = _window(d.timing);
+    final hours = d.timing?.hours;
     return bookings.create(
       bookingRequest(
         d,
         areaId: await areaIdFor(d),
         startDate: d.startDate!,
-        from: from ?? '09:00',
-        to: to ?? '18:00',
+        from: hours?.from ?? '09:00',
+        to: hours?.to ?? '18:00',
       ),
       idempotencyKey: idempotencyKey,
     );
@@ -119,11 +113,26 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
       availableFrom: from,
       availableTo: to,
       workerId: workerId,
+      forInterview: workerId != null,
       budgetMin: money ? budget.min : null,
       budgetMax: money ? budget.max : null,
       budgetPeriod: money ? budget.period : null,
-      note: d.serviceId == otherServiceId ? d.description?.trim() : note,
+      note: _note(
+        d,
+        d.serviceId == otherServiceId ? d.description?.trim() : note,
+      ),
     );
+  }
+
+  /// Night hours cannot travel as the booking's window, so they are written out instead of being
+  /// lost behind the fallback hours.
+  static String? _note(RequirementDraft d, String? note) {
+    final night = d.timing?.overnightHours;
+    if (night == null) return note;
+    return [
+      'Requested hours: $night (overnight).',
+      if (note != null && note.isNotEmpty) note,
+    ].join(' ');
   }
 
   @override

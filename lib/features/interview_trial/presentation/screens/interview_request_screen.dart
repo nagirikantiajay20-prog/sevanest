@@ -66,10 +66,11 @@ class InterviewRequestScreen extends ConsumerStatefulWidget {
   ConsumerState<InterviewRequestScreen> createState() => _State();
 }
 
-class _State extends ConsumerState<InterviewRequestScreen> {
+class _State extends ConsumerState<InterviewRequestScreen>
+    with WidgetsBindingObserver {
   InterviewType _type = InterviewType.interview;
   DateTime? _date;
-  String? _slot;
+  InterviewSlot? _slot;
   final _note = TextEditingController();
   bool _busy = false;
 
@@ -83,7 +84,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
   String? _addressId;
 
   /// The request that was just created: the "Request sent" card shows until View request.
-  String? _sentId;
+  Interview? _sent;
 
   /// One key per form, reused by every retry, so a lost response can never become two requests.
   final String _key =
@@ -91,19 +92,32 @@ class _State extends ConsumerState<InterviewRequestScreen> {
 
   bool get _isReschedule => widget.rescheduleId != null;
   bool get _dirty =>
-      _sentId == null &&
+      _sent == null &&
       (_date != null ||
           _slot != null ||
           _service != null ||
           _engagement != null ||
           _addressId != null ||
           _note.text != ref.read(requirementNoteProvider));
-  bool get _canSubmit =>
-      _date != null &&
-      _slot != null &&
-      !_busy &&
-      _check == TimeCheck.ok &&
-      (!_needsDetails || (_details(ref.read)?.complete ?? false));
+
+  /// India wall-clock now: the slot dates and times are India ones wherever the phone is.
+  DateTime _now() => indiaWallTime(ref.read(nowProvider)());
+
+  bool get _canSubmit {
+    final date = _date;
+    final slot = _slot;
+    if (_busy || _sent != null || date == null || slot == null) return false;
+    final worker = ref.read(workerDetailProvider(widget.workerId)).value;
+    if (worker?.canRequestInterview == false) return false;
+    final free = ref.read(
+      interviewSlotsProvider((workerId: widget.workerId, date: date)),
+    );
+    return !free.isLoading &&
+        free.hasValue &&
+        !free.hasError &&
+        isOfferedSlot(slot.id, date, _now(), free.requireValue) &&
+        (!_needsDetails || (_details(ref.read)?.complete ?? false));
+  }
 
   /// A new booking is made from the requirement: ask for what the draft lacks. A complete draft
   /// from a search is used as it is.
@@ -111,7 +125,12 @@ class _State extends ConsumerState<InterviewRequestScreen> {
       !_isReschedule &&
       widget.bookingId == null &&
       (widget.fromShortlist ||
-          !hasBookableRequirement(ref.read(requirementDraftProvider)));
+          !hasBookableRequirement(ref.read(requirementDraftProvider)) ||
+          _draftNotOffered);
+
+  /// The draft is for a service this worker does not offer (a leftover from another search, on a
+  /// profile opened from Home or a booking): ask, never book the wrong service.
+  bool get _draftNotOffered => _details(ref.read)?.askService ?? false;
 
   /// Null until the worker, the catalogue and the saved addresses are all loaded.
   InterviewRequirement? _details(
@@ -139,74 +158,60 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     setState(() => _addressId = saved.id);
   }
 
-  /// Verdict on the chosen time against now and the worker's free windows from the backend; null
-  /// until a date, a time and that day's availability are all known.
-  TimeCheck? get _check {
-    final date = _date;
-    final m = parseSlot(_slot);
-    if (date == null || m == null) return null;
-    final free = ref
-        .read(interviewSlotsProvider((workerId: widget.workerId, date: date)))
-        .value;
-    if (free == null) return null;
-    return checkInterviewTime(
-      minutes: m,
-      date: date,
-      now: ref.read(nowProvider)(),
-      slots: free,
-    );
-  }
-
-  Future<void> _pickTime(List<InterviewSlot> free) async {
-    final l10n = AppLocalizations.of(context);
-    final now = ref.read(nowProvider)();
-    final date = _date!;
-    final isToday = DateTime(date.year, date.month, date.day) == _today();
-    // Start on the chosen time, else the first free time that is not already past.
-    final first = free
-        .map((s) => s.startMinutes)
-        .where((m) => !isToday || m > now.hour * 60 + now.minute)
-        .firstOrNull;
-    final start = parseSlot(_slot) ?? first ?? free.first.startMinutes;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: start ~/ 60, minute: start % 60),
-      helpText: l10n.interviewSlotLabel,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _slot = slotId(picked.hour * 60 + picked.minute);
-      _error = null;
-    });
-  }
-
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // The note typed on Review carries over to the first request.
     if (!_isReschedule) _note.text = ref.read(requirementNoteProvider);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _note.dispose();
     super.dispose();
   }
 
+  /// Times may have been taken, or the day may have changed, while the app was in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted || _sent != null) return;
+    final date = _date;
+    if (date == null) return setState(() {});
+    ref.invalidate(
+      interviewSlotsProvider((workerId: widget.workerId, date: date)),
+    );
+    setState(() {
+      if (date.isBefore(_today())) {
+        _date = null;
+        _slot = null;
+      }
+    });
+  }
+
   void _pickDate(DateTime d) => setState(() {
-    // The chosen time stays: it is re-checked against the new day's availability.
+    // Tapping the chosen day again re-reads it.
+    if (_date == d) {
+      ref.invalidate(
+        interviewSlotsProvider((workerId: widget.workerId, date: d)),
+      );
+    } else {
+      // Another day has its own starts: the old choice does not carry over.
+      _slot = null;
+    }
     _date = d;
     _error = null;
   });
 
   DateTime _today() {
-    final n = ref.read(nowProvider)();
+    final n = _now();
     return DateTime(n.year, n.month, n.day);
   }
 
   Future<void> _submitOnce() async {
     // [_sentId]: a tap that lands after the answer but before the success card is drawn.
-    if (_submitting || _sentId != null || !_canSubmit) return;
+    if (_submitting || !_canSubmit) return;
     _submitting = true;
     try {
       await _submit();
@@ -222,21 +227,21 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     final repo = ref.read(interviewRepositoryProvider);
     final date = _date!;
     final slot = _slot!;
-    final startedAt = DateTime.now();
     var gone = false;
     // Read before any wait, so the request is what the customer saw when tapping.
     final requirement = _needsDetails
         ? _details(ref.read)!.requirement
         : ref.read(requirementDraftProvider);
-    if (!_isReschedule && !await ref.read(legalConsentProvider)(context)) {
-      return;
-    }
-    if (!mounted) return;
+    // Locked from here, including the time the consent check takes.
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      if (!_isReschedule && !await ref.read(legalConsentProvider)(context)) {
+        return;
+      }
+      if (!mounted) return;
       // Availability is read again right before sending: the list on screen may be old, and a
       // time that was taken meanwhile is reported here instead of being sent and refused.
       final provider = interviewSlotsProvider((
@@ -245,14 +250,12 @@ class _State extends ConsumerState<InterviewRequestScreen> {
       ));
       ref.invalidate(provider);
       final fresh = await ref.read(provider.future);
-      final verdict = checkInterviewTime(
-        minutes: parseSlot(slot)!,
-        date: date,
-        now: ref.read(nowProvider)(),
-        slots: fresh,
-      );
-      if (verdict != TimeCheck.ok) {
-        if (mounted) setState(() => _error = l10n.interviewSlotTaken);
+      if (!mounted) return;
+      if (!isOfferedSlot(slot.id, date, _now(), fresh)) {
+        setState(() {
+          _slot = null;
+          _error = l10n.interviewSlotTaken;
+        });
         return;
       }
       final Interview result;
@@ -260,7 +263,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
         result = await repo.reschedule(
           widget.rescheduleId!,
           date,
-          slot,
+          slot.id,
           idempotencyKey: _key,
         );
       } else {
@@ -269,7 +272,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
             workerId: widget.workerId,
             type: _type,
             date: date,
-            slot: slot,
+            slot: slot.id,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
             requirement: requirement,
             bookingId: widget.bookingId,
@@ -278,14 +281,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
         );
       }
       if (!_isReschedule) telemetry.event(TelemetryEvent.interviewRequest);
-      _done(
-        result.id,
-        messenger,
-        router,
-        sent: !_isReschedule,
-        l10n: l10n,
-        bookingId: result.bookingId,
-      );
+      _done(result, messenger, router, l10n);
     } on ConflictFailure catch (e) {
       if (e.code == 'DUPLICATE_BOOKING') {
         // Already requested: not a slot problem, so keep the choices and just say so.
@@ -294,25 +290,27 @@ class _State extends ConsumerState<InterviewRequestScreen> {
       }
       // A 409 has other causes too (e.g. INVALID_INTERVIEW_STATE). Blame the time only when the
       // code says so or the worker's availability, read again, no longer has it.
-      final gone = await _slotGone(date, slot);
+      // An attempt still in progress says nothing about the time: don't blame it.
+      // The re-read also refreshes the listed times after a lost slot.
+      final gone =
+          e.code != 'IDEMPOTENCY_IN_PROGRESS' && await _slotGone(date, slot.id);
+      final taken = e.code == 'SLOT_TAKEN' || gone;
       var reason = failureMessage(l10n, e);
       // An unknown code with no readable reason: don't claim something was already updated.
       if (reason == l10n.errorConflictGeneric &&
           e.code != 'INVALID_INTERVIEW_STATE') {
         reason = l10n.errorGeneric;
       }
-      // The date, time and note stay; a taken time shows as unavailable until another is picked.
       if (mounted) {
-        setState(
-          () => _error = e.code == 'SLOT_TAKEN' || gone
-              ? l10n.interviewSlotTaken
-              : reason,
-        );
+        setState(() {
+          if (taken) _slot = null;
+          _error = taken ? l10n.interviewSlotTaken : reason;
+        });
       }
     } on NotFoundFailure {
       gone = true;
     } on ValidationFailure catch (e) {
-      // A definite refusal, not a lost answer: nothing was created, so keep every choice.
+      // A definite refusal: keep the choices.
       if (mounted) {
         setState(
           () => _error = e.code == 'WORKER_NOT_ELIGIBLE'
@@ -321,13 +319,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
         );
       }
     } on Object catch (e) {
-      // The request may have gone through even though the answer was lost: look before failing.
-      final found = await _createdMeanwhile(date, slot, startedAt);
-      if (found != null) {
-        _done(found, messenger, router, sent: !_isReschedule, l10n: l10n);
-      } else if (mounted) {
-        setState(() => _error = failureMessage(l10n, e));
-      }
+      if (mounted) setState(() => _error = failureMessage(l10n, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -345,64 +337,31 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     ref.invalidate(provider);
     try {
       final fresh = await ref.read(provider.future);
-      return mounted &&
-          checkInterviewTime(
-                minutes: parseSlot(slot)!,
-                date: date,
-                now: ref.read(nowProvider)(),
-                slots: fresh,
-              ) !=
-              TimeCheck.ok;
+      return mounted && !isOfferedSlot(slot, date, _now(), fresh);
     } on Object {
       return false;
     }
   }
 
-  /// Rule 3 (AGENTS): after a network error, re-read the list and go on if our request exists.
-  Future<String?> _createdMeanwhile(
-    DateTime date,
-    String slot,
-    DateTime since,
-  ) async {
-    if (_isReschedule) return null;
-    try {
-      final page = await ref.read(interviewRepositoryProvider).list();
-      return page.items
-          .where(
-            (i) =>
-                (i.workerId.isEmpty || i.workerId == widget.workerId) &&
-                i.date == date &&
-                i.slot == slot &&
-                (i.status == InterviewStatus.requested ||
-                    i.status == InterviewStatus.scheduled),
-          )
-          .firstOrNull
-          ?.id;
-    } on Object {
-      return null;
-    }
-  }
-
   void _done(
-    String id,
+    Interview result,
     ScaffoldMessengerState messenger,
-    GoRouter router, {
-    required bool sent,
-    required AppLocalizations l10n,
-    String? bookingId,
-  }) {
+    GoRouter router,
+    AppLocalizations l10n,
+  ) {
+    if (!mounted) return;
+    final id = result.id;
     // The booking holds the status and time: drop its cached copies too.
-    final booking = bookingId == null || bookingId.isEmpty ? id : bookingId;
+    final booking = result.bookingId.isEmpty ? id : result.bookingId;
     ref
       ..invalidate(interviewListProvider)
       ..invalidate(interviewProvider(id))
       ..invalidate(bookingProvider(booking))
       ..invalidate(bookingListProvider)
       ..invalidate(homeProvider);
-    if (!mounted) return;
     // A new request is confirmed by the "Request sent" card; View request opens the detail.
-    if (sent) {
-      setState(() => _sentId = id);
+    if (!_isReschedule) {
+      setState(() => _sent = result);
       return;
     }
     messenger
@@ -417,7 +376,7 @@ class _State extends ConsumerState<InterviewRequestScreen> {
 
   /// Replaces the form with the detail so Back cannot resubmit it.
   void _viewRequest() {
-    final id = _sentId;
+    final id = _sent?.id;
     if (id == null) return;
     final router = GoRouter.of(context);
     final push = ref.read(pushControllerProvider);
@@ -478,14 +437,17 @@ class _State extends ConsumerState<InterviewRequestScreen> {
         : ref.watch(
             interviewSlotsProvider((workerId: widget.workerId, date: date)),
           );
-    final kind = interviewTypeName(l10n, _type).toLowerCase();
+    final sent = _sent;
     // Watched here so the submit button follows the missing details as they load and are picked.
-    final details = _needsDetails ? _details(ref.watch) : null;
+    if (!_isReschedule && widget.bookingId == null) _details(ref.watch);
+    final details = _needsDetails ? _details(ref.read) : null;
+    final canSubmit = _canSubmit;
 
     return PopScope(
-      canPop: !_dirty || _busy,
+      // A request on its way cannot be abandoned with Back.
+      canPop: !_dirty && !_busy,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
+        if (!didPop && !_busy) _confirmLeave();
       },
       child: FindGlassPage(
         title: _isReschedule
@@ -494,28 +456,32 @@ class _State extends ConsumerState<InterviewRequestScreen> {
         backLabel: l10n.back,
         onBack: () => Navigator.of(context).maybePop(),
         body: _form(context, l10n, worker, slots, date, details),
-        bottom: RequestSubmitBar(
-          summary: date == null || _slot == null || _check != TimeCheck.ok
-              ? null
-              : _summary(date, locale),
-          hint: date == null
-              ? l10n.interviewPickToContinue
-              : l10n.interviewNowPickTime,
-          label: _isReschedule
-              ? l10n.interviewSubmitReschedule
-              : l10n.interviewSubmit,
-          loadingLabel: l10n.interviewSubmitting,
-          loading: _busy,
-          onPressed: _canSubmit ? _submitOnce : null,
+        bottom: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_error != null) ...[
+              FormErrorBanner(_error!, key: const Key('interview_error')),
+              const SizedBox(height: 6),
+            ],
+            RequestSubmitBar(
+              summary: date == null || !canSubmit
+                  ? null
+                  : _summary(date, locale, _slot!),
+              hint: date == null
+                  ? l10n.interviewPickToContinue
+                  : l10n.interviewNowPickTime,
+              label: _isReschedule
+                  ? l10n.interviewSubmitReschedule
+                  : l10n.interviewSubmit,
+              loadingLabel: l10n.interviewSubmitting,
+              loading: _busy,
+              onPressed: canSubmit ? _submitOnce : null,
+            ),
+          ],
         ),
-        overlay: _sentId == null
+        overlay: sent == null
             ? null
-            : _sentOverlay(
-                l10n,
-                worker.value?.title ?? '',
-                kind,
-                _summary(date!, locale),
-              ),
+            : _sentOverlay(l10n, worker.value?.title ?? '', sent, locale),
       ),
     );
   }
@@ -523,17 +489,28 @@ class _State extends ConsumerState<InterviewRequestScreen> {
   Widget _sentOverlay(
     AppLocalizations l10n,
     String name,
-    String kind,
-    String when,
+    Interview result,
+    String locale,
   ) {
+    final kind = interviewTypeName(l10n, result.type).toLowerCase();
+    final when = _summary(result.date ?? _date!, locale, _slot!);
+    // Only the status the backend returned is claimed; a request is not a confirmation.
+    final waiting = result.status == InterviewStatus.requested;
     return GlassSuccessOverlay(
       title: l10n.interviewSentTitle,
-      body: l10n.interviewSentBody(name, kind, when),
+      body: waiting
+          ? l10n.interviewSentBody(name, kind, when)
+          : interviewStatusCopy(l10n, result, locale),
       rows: [
         (l10n.interviewTkWorker, name),
         (l10n.interviewTypeRow, '${kind[0].toUpperCase()}${kind.substring(1)}'),
         (l10n.interviewWhenRow, when),
-        (l10n.interviewTkStatus, l10n.interviewTkWaiting),
+        (
+          l10n.interviewTkStatus,
+          waiting
+              ? l10n.interviewTkWaiting
+              : interviewStatusLabel(l10n, result.status),
+        ),
       ],
       ctaKey: const Key('interview_view_request_btn'),
       ctaLabel: l10n.interviewViewRequest,
@@ -542,13 +519,9 @@ class _State extends ConsumerState<InterviewRequestScreen> {
   }
 
   /// "Thu, 29 Oct · 10 AM – 11 AM".
-  String _summary(DateTime date, String locale) {
-    final start = parseSlot(_slot) ?? 0;
-    return '${formatDate(date, locale)} · ${formatTimeSpan(start, start + _visitMinutes)}';
-  }
-
-  /// Visit length from the loaded availability, for the summary line.
-  int _visitMinutes = const InterviewSlot('00:00').minutes;
+  String _summary(DateTime date, String locale, InterviewSlot slot) =>
+      '${formatDate(date, locale)} · '
+      '${formatTimeSpan(slot.startMinutes, slot.endMinutes)}';
 
   Widget _form(
     BuildContext context,
@@ -602,6 +575,11 @@ class _State extends ConsumerState<InterviewRequestScreen> {
                         ref.invalidate(workerDetailProvider(widget.workerId)),
                   ),
           ),
+          if (worker.value?.canRequestInterview == false)
+            Text(
+              l10n.workerCannotRequestReason,
+              key: const Key('worker_cannot_request_reason'),
+            ),
           if (_needsDetails && (details?.asksAnything ?? true))
             RequestSection(
               number: ++n,
@@ -695,10 +673,6 @@ class _State extends ConsumerState<InterviewRequestScreen> {
             textAlign: TextAlign.center,
             style: AppText.body.copyWith(fontSize: 13.5, color: dsText),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 14),
-            FormErrorBanner(_error!, key: const Key('interview_error')),
-          ],
         ],
       ),
     );
@@ -724,7 +698,17 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     DateTime? date,
   ) {
     if (slots == null) return SlotHint(l10n.interviewPickDateFirst);
+    if (slots.error is NotFoundFailure) {
+      return SnEmptyState(
+        title: l10n.workerUnavailableTitle,
+        message: l10n.workerUnavailableBody,
+        actionLabel: l10n.workerFindAnother,
+        actionKey: const Key('interview_slots_find_another_btn'),
+        onAction: () => context.go(Routes.workers),
+      );
+    }
     return slots.when(
+      skipLoadingOnRefresh: false,
       loading: () => const LinearProgressIndicator(),
       error: (e, _) => SnErrorState(
         message: failureMessage(l10n, e),
@@ -732,21 +716,27 @@ class _State extends ConsumerState<InterviewRequestScreen> {
           interviewSlotsProvider((workerId: widget.workerId, date: date!)),
         ),
       ),
-      data: (list) {
+      data: (all) {
+        final now = _now();
+        final list = [
+          for (final s in all)
+            if (isFutureStart(date!, s.startMinutes, now)) s,
+        ];
         if (list.isEmpty) {
           return SlotHint(
             l10n.interviewNoSlots,
             key: const Key('interview_no_slots'),
           );
         }
-        _visitMinutes = list.first.minutes;
-        final m = parseSlot(_slot);
         return InterviewTimeField(
-          minutes: m,
-          visitMinutes: _visitMinutes,
-          windows: freeWindows(list),
-          check: _check ?? TimeCheck.ok,
-          onTap: _busy ? null : () => _pickTime(list),
+          slots: list,
+          selected: _slot?.id,
+          onSelect: _busy
+              ? null
+              : (slot) => setState(() {
+                  _slot = slot;
+                  _error = null;
+                }),
         );
       },
     );

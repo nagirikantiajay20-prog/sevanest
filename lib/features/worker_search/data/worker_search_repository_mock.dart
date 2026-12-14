@@ -80,12 +80,13 @@ class WorkerSearchRepositoryMock implements WorkerSearchRepository {
       return [];
     }
     final f = query.filters;
+    final hours = query.availability;
     bool covers(WorkerSummary w) =>
-        f.availability == null ||
+        hours == null ||
         w.availability.any(
           (a) =>
-              a.start.compareTo(f.availability!.from) <= 0 &&
-              a.end.compareTo(f.availability!.to) >= 0,
+              a.start.compareTo(hours.from) <= 0 &&
+              a.end.compareTo(hours.to) >= 0,
         );
     return [
       for (final w in _seed(query.category))
@@ -119,6 +120,7 @@ class WorkerSearchRepositoryMock implements WorkerSearchRepository {
     return WorkerPage(
       all.sublist(start, end),
       end < all.length ? '$end' : null,
+      total: all.length,
       canRequestAdminMatching: all.isEmpty,
     );
   });

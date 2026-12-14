@@ -2,6 +2,8 @@
 
 > **Deployed API (see DECISIONS):** the Swagger has no `/interviews`. An interview or trial is a booking state: request = `POST /bookings {workerId}` + `schedule`; done = `interview-complete` (needs `outcomeNote`); Not a fit = `reopen-matching`; cancel = `cancel {reason}`; slot length from `GET /search/workers/{id}/slots` (`slotMinutes`). Routes and keys below are unchanged.
 
+> **2026-12-14:** the deployed API now has `/interviews` (create, list, detail, reschedule, cancel, complete, accept or reject proposal), which replaces the note above where they differ. Time is chosen from `interview_slot_HH:mm` chips returned by `GET /search/workers/{id}/slots?date=`. Changing the date clears the choice; slots are re-read on app resume and after a conflict; Back is blocked while sending. The booking behind a request sends `forInterview: true`.
+
 **Backend:** `POST /interviews`, `GET /interviews`, `GET /interviews/{id}`, `POST /interviews/{id}/cancel`, `POST /interviews/{id}/decision`, slots from `GET /catalog/time-slots` or `/workers/{id}/slots` (TBD).
 **Routes:** `/interviews/new`, `/interviews` (list, from Bookings tab segment or Home), `/interviews/:id`.
 **Rules:** statuses are backend-owned; use `InterviewStatusMapper` with `unknown` fallback; action buttons appear only if present in `allowedActions[]`.

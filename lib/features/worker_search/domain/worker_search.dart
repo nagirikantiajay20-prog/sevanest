@@ -24,11 +24,8 @@ const workerLanguages = {
 /// Display name for a worker language, falling back to whatever the backend sent.
 String languageName(String code) => workerLanguages[code] ?? code;
 
-/// Result order (`sort` on `GET /search/workers`). The backend default is most experienced first,
-/// so [bestMatch] and [mostExperienced] send no `sort` (null [code]); only [highestRated] does.
-/// Null in [WorkerFilters.sort] is "no choice".
+/// Search defaults to experience descending. There is no relevance score.
 enum WorkerSort {
-  bestMatch(null),
   highestRated('RATING_DESC'),
   mostExperienced(null);
 
@@ -92,6 +89,7 @@ class WorkerQuery {
     required this.areaId,
     this.engagement,
     this.startDate,
+    this.hours,
     this.filters = const WorkerFilters(),
   });
 
@@ -102,6 +100,14 @@ class WorkerQuery {
   /// Workers already booked around this date are left out (date only).
   final DateTime? startDate;
   final WorkerFilters filters;
+  final ({String from, String to})? hours;
+
+  /// Availability presets narrow flexible searches only.
+  ({String from, String to})? get availability {
+    final preset = filters.availability;
+    return hours ??
+        (preset == null ? null : (from: preset.from, to: preset.to));
+  }
 
   /// The same requirement narrowed by other filters (the sheet's draft).
   WorkerQuery withFilters(WorkerFilters f) => WorkerQuery(
@@ -109,6 +115,7 @@ class WorkerQuery {
     areaId: areaId,
     engagement: engagement,
     startDate: startDate,
+    hours: hours,
     filters: f,
   );
 
@@ -119,11 +126,12 @@ class WorkerQuery {
       other.areaId == areaId &&
       other.engagement == engagement &&
       other.startDate == startDate &&
+      other.hours == hours &&
       other.filters == filters;
 
   @override
   int get hashCode =>
-      Object.hash(category, areaId, engagement, startDate, filters);
+      Object.hash(category, areaId, engagement, startDate, hours, filters);
 }
 
 class AvailabilityWindow {
@@ -254,9 +262,11 @@ class WorkerPage {
     this.items,
     this.nextCursor, {
     this.canRequestAdminMatching = false,
+    this.total,
   });
   final List<WorkerSummary> items;
   final String? nextCursor;
+  final int? total;
 
   /// No worker matches: staff can be asked to find one (`POST /bookings` without `workerId`).
   final bool canRequestAdminMatching;

@@ -114,8 +114,11 @@ Future<void> open(WidgetTester t, DiscoverEnv env, String route) async {
 /// Tomorrow at 10:00 (the picker starts on the first free time, so OK is enough).
 Future<void> pickTime(WidgetTester t) async {
   await tapKey(t, 'interview_date_1');
-  await tapKey(t, 'interview_time_btn');
-  await t.tap(find.text('OK'));
+  final first = find
+      .byWidgetPredicate((w) => '${w.key}'.contains('interview_slot_'))
+      .first;
+  await t.ensureVisible(first);
+  await t.tap(first);
   await settle(t);
 }
 

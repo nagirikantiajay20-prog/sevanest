@@ -1497,6 +1497,8 @@
   "policyCancellationTitle": "Cancellation",
   "policyRefundTitle": "Refunds",
   "policyReadMore": "Read more",
+  "policyUnavailable": "Cancellation and refund policy information is currently unavailable.",
+  "policySectionUnavailable": "This information is currently unavailable.",
   "repNeededFrom": "Needed from (optional)",
   "repNeededFromPick": "Pick a date",
   "repNeededFromClear": "Clear date",
@@ -2150,7 +2152,8 @@
       }
     }
   },
-  "resultsSortBest": "Best match",
+  "resultsNotFiltered": "Budget and days of the week do not narrow these results. Confirm them with the worker.",
+  "resultsNightNotFiltered": "Night hours do not narrow these results. Confirm them with the worker.",
   "resultsSortRating": "Rating",
   "resultsSortExperience": "Experience",
   "resultsSortLabel": "Sort workers",
@@ -2208,7 +2211,6 @@
   "filterExperienceSub": "Minimum years of work",
   "filterRatingSub": "Minimum customer rating",
   "filterSortSub": "How to order the results",
-  "filterSortBest": "Best match",
   "filterSortExperienced": "Most experienced",
   "reviewsPrivacy": "Only the reviewer's first name is shown. No contact details are ever shared.",
   "reviewsEmptyBody": "{name} has not been reviewed yet. Reviews appear here after a completed booking.",
@@ -2287,7 +2289,7 @@
   "interviewCalendarFailed": "Couldn't open your calendar.",
   "interviewCancelYes": "Yes, cancel",
   "interviewDateToday": "Today",
-  "interviewDateHorizon": "You can book up to {days} days ahead.",
+  "interviewDateHorizon": "Choose from {days} days including today. Times are in India time (IST).",
   "@interviewDateHorizon": {
     "placeholders": {
       "days": {
@@ -2295,10 +2297,6 @@
       }
     }
   },
-  "interviewTimeChoose": "Choose a time",
-  "interviewTimeChooseHint": "Pick any hour and minute",
-  "interviewTimeSet": "Set",
-  "interviewTimeChange": "Change",
   "interviewTimeLength": "{minutes} min visit",
   "@interviewTimeLength": {
     "placeholders": {
@@ -2307,24 +2305,6 @@
       }
     }
   },
-  "interviewTimeWindows": "Available: {windows}",
-  "@interviewTimeWindows": {
-    "placeholders": {
-      "windows": {
-        "type": "String"
-      }
-    }
-  },
-  "interviewTimePast": "That time has already passed. Pick a later time.",
-  "interviewTimeTooEarly": "Too soon: the earliest time you can book is {time}.",
-  "@interviewTimeTooEarly": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "interviewTimeUnavailable": "The worker is not available then. Pick a time inside the available hours.",
   "interviewNoteTitle": "Add a note",
   "interviewNowPickTime": "Now pick a time",
   "interviewReadyToSend": "Ready to send",

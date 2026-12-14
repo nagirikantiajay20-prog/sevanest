@@ -7,8 +7,7 @@ import 'package:sevanest_customer/features/interview_trial/domain/interview.dart
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_remote.dart';
 
-/// `/bookings` (Swagger, 2026-10-12). Interviews and trials are states of the same booking, so
-/// `POST /bookings/{id}/schedule` etc. are the only interview calls the backend has.
+/// Customer bookings. Interview requests use a matched booking as their parent.
 class BookingRepositoryRemote implements BookingRepository {
   BookingRepositoryRemote(this._dio);
   final Dio _dio;
@@ -42,6 +41,7 @@ class BookingRepositoryRemote implements BookingRepository {
           'availableFrom': ?r.availableFrom,
           'availableTo': ?r.availableTo,
           'workerId': ?r.workerId,
+          if (r.forInterview) 'forInterview': true,
           if (r.budgetMin != null) 'budgetMinMinor': r.budgetMin! * 100,
           if (r.budgetMax != null) 'budgetMaxMinor': r.budgetMax! * 100,
           if (r.budgetMin != null && r.budgetPeriod != null)
@@ -92,7 +92,7 @@ class BookingRepositoryRemote implements BookingRepository {
     final res = await guarded(
       () => _dio.get<dynamic>(
         '/customers/me/booking-history/summary',
-        queryParameters: filter.query,
+        queryParameters: filter.summaryScope.query,
       ),
     );
     return HistorySummary.fromJson(res.data) ?? (throw const UnknownFailure());

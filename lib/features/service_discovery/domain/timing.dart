@@ -87,6 +87,35 @@ class Timing {
   final int? endMinutes;
   final Set<int> days;
 
+  /// One explicit service window shared by worker search and booking. Null when flexible, unset,
+  /// or crossing midnight: the backend only takes a window that starts before it ends.
+  ({String from, String to})? get hours {
+    final start = startMinutes;
+    final end = endMinutes;
+    if (window == TimeWindow.flexible ||
+        start == null ||
+        end == null ||
+        end % 1440 <= start) {
+      return null;
+    }
+    String hhmm(int m) =>
+        '${(m ~/ 60 % 24).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+    return (from: hhmm(start), to: hhmm(end));
+  }
+
+  /// "20:00-05:00" for a shift that crosses midnight and so cannot be sent as a window.
+  String? get overnightHours {
+    final start = startMinutes;
+    final end = endMinutes;
+    if (window == TimeWindow.flexible || start == null || end == null) {
+      return null;
+    }
+    if (end % 1440 > start) return null;
+    String hhmm(int m) =>
+        '${(m ~/ 60 % 24).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+    return '${hhmm(start)}-${hhmm(end)}';
+  }
+
   Timing copyWith({
     TimeWindow? window,
     int? startMinutes,

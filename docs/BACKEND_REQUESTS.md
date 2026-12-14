@@ -489,5 +489,46 @@ Open questions (the app assumes none of these):
 
 ## R2 QA validation (2026-12-14)
 
-- **`replace` is not an `allowedActions` value.** `docs/openapi.json` lists `schedule, reopen-matching, interview-complete, confirm-worker, start, complete, cancel, pay, rate, rebook, report-attendance-exception`. The app offers "Request replacement" only when the list has `replace`, so on that contract an ACTIVE booking never offers it. **Needed:** add `replace` for eligible bookings (or confirm the rule the app should follow). The app does not guess eligibility.
+- **RESOLVED 2026-12-14 (backend `41022df`; the dev Swagger now lists `replace`, `docs/openapi.json` is older).** Still to verify with a test login and an ACTIVE booking id. Original note: **`replace` is not an `allowedActions` value.** `docs/openapi.json` lists `schedule, reopen-matching, interview-complete, confirm-worker, start, complete, cancel, pay, rate, rebook, report-attendance-exception`. The app offers "Request replacement" only when the list has `replace`, so on that contract an ACTIVE booking never offers it. **Needed:** add `replace` for eligible bookings (or confirm the rule the app should follow). The app does not guess eligibility.
 - **Policy text.** `GET /app-config` -> `policy` is all null on the dev backend; no cancellation or refund text can be shown until it is configured.
+
+## Worker search and interview audit (2026-12-14)
+
+All observed on the dev backend with the approved customer test account. No personal data is included.
+
+### BE-WS-1 Same-day notice is not enforced (High)
+- **Impact:** a customer can request an interview the worker cannot reasonably attend.
+- **Endpoint:** `GET /search/workers/{workerId}/slots?date=YYYY-MM-DD` (today, India time).
+- **Observed:** server `Date` 10:13:33 GMT (15:43 IST) returned starts 16:00, 17:00, 18:00, 19:00. A later run returned a first start 46 minutes ahead. Response carries `slotMinutes` 60, `horizonDays` 14.
+- **Expected:** the contract says today is offered only from one hour ahead.
+- **Required:** drop starts earlier than now + 60 minutes and reject them on create and reschedule, or publish the real rule.
+- **Frontend impact:** none; the app shows exactly the list. It does not filter on its own.
+- **Acceptance / retest:** at any minute, no returned start is less than the published notice ahead; `POST /interviews` for an earlier time is refused with a documented code.
+
+### BE-WS-2 Search cannot filter by budget or weekdays (Medium)
+- **Endpoint:** `GET /search/workers` and `/count`. `weekdays` and `budgetMaxMinor` return 200 and are ignored.
+- **Required:** documented parameters, or confirmation that they will not exist. Rejecting unknown parameters would expose client mistakes.
+- **Frontend impact:** results show "do not narrow these results".
+- **Acceptance / retest:** totals change correctly for a budget and a day set.
+
+### BE-WS-3 Overnight hours are rejected (Medium)
+- **Endpoint:** `GET /search/workers`, `POST /bookings`. `availableFrom=20:00&availableTo=05:00` returns 400 "availableFrom must be earlier than availableTo".
+- **Required:** accept windows that cross midnight, or define how night work is expressed.
+- **Frontend impact:** night hours are not sent to search and are written into the request note.
+- **Acceptance / retest:** the same request returns 200 or 201 with night workers.
+
+### BE-WS-4 Pending requests do not hold a slot (Medium)
+- **Endpoint:** slots. A start with a REQUESTED interview stays listed.
+- **Required:** confirm this is intended. If not, hold the slot; in both cases document the error a later confirmation returns.
+- **Acceptance / retest:** two customer accounts request one start; the second behaves as documented.
+
+### BE-WS-5 No multi-day availability (Low)
+- **Endpoint:** slots takes one `date`.
+- **Required:** a range form returning which of the next 14 days have starts.
+- **Acceptance:** the app can disable empty days with one call.
+
+### BE-WS-6 Catalogue data (Low)
+- `GET /service-categories` returns "FDF" with no engagements; `GET /service-areas` returns "konda". Confirm or remove, and confirm the CHEF category.
+
+### BE-WS-7 `worker.phone` missing from OpenAPI (Low)
+- The interview list item returns `worker.phone`; `InterviewWorkerView` does not declare it (see the 2026-12-11 item). Document when it is returned, and only return it when the customer may call.

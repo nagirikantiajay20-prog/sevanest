@@ -3010,6 +3010,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get policyReadMore => 'Read more';
 
   @override
+  String get policyUnavailable =>
+      'Cancellation and refund policy information is currently unavailable.';
+
+  @override
+  String get policySectionUnavailable =>
+      'This information is currently unavailable.';
+
+  @override
   String get repNeededFrom => 'Needed from (optional)';
 
   @override
@@ -4457,7 +4465,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get resultsSortBest => 'Best match';
+  String get resultsNotFiltered =>
+      'Budget and days of the week do not narrow these results. Confirm them with the worker.';
+
+  @override
+  String get resultsNightNotFiltered =>
+      'Night hours do not narrow these results. Confirm them with the worker.';
 
   @override
   String get resultsSortRating => 'Rating';
@@ -4544,9 +4557,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filterSortSub => 'How to order the results';
-
-  @override
-  String get filterSortBest => 'Best match';
 
   @override
   String get filterSortExperienced => 'Most experienced';
@@ -4670,43 +4680,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String interviewDateHorizon(int days) {
-    return 'You can book up to $days days ahead.';
+    return 'Choose from $days days including today. Times are in India time (IST).';
   }
-
-  @override
-  String get interviewTimeChoose => 'Choose a time';
-
-  @override
-  String get interviewTimeChooseHint => 'Pick any hour and minute';
-
-  @override
-  String get interviewTimeSet => 'Set';
-
-  @override
-  String get interviewTimeChange => 'Change';
 
   @override
   String interviewTimeLength(int minutes) {
     return '$minutes min visit';
   }
-
-  @override
-  String interviewTimeWindows(String windows) {
-    return 'Available: $windows';
-  }
-
-  @override
-  String get interviewTimePast =>
-      'That time has already passed. Pick a later time.';
-
-  @override
-  String interviewTimeTooEarly(String time) {
-    return 'Too soon: the earliest time you can book is $time.';
-  }
-
-  @override
-  String get interviewTimeUnavailable =>
-      'The worker is not available then. Pick a time inside the available hours.';
 
   @override
   String get interviewNoteTitle => 'Add a note';

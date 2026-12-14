@@ -332,7 +332,7 @@ class DateStrip extends StatelessWidget {
             excludeSemantics: true,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutBack,
+              curve: Curves.easeOutCubic,
               transform: Matrix4.translationValues(0, on ? -3 : 0, 0),
               width: 60 * grow,
               margin: const EdgeInsets.only(bottom: 8),
@@ -394,164 +394,43 @@ class DateStrip extends StatelessWidget {
   }
 }
 
-/// The customer's own start time: a tile that opens the platform time picker (hour, minute, AM/PM),
-/// with the worker's free windows and any problem with the chosen time under it.
+/// Offer the server's start times directly with the duration for this day.
 class InterviewTimeField extends StatelessWidget {
   const InterviewTimeField({
-    required this.minutes,
-    required this.visitMinutes,
-    required this.windows,
-    required this.check,
-    required this.onTap,
+    required this.slots,
+    required this.selected,
+    required this.onSelect,
     super.key,
   });
 
-  /// Chosen start (minutes since midnight), or null.
-  final int? minutes;
-  final int visitMinutes;
-  final List<({int start, int end})> windows;
-
-  /// Verdict on [minutes]; ignored while it is null.
-  final TimeCheck check;
-  final VoidCallback? onTap;
+  final List<InterviewSlot> slots;
+  final String? selected;
+  final ValueChanged<InterviewSlot>? onSelect;
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).toString();
-    final m = minutes;
-    final bad = m != null && check != TimeCheck.ok;
-    final hasTime = m != null;
-    final accent = bad ? AppColors.error : AppColors.teal;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          button: true,
-          selected: hasTime && !bad,
-          label: hasTime ? formatTime(m) : l10n.interviewTimeChoose,
-          excludeSemantics: true,
-          child: Material(
-            color: AppColors.whiteA75xBF,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(
-                color: bad ? accent : dsNavy.withValues(alpha: 0.16),
-                width: 1.5,
-              ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        AppLocalizations.of(context).interviewTimeLength(slots.first.minutes),
+        style: AppText.body.copyWith(fontSize: 13, color: dsMuted),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final slot in slots)
+            ChoiceChip(
+              key: Key('interview_slot_${slot.id}'),
+              label: Text(formatTime(slot.startMinutes)),
+              selected: selected == slot.id,
+              onSelected: onSelect == null ? null : (_) => onSelect!(slot),
             ),
-            child: InkWell(
-              key: const Key('interview_time_btn'),
-              borderRadius: BorderRadius.circular(18),
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 72),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.pillActive,
-                        ),
-                        child: Icon(
-                          Icons.schedule_rounded,
-                          size: 22,
-                          color: accent,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              hasTime
-                                  ? DateFormat.jm(locale).format(
-                                      DateTime(2000, 1, 1, m ~/ 60, m % 60),
-                                    )
-                                  : l10n.interviewTimeChoose,
-                              key: const Key('interview_time_value'),
-                              style: authSerif(
-                                hasTime ? 26 : 20,
-                                1.1,
-                              ).copyWith(color: dsNavy),
-                            ),
-                            Text(
-                              hasTime
-                                  ? l10n.interviewTimeLength(visitMinutes)
-                                  : l10n.interviewTimeChooseHint,
-                              style: AppText.body.copyWith(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: dsMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        hasTime
-                            ? l10n.interviewTimeChange
-                            : l10n.interviewTimeSet,
-                        style: AppText.body.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.teal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (bad)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.error_outline_rounded, size: 18, color: accent),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    switch (check) {
-                      TimeCheck.past => l10n.interviewTimePast,
-                      TimeCheck.tooEarly => l10n.interviewTimeTooEarly(
-                        formatTime(windows.first.start),
-                      ),
-                      _ => l10n.interviewTimeUnavailable,
-                    },
-                    key: const Key('interview_time_error'),
-                    style: AppText.body.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: accent,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        if (windows.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              l10n.interviewTimeWindows(
-                windows.map((w) => formatTimeSpan(w.start, w.end)).join(', '),
-              ),
-              key: const Key('interview_time_windows'),
-              style: AppText.body.copyWith(fontSize: 13, color: dsMuted),
-            ),
-          ),
-      ],
-    );
-  }
+        ],
+      ),
+    ],
+  );
 }
 
 /// "Choose a date above to see the free times." placeholder.

@@ -427,6 +427,7 @@ void main() {
       final active = Booking.fromJson({
         'id': 'b',
         'status': 'ACTIVE',
+        'workerId': 'w1',
         'allowedActions': ['replace'],
       })!;
       expect(active.actions, contains(BookingAction.replace));
@@ -815,6 +816,44 @@ void main() {
       await open(t, route: '/bookings/bk_2100');
       await tapKey(t, 'booking_cancel_btn');
       expect(find.byKey(const Key('cancel_policy_btn')), findsNothing);
+      expect(
+        find.text(
+          'Cancellation and refund policy information is currently unavailable.',
+        ),
+        findsOneWidget,
+      );
+      // Cancelling does not depend on the policy.
+      expect(find.byKey(const Key('cancel_confirm_btn')), findsOneWidget);
+    });
+
+    testWidgets('a valid policy URL shows a link that opens it', (t) async {
+      final opened = <String>[];
+      final env = await launchDiscover(
+        t,
+        overrides: [
+          bookingRepositoryProvider.overrideWithValue(_Spy()),
+          openInAppBrowserProvider.overrideWithValue((url) async {
+            opened.add(url);
+            return true;
+          }),
+          accountConfigProvider.overrideWith(
+            (ref) async => AccountConfig(
+              policy: PolicyConfig.from({
+                'cancellationUrl': 'https://example.test/cancel',
+                'refundUrl': 'not a url',
+              }),
+            ),
+          ),
+        ],
+      );
+      t.view.physicalSize = const Size(1170, 3600);
+      await env.go('/bookings/bk_2100');
+      await settle(t);
+      await tapKey(t, 'booking_cancel_btn');
+      await tapKey(t, 'cancel_policy_btn');
+      expect(find.text('Read more'), findsOneWidget);
+      await t.tap(find.text('Read more'));
+      expect(opened, ['https://example.test/cancel']);
     });
 
     testWidgets('the backend policy is one tap away on the sheet', (t) async {
@@ -835,6 +874,12 @@ void main() {
       await tapKey(t, 'booking_cancel_btn');
       await tapKey(t, 'cancel_policy_btn');
       expect(find.text('Backend refund text'), findsOneWidget);
+      // No cancellation text configured: said so, nothing made up.
+      expect(
+        find.text('This information is currently unavailable.'),
+        findsOneWidget,
+      );
+      expect(find.text('Read more'), findsNothing);
     });
   });
 

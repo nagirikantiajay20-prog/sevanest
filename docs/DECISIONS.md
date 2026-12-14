@@ -2,6 +2,7 @@
 
 | Date | Decision | Reason | Approved by |
 |---|---|---|---|
+| 2026-12-14 | Backend confirmations: history sends `status` only as COMPLETED / REPLACED / CANCELLED and the summary only `year` + `category`; "Request replacement" needs `replace` in `allowedActions` (never derived from the status; also dropped if not ACTIVE with a worker). Replacement stays on `POST /replacement-requests`: the brief's `/replacements` is 404 on the dev server. With no policy configured the cancel sheet and confirm screen say it is unavailable (replaces "link hidden") | Backend developer confirmations; dev Swagger and `/app-config` checked | Project owner |
 | 2026-12-14 | BUG-R2-002: the app keeps the checkout from `POST /payments` in memory, because `GET /payments/{id}` and `/verify` return none. When it has none (restart, opened by payment id) it calls `POST /payments` again when the payment is opened and on Check again / resume / reconnect, never from the poll timer. A payment the gateway reported paid is never offered again, including after a restart (stores that payment id only) | QA R2-PAY-006/007/008; duplicate-charge prevention | Needs backend confirmation that a repeat `POST /payments` returns the same open payment |
 | 2026-12-14 | BUG-R2-004: the launch notification is read once per app run and each push message id navigates once; the record outlives the logout reset. A target still waiting when a session ends is dropped | QA R2-AUTH-011 | Project owner |
 | 2026-12-11 | Request Interview from the shortlist (or with an incomplete requirement) no longer sends the customer to a search: an open request with that worker is opened or reused, otherwise the interview form asks for the missing service, type of work and address. The search draft is not changed | BUG-CUST-027 | Project owner |
@@ -109,3 +110,12 @@
 | 2026-10-27 | Android/iOS native launch screens made plain white with no icon, so only the Flutter splash shows | Android 12+ system splash drew the launcher icon first | Native |
 | 2026-12-14 | "View active service" and "Receipt" on booking detail follow the booking status (`bookingScreenLinks`), in addition to `allowedActions`; Replace / Rate / Cancel / Pay still come only from the backend | `CustomerBookingView.allowedActions` (docs/openapi.json) never lists the two screen links, so live ACTIVE / CONFIRMED bookings lost them | R2-SVC-001 |
 | 2026-12-14 | The cancel sheet links the backend's `policy` text (`GET /app-config`) when configured; replaces the 2026-10-13 "no refund text is shown". The refund box on the receipt names only the status: no amount, timeline or destination | Module 08 screen 8.4; the contract has no refund amount or timeline | R2-PAY-021 |
+
+## 2026-12-14 worker search and interview audit
+
+| Date | Decision | Why | Type |
+| --- | --- | --- | --- |
+| 2026-12-14 | Interview time is chosen only from the start times `GET /search/workers/{id}/slots` returns; the free clock picker and client-side window checks are removed | Audit brief from the project owner; supersedes the earlier free-minute picker | Owner |
+| 2026-12-14 | Search sends the draft's working hours; overnight or flexible hours are not sent | Contract requires from < to | Contract |
+| 2026-12-14 | A booking created to hold an interview sends `forInterview: true` | Without it the live API returns 422 | Contract, live verified |
+| 2026-12-14 | "Best match" sort removed; budget, weekdays and night hours are disclosed as not filtering | No backend ranking or parameters | Honesty rule |

@@ -38,14 +38,6 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
   var _filter = const HistoryFilter();
   final _search = TextEditingController();
 
-  /// The only values `status` accepts: the history holds finished bookings, and any other status
-  /// is a 400. Open bookings are on the Bookings tab.
-  static const _statuses = [
-    BookingStatus.completed,
-    BookingStatus.cancelled,
-    BookingStatus.replaced,
-  ];
-
   Timer? _debounce;
 
   @override
@@ -61,7 +53,7 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
     final f = _filter;
     ref
       ..invalidate(myRatingsProvider)
-      ..invalidate(historySummaryProvider(f))
+      ..invalidate(historySummaryProvider(f.summaryScope))
       ..invalidate(historyProvider(f));
     try {
       await ref.read(historyProvider(f).future);
@@ -95,7 +87,11 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
   /// Search, the three filters and the totals line.
   List<Widget> _controls(AppLocalizations l10n) {
     final f = _filter;
-    final summary = ref.watch(historySummaryProvider(f)).asData?.value;
+    // Keyed by year and service only, so a status or search change does not reload it.
+    final summary = ref
+        .watch(historySummaryProvider(f.summaryScope))
+        .asData
+        ?.value;
     final categories = ref.watch(categoriesProvider).value ?? const [];
     final year = ref.read(nowProvider)().year;
     return [
@@ -143,7 +139,8 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
                 label: l10n.historyFilterStatus,
                 value: f.status,
                 items: [
-                  for (final s in _statuses) (s, bookingStatusLabel(l10n, s)),
+                  for (final s in HistoryFilter.statuses)
+                    (s, bookingStatusLabel(l10n, s)),
                 ],
                 onChanged: (v) => _set(f.copyWith(status: () => v)),
               ),
@@ -206,7 +203,7 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  failureMessage(l10n, value.error!),
+                  plainFailureMessage(l10n, value.error!),
                   style: AppText.body.copyWith(fontSize: 14.5, color: dsText),
                 ),
               ),
@@ -290,7 +287,7 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
       if (s.loadMoreError != null)
         Padding(
           padding: const EdgeInsets.only(top: 14),
-          child: Text(failureMessage(l10n, s.loadMoreError!)),
+          child: Text(plainFailureMessage(l10n, s.loadMoreError!)),
         ),
       if (s.hasMore || s.isLoadingMore)
         TextButton(

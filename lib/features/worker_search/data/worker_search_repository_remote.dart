@@ -1,5 +1,4 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/network/guarded.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
@@ -36,20 +35,14 @@ class WorkerSearchRepositoryRemote implements WorkerSearchRepository {
     final body = res.data;
     final raw = listOf(body);
     final items = [for (final m in raw) ?WorkerSummary.fromJson(m)];
-    if (kDebugMode) {
-      // Debug builds only; no tokens or personal data (worker cards are anonymous).
-      debugPrint(
-        '[search] ${res.requestOptions.uri} -> ${res.statusCode} '
-        'raw=${raw.length} parsed=${items.length} meta=${body is Map ? body['meta'] : null}',
-      );
-    }
     final meta = body is Map ? body['meta'] : null;
     final total = meta is Map && meta['total'] is num
         ? (meta['total'] as num).toInt()
-        : 0;
+        : null;
     return WorkerPage(
       items,
-      page * pageSize < total ? '${page + 1}' : null,
+      total != null && page * pageSize < total ? '${page + 1}' : null,
+      total: total,
       canRequestAdminMatching:
           body is Map && body['canRequestAdminMatching'] == true,
     );
@@ -90,9 +83,9 @@ Map<String, Object?> _params(WorkerQuery query) => {
   'category': query.category,
   'areaId': query.areaId,
   if (query.engagement != null) 'engagement': engagementCode(query.engagement!),
-  if (query.filters.availability != null) ...{
-    'availableFrom': query.filters.availability!.from,
-    'availableTo': query.filters.availability!.to,
+  if (query.availability case final hours?) ...{
+    'availableFrom': hours.from,
+    'availableTo': hours.to,
   },
   if (query.filters.language != null) 'language': query.filters.language,
   if (query.filters.minExperienceMonths != null)

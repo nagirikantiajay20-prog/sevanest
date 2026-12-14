@@ -40,23 +40,20 @@ Future<String> _areaIdFor(Ref ref, RequirementDraft draft) async {
   // Every new booking passes here. The draft's snapshot may be old (or restored without the
   // verdict), so ask the backend again; if that read fails, nothing is booked (retry).
   final saved = await ref.read(addressRepositoryProvider).list();
-  final current = saved.where((a) => a.id == address.id).firstOrNull ?? address;
-  if (current.isServiceable == false) {
+  final current = saved.where((a) => a.id == address.id).firstOrNull;
+  if (current == null || current.isServiceable == false) {
     throw ValidationFailure(
       null,
       const {},
-      current.unserviceableReason == 'AREA_NOT_SERVICEABLE'
+      current?.unserviceableReason == 'AREA_NOT_SERVICEABLE'
           ? 'AREA_NOT_AVAILABLE'
           : 'ADDRESS_NOT_SERVICEABLE',
     );
   }
-  final name = current.area;
-  try {
-    final areas = await ref.read(serviceAreasProvider.future);
-    return serviceAreaIdFor(areas, name) ?? name;
-  } on Object {
-    return name;
-  }
+  // Only a real area id is ever sent; the name alone is refused by the backend.
+  final areas = await ref.read(serviceAreasProvider.future);
+  return serviceAreaIdFor(areas, current.area) ??
+      (throw const ValidationFailure(null, {}, 'AREA_NOT_AVAILABLE'));
 }
 
 /// Live `/interviews` in stg / prod (and in dev when switched on); in dev's mock mode a view over

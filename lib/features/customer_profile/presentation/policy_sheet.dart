@@ -4,8 +4,22 @@ import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
+/// Shown in place of the policy link while `GET /app-config` serves no policy (or failed).
+class PolicyUnavailableNote extends StatelessWidget {
+  const PolicyUnavailableNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    child: Text(
+      AppLocalizations.of(context).policyUnavailable,
+      style: Theme.of(context).textTheme.bodySmall,
+    ),
+  );
+}
+
 /// Cancellation and refund text from `GET /app-config` -> `policy`. Callers show the entry point
-/// only when `!policy.isEmpty`; a null section is left out.
+/// only when `!policy.isEmpty`; a section with neither text nor link says it is unavailable.
 Future<void> showPolicySheet(
   BuildContext context,
   WidgetRef ref,
@@ -20,6 +34,7 @@ Future<void> showPolicySheet(
       children: [
         Text(title, style: Theme.of(context).textTheme.titleMedium),
         if (text != null) Text(text),
+        if (text == null && url == null) Text(l10n.policySectionUnavailable),
         if (url != null)
           TextButton(
             onPressed: () => open(url),
@@ -39,19 +54,16 @@ Future<void> showPolicySheet(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (policy.cancellationText != null ||
-                policy.cancellationUrl != null)
-              section(
-                l10n.policyCancellationTitle,
-                policy.cancellationText,
-                policy.cancellationUrl,
-              ),
-            if (policy.refundText != null || policy.refundUrl != null)
-              section(
-                l10n.policyRefundTitle,
-                policy.refundText,
-                policy.refundUrl,
-              ),
+            section(
+              l10n.policyCancellationTitle,
+              policy.cancellationText,
+              policy.cancellationUrl,
+            ),
+            section(
+              l10n.policyRefundTitle,
+              policy.refundText,
+              policy.refundUrl,
+            ),
           ],
         ),
       ),
