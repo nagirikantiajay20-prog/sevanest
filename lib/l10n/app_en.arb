@@ -1360,6 +1360,9 @@
   "txnStatusRefundPending": "Refund pending",
   "txnStatusRefunded": "Refunded",
   "txnStatusRefundFailed": "Refund failed",
+  "txnRefundPendingBody": "The refund for this payment has not completed yet.",
+  "txnRefundDoneBody": "This payment has been refunded.",
+  "txnRefundFailedBody": "The refund did not go through. Please contact support.",
   "txnStatusUnknown": "Updated",
   "txnRowTitle": "Booking payment",
   "receiptTitle": "Receipt",
@@ -1378,7 +1381,6 @@
   "txnMethodEmi": "EMI",
   "txnNoReceipt": "Issued once the payment succeeds",
   "txnNeedHelp": "Need help with this payment?",
-  "txnRefundNote": "Refunds go back to your original payment method.",
   "payPayWith": "Pay with",
   "payFastest": "Fastest",
   "payMethodUpiNote": "Google Pay, PhonePe, Paytm and more",
@@ -1412,15 +1414,6 @@
   "pdfBookingTypeRow": "Booking type",
   "pdfStartDateRow": "Start date",
   "pdfFooter": "This is a system-generated receipt from SevaNest. Verified Help. Trusted Homes.",
-  "txnRefundTitle": "Refund of {amount} on its way",
-  "txnRefundBody": "It usually reaches your original payment method within 5 to 7 working days.",
-  "@txnRefundTitle": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "@payButton": {
     "placeholders": {
       "amount": {
@@ -1449,6 +1442,7 @@
   },
   "serviceTodayTitle": "Today",
   "serviceTodayNone": "Not recorded yet",
+  "serviceTodayUnavailable": "Couldn't load today's status",
   "serviceMonthTitle": "This month",
   "serviceBookingLink": "Booking details",
   "serviceSupport": "Report an issue",

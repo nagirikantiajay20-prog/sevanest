@@ -129,6 +129,13 @@ status is only a hint). If the checkout was opened before, the payment reads "co
 again / Pay again instead of the Pay button. If the app was killed before the SDK answer reached the
 backend, the verify payload is lost and the backend webhook is what settles it (dependency below).
 
+**Checkout availability (BUG-R2-002, 2026-12-14).** Only `POST /payments` returns `checkout`; the
+status and verify answers (`PaymentView`) do not. `PaymentFlow` keeps it in memory for the same
+payment, booking, amount and currency, and asks `POST /payments` again when it has none (opening the
+payment, Check again, resume, reconnect; not the poll timer). Pay again reads the status before the
+checkout opens. A tap on Pay while the device reports no network opens nothing and records nothing.
+A payment the SDK reported paid is never offered again, also after a restart (only its id is kept).
+
 **UPI return.** Returning from GPay / PhonePe / Paytm without a result (`PaymentSdkFailed`) is treated
 as unknown: the payment is read; paid -> success, failed -> failed, still payable -> "confirming" with
 Pay again (same Razorpay order, so it cannot be charged twice), unreachable -> offline-pending.

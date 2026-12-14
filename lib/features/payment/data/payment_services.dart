@@ -59,7 +59,12 @@ class RazorpayPaymentService implements PaymentService {
               : PaymentSdkFailed('${r.code}'),
         );
       })
-      ..on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {});
+      // The checkout closes with no success or error. Not paid as far as we know: the flow reads
+      // the payment from the server before offering anything.
+      ..on(
+        Razorpay.EVENT_EXTERNAL_WALLET,
+        (_) => finish(const PaymentSdkFailed('EXTERNAL_WALLET')),
+      );
     try {
       rz.open({
         'key': c.keyId,

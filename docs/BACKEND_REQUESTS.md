@@ -486,3 +486,8 @@ Open questions (the app assumes none of these):
 - `docs/openapi.json`: `InterviewWorkerView` is `{workerId, name, initials, photoUrl}` (no `phone`), and `GET /interviews/{interviewId}` returns `InterviewView`, which has no `worker`.
 - The app reads `worker.phone` from the detail only (the list fallback described under 2026-11-30 was removed on 2026-12-03). Without it a CONFIRMED interview shows "We don't have a phone number for this worker".
 - **Needed:** return `worker.phone` (E.164) on `GET /interviews/{interviewId}` while the interview is CONFIRMED, only to the booking's customer, and publish it in the OpenAPI.
+
+## R2 QA validation (2026-12-14)
+
+- **`replace` is not an `allowedActions` value.** `docs/openapi.json` lists `schedule, reopen-matching, interview-complete, confirm-worker, start, complete, cancel, pay, rate, rebook, report-attendance-exception`. The app offers "Request replacement" only when the list has `replace`, so on that contract an ACTIVE booking never offers it. **Needed:** add `replace` for eligible bookings (or confirm the rule the app should follow). The app does not guess eligibility.
+- **Policy text.** `GET /app-config` -> `policy` is all null on the dev backend; no cancellation or refund text can be shown until it is configured.

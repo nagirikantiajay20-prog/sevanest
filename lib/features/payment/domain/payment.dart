@@ -147,6 +147,32 @@ class Payment {
       (status == PaymentStatus.pending || status == PaymentStatus.created) &&
       checkout != null;
 
+  /// The same payment of the same booking for the same money, so one checkout serves both.
+  bool sameOrder(Payment other) =>
+      id == other.id &&
+      bookingId == other.bookingId &&
+      amountMinor == other.amountMinor &&
+      currency == other.currency;
+
+  Payment withCheckout(PaymentCheckout? checkout) => Payment(
+    id: id,
+    bookingId: bookingId,
+    status: status,
+    amountMinor: amountMinor,
+    currency: currency,
+    receiptNumber: receiptNumber,
+    paidAt: paidAt,
+    createdAt: createdAt,
+    checkout: checkout,
+    paymentMethod: paymentMethod,
+    paymentMethodDetail: paymentMethodDetail,
+    gatewayReference: gatewayReference,
+    failureCode: failureCode,
+    failureReason: failureReason,
+    refundStatus: refundStatus,
+    refundedAt: refundedAt,
+  );
+
   /// Nothing more will happen to the money without the customer (or support) acting.
   bool get isSettled =>
       status == PaymentStatus.succeeded ||

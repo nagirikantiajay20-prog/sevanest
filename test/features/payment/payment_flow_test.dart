@@ -63,6 +63,10 @@ class _Repo implements PaymentRepository {
   Object? listFails;
   bool emptyList = false;
 
+  /// Holds the next page (not the first) so a filter change can overtake it.
+  Completer<void>? moreGate;
+  bool paged = false;
+
   @override
   Future<Payment> start(
     String bookingId, {
@@ -131,6 +135,11 @@ class _Repo implements PaymentRepository {
     final f = listFails;
     if (f != null) throw f;
     if (emptyList) return const PaymentPage([], null);
+    if (paged && cursor != null) await moreGate?.future;
+    if (paged && status == null && !refunded) {
+      final all = await inner.list();
+      return PaymentPage([all.items.first], cursor == null ? '2' : null);
+    }
     return inner.list(
       cursor: cursor,
       status: status,
@@ -919,6 +928,60 @@ void main() {
     testWidgets('a refunded receipt says where the money goes', (t) async {
       await open(t, route: '/transactions/pay_1800');
       expect(k('txn_refund_note'), findsOneWidget);
+    });
+
+    // R2-PAY-021: the contract has no refund amount or timeline, and each state is its own.
+    for (final c in {
+      PaymentStatus.refundPending: 'Refund pending',
+      PaymentStatus.refunded: 'Refunded',
+      PaymentStatus.refundFailed: 'Refund failed',
+    }.entries) {
+      testWidgets('${c.key.name} receipt promises no amount or timeline', (
+        t,
+      ) async {
+        repo.forcedGet = Payment(
+          id: 'pay_1800',
+          bookingId: 'bk_1800',
+          status: c.key,
+          amountMinor: 49900,
+        );
+        await open(t, route: '/transactions/pay_1800');
+        final note = k('txn_refund_note');
+        expect(
+          find.descendant(of: note, matching: find.text(c.value)),
+          findsOneWidget,
+        );
+        for (final claim in ['working days', 'on its way', '499']) {
+          expect(
+            find.descendant(of: note, matching: find.textContaining(claim)),
+            findsNothing,
+          );
+        }
+      });
+    }
+
+    testWidgets('a next page arriving after a filter change is dropped', (
+      t,
+    ) async {
+      repo
+        ..paged = true
+        ..moreGate = Completer<void>();
+      final env = await open(t, route: '/transactions');
+      final c = env.container;
+      final more = c.read(transactionListProvider.notifier).loadMore();
+      await t.pump();
+      await tapKey(t, 'txn_filter_refunded');
+      repo.moreGate!.complete();
+      await settle(t);
+      await more;
+      expect(
+        c
+            .read(transactionListProvider)
+            .value!
+            .items
+            .every((p) => p.wasRefunded),
+        isTrue,
+      );
     });
 
     testWidgets('receipt shows the masked method and the gateway reference', (

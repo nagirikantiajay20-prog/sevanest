@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
@@ -11,7 +12,9 @@ import 'package:sevanest_customer/features/booking/data/booking_repository_mock.
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
+import 'package:sevanest_customer/features/payment/presentation/providers/payment_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 
 import '../../helpers/discover_harness.dart';
@@ -721,6 +724,117 @@ void main() {
       await tapKey(t, 'cancel_confirm_btn');
       expect(find.byKey(const Key('cancel_confirm_btn')), findsNothing);
       expect(spy.cancelCalls, 2);
+    });
+  });
+
+  group('screen links with the live action list (R2-SVC-001)', () {
+    // The values `CustomerBookingView.allowedActions` can hold (docs/openapi.json).
+    Future<void> detail(
+      WidgetTester t,
+      String status,
+      List<String> allowed,
+    ) async {
+      final spy = _Spy()
+        ..forced = Booking.fromJson({
+          'id': 'bk_x',
+          'status': status,
+          'allowedActions': allowed,
+        });
+      await open(t, route: '/bookings/bk_x', spy: spy);
+    }
+
+    Finder k(String key) => find.byKey(Key(key));
+
+    testWidgets('ACTIVE offers View service and Receipt', (t) async {
+      await detail(t, 'ACTIVE', ['report-attendance-exception']);
+      expect(k('booking_view_service_btn'), findsOneWidget);
+      expect(k('booking_receipt_btn'), findsOneWidget);
+      expect(k('booking_replace_btn'), findsNothing);
+    });
+
+    testWidgets('CONFIRMED offers Receipt and is not treated as active', (
+      t,
+    ) async {
+      await detail(t, 'CONFIRMED', ['cancel']);
+      expect(k('booking_receipt_btn'), findsOneWidget);
+      expect(k('booking_cancel_btn'), findsOneWidget);
+      expect(k('booking_view_service_btn'), findsNothing);
+    });
+
+    testWidgets('CANCELLED offers neither', (t) async {
+      await detail(t, 'CANCELLED', []);
+      expect(k('booking_receipt_btn'), findsNothing);
+      expect(k('booking_view_service_btn'), findsNothing);
+    });
+  });
+
+  group('cancel: refresh and policy (R2-PAY-021)', () {
+    Future<void> attempt(WidgetTester t) async {
+      await tapKey(t, 'booking_cancel_btn');
+      await tapKey(t, 'cancel_reason_0');
+      await tapKey(t, 'cancel_confirm_btn');
+    }
+
+    testWidgets('an accepted cancel re-reads payments and transactions', (
+      t,
+    ) async {
+      final env = await open(t, route: '/bookings/bk_2100');
+      var payment = 0;
+      var list = 0;
+      final a = env.container.listen(
+        paymentProvider('pay_1900'),
+        (_, n) => n is AsyncLoading || n.isRefreshing ? payment++ : null,
+      );
+      final b = env.container.listen(
+        transactionListProvider,
+        (_, n) => n is AsyncLoading || n.isRefreshing ? list++ : null,
+      );
+      addTearDown(a.close);
+      addTearDown(b.close);
+      await settle(t);
+      payment = 0;
+      list = 0;
+      await attempt(t);
+      expect(payment, greaterThan(0));
+      expect(list, greaterThan(0));
+    });
+
+    testWidgets('a lost answer re-reads the booking once the sheet closes', (
+      t,
+    ) async {
+      final spy = _Spy()..cancelFails = const NetworkFailure(null, true);
+      await open(t, route: '/bookings/bk_2100', spy: spy);
+      final before = spy.getCalls;
+      await attempt(t);
+      await tapKey(t, 'cancel_dismiss_btn');
+      expect(spy.getCalls, greaterThan(before));
+      expect(find.text('Cancellation requested'), findsNothing);
+    });
+
+    testWidgets('no policy link until the backend has policy text', (t) async {
+      await open(t, route: '/bookings/bk_2100');
+      await tapKey(t, 'booking_cancel_btn');
+      expect(find.byKey(const Key('cancel_policy_btn')), findsNothing);
+    });
+
+    testWidgets('the backend policy is one tap away on the sheet', (t) async {
+      final env = await launchDiscover(
+        t,
+        overrides: [
+          bookingRepositoryProvider.overrideWithValue(_Spy()),
+          accountConfigProvider.overrideWith(
+            (ref) async => const AccountConfig(
+              policy: PolicyConfig(refundText: 'Backend refund text'),
+            ),
+          ),
+        ],
+      );
+      t.view.physicalSize = const Size(1170, 3600);
+      await env.go('/bookings/bk_2100');
+      await settle(t);
+      await tapKey(t, 'booking_cancel_btn');
+      await tapKey(t, 'cancel_policy_btn');
+      expect(find.text('Backend refund text'), findsOneWidget);
     });
   });
 

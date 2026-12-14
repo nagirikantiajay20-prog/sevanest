@@ -218,8 +218,12 @@ class _DetailState extends ConsumerState<TransactionDetailScreen> {
                   DiscoverRise(
                     delayMs: 80,
                     child: ReceiptRefundBox(
-                      title: l10n.txnRefundTitle(paymentAmount(p)),
-                      body: '${l10n.txnRefundBody} ${l10n.txnRefundNote}',
+                      title: paymentStatusLabel(l10n, p.status),
+                      body: switch (p.status) {
+                        PaymentStatus.refunded => l10n.txnRefundDoneBody,
+                        PaymentStatus.refundFailed => l10n.txnRefundFailedBody,
+                        _ => l10n.txnRefundPendingBody,
+                      },
                     ),
                   ),
                 const SizedBox(height: 14),

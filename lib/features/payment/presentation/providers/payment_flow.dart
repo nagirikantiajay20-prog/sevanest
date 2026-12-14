@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/core/analytics/telemetry.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
+import 'package:sevanest_customer/core/session/auth_state.dart';
 import 'package:sevanest_customer/core/widgets/offline_banner.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
@@ -35,7 +36,7 @@ class _ResumeObserver with WidgetsBindingObserver {
 }
 
 /// One-shot message for the screen to show (and clear).
-enum PayNotice { cancelled }
+enum PayNotice { cancelled, offline }
 
 /// A booking counts as confirmed only when the backend says so. Payment status and booking
 /// status are separate: a SUCCEEDED payment can sit beside a booking that is not confirmed yet.
@@ -70,6 +71,11 @@ class PaymentFlowState {
   final BookingStatus? bookingStatus;
   final PayNotice? notice;
   final String? bookingId;
+
+  /// The checkout may be opened again on the same order: its earlier result was never seen, the
+  /// gateway did not report it paid, and the checkout for this payment is at hand.
+  bool get canPayAgain =>
+      phase == PayPhase.pending && resumed && (payment?.canPay ?? false);
 
   PaymentFlowState copyWith({
     PayPhase? phase,
@@ -114,10 +120,21 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   String? _verifyKey; // reused for every re-send of the same SDK payload
   PaymentPaid?
   _unverified; // in memory only; the backend webhook covers a killed app
+  String? _unverifiedId; // the payment [_unverified] belongs to
+  /// Payments the gateway reported paid and the backend has not settled: never payable again.
+  final _reportedPaid = <String>{};
+
+  /// Payments as `POST /payments` gave them: `GET` and `/verify` answer without `checkout`.
+  final _checkouts = <String, Payment>{};
+  final _reacquireKeys = <String, String>{};
+  bool _reconcileFirst =
+      false; // after "pay again": read the status before the checkout
+  /// Bumped by every new attempt; an answer that belongs to an earlier one is dropped.
+  int _generation = 0;
   bool _confirming = false; // the SDK reported a payment: never "can pay" again
   bool _restarted = false;
   bool _busy = false; // a start / gateway / verify is running
-  bool _checking = false; // a status read is running
+  int? _checking; // the generation a status read is running for
   bool _disposed = false;
   int _pollIndex = 0;
   Timer? _timer;
@@ -134,8 +151,65 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
       })
       ..listen(onlineProvider, (prev, next) {
         if (prev?.value == false && next.value == true) _wake();
+      })
+      // Nothing of one customer's payment is held for the next one.
+      ..listen(authProvider, (_, next) {
+        if (next == AuthStatus.unauthenticated) _forgetSession();
       });
     return const PaymentFlowState();
+  }
+
+  void _forgetSession() {
+    _generation++;
+    _timer?.cancel();
+    _checkouts.clear();
+    _reacquireKeys.clear();
+    _reportedPaid.clear();
+    _unverified = null;
+    _unverifiedId = null;
+    _verifyKey = null;
+    _startKey = null;
+    _paymentId = null;
+    _confirming = false;
+    _reconcileFirst = false;
+    if (!_disposed) state = const PaymentFlowState();
+  }
+
+  bool _stale(int generation) => _disposed || generation != _generation;
+
+  /// Puts the checkout known for this payment back on a status-only answer.
+  Payment _withCheckout(Payment p) {
+    if (p.isSettled) {
+      _checkouts.remove(p.id);
+      _reportedPaid.remove(p.id);
+      return p;
+    }
+    if (p.checkout != null) return _checkouts[p.id] = p;
+    final known = _checkouts[p.id];
+    return p.status == PaymentStatus.pending &&
+            known != null &&
+            known.sameOrder(p)
+        ? p.withCheckout(known.checkout)
+        : p;
+  }
+
+  /// The checkout of an open payment this run does not hold (app restarted, opened by its id):
+  /// `POST /payments` returns the same open payment with it. Asked when the payment is opened and
+  /// on Check again / resume / reconnect, never by the poll timer.
+  Future<Payment> _reacquire(Payment p) async {
+    try {
+      final again = await _repo.start(
+        p.bookingId,
+        idempotencyKey: _reacquireKeys[p.bookingId] ??= _key(),
+      );
+      _reacquireKeys.remove(p.bookingId);
+      return again.sameOrder(p) ? _withCheckout(again) : p;
+    } on ConflictFailure {
+      _reacquireKeys.remove(p.bookingId);
+      return p; // the booking is no longer waiting for payment
+    } on Object {
+      return p; // unknown outcome: the same key is sent next time
+    }
   }
 
   String _key() => _uuid.v4();
@@ -160,12 +234,12 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     // The gateway or a verification is running: keep that attempt.
     if (_busy) return;
     _timer?.cancel();
+    _generation++;
     _paymentId = paymentId;
     _fresh = paymentId == null;
     _confirming = false;
     _restarted = false;
-    _unverified = null;
-    _verifyKey = null;
+    _reconcileFirst = false;
     _emit(PaymentFlowState(bookingId: bookingId));
     await _load();
   }
@@ -176,11 +250,14 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   /// "Try again" after the backend confirmed a failure: a new payment, with a new key.
   Future<void> retry() async {
     if (_busy || state.phase != PayPhase.failed) return;
+    _generation++;
     _fresh = true;
     _startKey = null;
     _confirming = false;
     _restarted = false;
+    _reconcileFirst = false;
     _unverified = null;
+    _unverifiedId = null;
     _verifyKey = null;
     await _load();
   }
@@ -189,6 +266,7 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     _timer?.cancel();
     _emit(state.copyWith(phase: PayPhase.loading, clearFailure: true));
     _busy = true;
+    final generation = _generation;
     try {
       final Payment p;
       if (_fresh) {
@@ -199,7 +277,8 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
         p = await _repo.get(_paymentId!);
       }
       _busy = false;
-      await _show(p);
+      if (_stale(generation)) return;
+      await _show(p, mayReacquire: true);
     } on ConflictFailure catch (e) {
       _busy = false;
       _startKey = null;
@@ -232,22 +311,45 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   }
 
   /// Puts a payment from the server on screen.
-  Future<void> _show(Payment p) async {
+  Future<void> _show(Payment read, {bool mayReacquire = false}) async {
     if (_disposed) return;
-    final id = p.bookingId;
-    _emit(state.copyWith(payment: p, bookingId: id, offline: false));
+    final generation = _generation;
+    var p = _withCheckout(read);
+    final reportedPaid =
+        !p.isSettled &&
+        (_reportedPaid.contains(p.id) || await _store.wasReportedPaid(p.id));
+    if (_stale(generation)) return;
+    if (reportedPaid) {
+      _confirming = true;
+    } else if (mayReacquire &&
+        p.status == PaymentStatus.pending &&
+        p.checkout == null) {
+      p = await _reacquire(p);
+      if (_stale(generation)) return;
+    }
+    _emit(
+      state.copyWith(
+        payment: p,
+        bookingId: p.bookingId,
+        offline: false,
+        resumed: reportedPaid ? false : null,
+      ),
+    );
     if (p.wasPaid) {
       await _settle(p);
     } else if (p.status == PaymentStatus.failed) {
       _timer?.cancel();
-      await _store.clear();
+      await _store.clearFor(p.id);
+      if (_stale(generation)) return;
       _emit(state.copyWith(phase: PayPhase.failed));
     } else if (_confirming) {
       _unresolved();
     } else if (p.canPay) {
       // The checkout was opened earlier and its result never seen (back, app closed): the
       // customer may have paid. Confirm before offering the checkout again.
-      if (await _store.read() == p.id) {
+      final opened = await _store.read() == p.id;
+      if (_stale(generation)) return;
+      if (opened) {
         _confirming = true;
         _emit(state.copyWith(resumed: true));
         _unresolved();
@@ -272,13 +374,16 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   }
 
   Future<void> _settle(Payment p) async {
+    final generation = _generation;
     _timer?.cancel();
-    _unverified = null;
-    await _store.clear();
+    if (_unverifiedId == p.id) _unverified = null;
+    await _store.clearFor(p.id);
     if (_disposed) return;
     telemetry.event(TelemetryEvent.paymentSuccess);
     final status = await _readBooking(p.bookingId);
+    if (_disposed) return;
     refreshAfterPayment(ref, p.bookingId);
+    if (_stale(generation)) return;
     _pollIndex = 0;
     _emit(state.copyWith(phase: PayPhase.success, bookingStatus: status));
     _schedule(); // keeps looking while the booking is not confirmed
@@ -298,12 +403,40 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
 
   /// A payment tap. Only from [PayPhase.ready]; the guard is synchronous, so a double tap pays once.
   Future<void> pay() async {
-    final p = state.payment;
-    if (_busy || p == null || state.phase != PayPhase.ready) return;
+    var p = state.payment;
+    if (_busy || p == null || state.phase != PayPhase.ready || !p.canPay) {
+      return;
+    }
+    // Known to have no network: the checkout is not opened, so no attempt is recorded.
+    if (ref.read(onlineProvider).value == false) {
+      _emit(state.copyWith(notice: PayNotice.offline));
+      return;
+    }
     _busy = true;
+    final generation = ++_generation;
     try {
       _emit(state.copyWith(phase: PayPhase.paying));
-      await _store.write(
+      if (_reconcileFirst) {
+        // The earlier attempt may have landed since: ask before opening the same order again.
+        final read = await _read(p.id);
+        if (_stale(generation)) return;
+        if (read == null) {
+          _confirming = true;
+          _emit(state.copyWith(phase: PayPhase.pending, resumed: true));
+          _pollIndex = 0;
+          _schedule();
+          return;
+        }
+        final fresh = _withCheckout(read);
+        _reconcileFirst = false;
+        if (!fresh.canPay) {
+          await _show(fresh);
+          return;
+        }
+        p = fresh;
+      }
+      final store = _store; // held: a logout during the checkout disposes `ref`
+      await store.write(
         p.id,
         bookingId: p.bookingId,
         status: paymentStatusCode(p.status),
@@ -314,12 +447,16 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
       } on Object {
         out = const PaymentSdkFailed();
       }
+      if (out is PaymentPaid) await store.markReportedPaid(p.id);
+      if (_stale(generation)) return; // signed out meanwhile
       switch (out) {
         case PaymentPaid():
           _confirming = true;
+          _reportedPaid.add(p.id);
           _unverified = out;
+          _unverifiedId = p.id;
           _verifyKey = _key();
-          _emit(state.copyWith(phase: PayPhase.verifying));
+          _emit(state.copyWith(phase: PayPhase.verifying, resumed: false));
           await _check();
         case PaymentCancelled():
           await _noPayment(p, cancelled: true);
@@ -334,8 +471,10 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   /// Cancelled or failed inside the SDK (or the customer came back from a UPI app without a
   /// result): the server is still the judge, and a payment it cannot show is not "failed".
   Future<void> _noPayment(Payment p, {required bool cancelled}) async {
-    final q = await _read(p.id);
-    if (_disposed) return;
+    final generation = _generation;
+    final read = await _read(p.id);
+    if (_stale(generation)) return;
+    final q = read == null ? null : _withCheckout(read);
     if (q == null) {
       // Could not ask: keep the attempt, say so, check again when we can.
       _confirming = true;
@@ -345,11 +484,13 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     } else if (!q.canPay && q.status != PaymentStatus.created) {
       await _show(q); // paid anyway, failed, or still being confirmed
     } else if (cancelled) {
-      await _store.clear();
+      await _store.clearFor(p.id);
+      if (_stale(generation)) return;
       _emit(
         state.copyWith(
           payment: q,
           phase: PayPhase.ready,
+          resumed: false,
           notice: PayNotice.cancelled,
         ),
       );
@@ -363,15 +504,18 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   }
 
   Future<Payment?> _read(String id) async {
+    final generation = _generation;
     try {
       final p = await _repo.get(id);
-      if (!_disposed && state.offline) {
+      if (!_stale(generation) && state.offline) {
         state = state.copyWith(offline: false);
       }
       return p;
     } on NetworkFailure catch (e) {
       // A timeout is not "offline": the status stays unresolved and reads as pending.
-      if (!_disposed && isOffline(e)) state = state.copyWith(offline: true);
+      if (!_stale(generation) && isOffline(e)) {
+        state = state.copyWith(offline: true);
+      }
       return null;
     } on Object {
       return null;
@@ -381,36 +525,40 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   /// "Check again": one status read now, and the schedule restarts.
   Future<void> refresh() async {
     _pollIndex = 0;
-    await _check();
+    await _check(mayReacquire: true);
     _schedule();
   }
 
   /// Customer says it was not paid: back to the checkout (same order).
   void payAgain() {
     final p = state.payment;
-    if (p == null || _busy) return;
+    if (p == null || _busy || !state.canPayAgain) return;
+    if (_reportedPaid.contains(p.id)) return;
+    _generation++; // a poll still in flight belongs to the attempt being left
     _confirming = false;
+    _reconcileFirst = true;
     _timer?.cancel();
     _emit(state.copyWith(resumed: false, phase: PayPhase.ready));
   }
 
   /// One status read. If an SDK result has not reached the backend yet it is sent again with the
   /// same idempotency key; otherwise the payment is read. Overlapping calls are dropped.
-  Future<void> _check() async {
+  Future<void> _check({bool mayReacquire = false}) async {
     final p = state.payment;
-    if (_checking || p == null) return;
-    _checking = true;
+    final generation = _generation;
+    if (_checking == generation || p == null) return;
+    _checking = generation;
     try {
       if (state.phase == PayPhase.success) {
         final status = await _readBooking(p.bookingId);
-        if (!_disposed) {
+        if (!_stale(generation)) {
           state = state.copyWith(bookingStatus: status);
           if (bookingIsConfirmed(status)) refreshAfterPayment(ref, p.bookingId);
         }
         return;
       }
       Payment? latest;
-      final sdk = _unverified;
+      final sdk = _unverifiedId == p.id ? _unverified : null;
       if (sdk != null) {
         try {
           latest = await _repo.verify(
@@ -424,8 +572,10 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
           // PAYMENT_VERIFICATION_FAILED: the signature was refused and nothing changed.
           _unverified = null;
           latest = await _read(p.id);
+          if (_stale(generation)) return;
           if (!(latest?.isSettled ?? false)) {
-            await _store.clear();
+            _reportedPaid.remove(p.id);
+            await _store.clearFor(p.id);
             _emit(state.copyWith(phase: PayPhase.failed));
             return;
           }
@@ -436,16 +586,16 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
       } else {
         latest = await _read(p.id);
       }
-      if (_disposed) return;
+      if (_stale(generation)) return;
       if (latest == null) {
         if (state.phase != PayPhase.pending) {
           _emit(state.copyWith(phase: PayPhase.pending));
         }
         return; // unread, not failed
       }
-      await _show(latest);
+      await _show(latest, mayReacquire: mayReacquire);
     } finally {
-      _checking = false;
+      if (_checking == generation) _checking = null;
     }
   }
 
@@ -455,6 +605,8 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
           !bookingIsConfirmed(state.bookingStatus));
 
   void _schedule() {
+    if (_disposed)
+      return; // a check can finish after logout; `ref` is gone by then
     final delays = ref.read(paymentPollDelaysProvider);
     if (_disposed ||
         !_waiting ||
@@ -473,7 +625,7 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     if (_disposed || _busy || !_waiting) return;
     _pollIndex = 0;
     _timer?.cancel();
-    unawaited(_check().then((_) => _schedule()));
+    unawaited(_check(mayReacquire: true).then((_) => _schedule()));
   }
 }
 

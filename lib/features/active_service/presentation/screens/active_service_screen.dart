@@ -309,9 +309,14 @@ class _Body extends ConsumerWidget {
               child: InterviewHero(
                 statusLabel:
                     '${l10n.serviceTodayTitle} · ${formatDate(now, locale)}',
-                headline: today == null
+                // "Not recorded" is only said once the list has actually been read.
+                headline: today != null
+                    ? attendanceLabel(l10n, today.status)
+                    : attendance.hasValue
                     ? l10n.serviceTodayNone
-                    : attendanceLabel(l10n, today.status),
+                    : attendance.hasError
+                    ? l10n.serviceTodayUnavailable
+                    : l10n.loading,
                 headlineKey: const Key('service_today_status'),
                 copy: today == null ? '' : checkTimes(l10n, today) ?? '',
                 copyKey: const Key('service_today_times'),

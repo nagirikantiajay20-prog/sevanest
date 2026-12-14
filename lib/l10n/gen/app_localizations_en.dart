@@ -2706,6 +2706,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txnStatusRefundFailed => 'Refund failed';
 
   @override
+  String get txnRefundPendingBody =>
+      'The refund for this payment has not completed yet.';
+
+  @override
+  String get txnRefundDoneBody => 'This payment has been refunded.';
+
+  @override
+  String get txnRefundFailedBody =>
+      'The refund did not go through. Please contact support.';
+
+  @override
   String get txnStatusUnknown => 'Updated';
 
   @override
@@ -2758,10 +2769,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txnNeedHelp => 'Need help with this payment?';
-
-  @override
-  String get txnRefundNote =>
-      'Refunds go back to your original payment method.';
 
   @override
   String get payPayWith => 'Pay with';
@@ -2868,15 +2875,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This is a system-generated receipt from SevaNest. Verified Help. Trusted Homes.';
 
   @override
-  String txnRefundTitle(String amount) {
-    return 'Refund of $amount on its way';
-  }
-
-  @override
-  String get txnRefundBody =>
-      'It usually reaches your original payment method within 5 to 7 working days.';
-
-  @override
   String get serviceTitle => 'Active service';
 
   @override
@@ -2898,6 +2896,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serviceTodayNone => 'Not recorded yet';
+
+  @override
+  String get serviceTodayUnavailable => 'Couldn\'t load today\'s status';
 
   @override
   String get serviceMonthTitle => 'This month';

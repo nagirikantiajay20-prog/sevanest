@@ -4867,6 +4867,24 @@ abstract class AppLocalizations {
   /// **'Refund failed'**
   String get txnStatusRefundFailed;
 
+  /// No description provided for @txnRefundPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The refund for this payment has not completed yet.'**
+  String get txnRefundPendingBody;
+
+  /// No description provided for @txnRefundDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment has been refunded.'**
+  String get txnRefundDoneBody;
+
+  /// No description provided for @txnRefundFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The refund did not go through. Please contact support.'**
+  String get txnRefundFailedBody;
+
   /// No description provided for @txnStatusUnknown.
   ///
   /// In en, this message translates to:
@@ -4974,12 +4992,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Need help with this payment?'**
   String get txnNeedHelp;
-
-  /// No description provided for @txnRefundNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Refunds go back to your original payment method.'**
-  String get txnRefundNote;
 
   /// No description provided for @payPayWith.
   ///
@@ -5179,18 +5191,6 @@ abstract class AppLocalizations {
   /// **'This is a system-generated receipt from SevaNest. Verified Help. Trusted Homes.'**
   String get pdfFooter;
 
-  /// No description provided for @txnRefundTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Refund of {amount} on its way'**
-  String txnRefundTitle(String amount);
-
-  /// No description provided for @txnRefundBody.
-  ///
-  /// In en, this message translates to:
-  /// **'It usually reaches your original payment method within 5 to 7 working days.'**
-  String get txnRefundBody;
-
   /// No description provided for @serviceTitle.
   ///
   /// In en, this message translates to:
@@ -5232,6 +5232,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not recorded yet'**
   String get serviceTodayNone;
+
+  /// No description provided for @serviceTodayUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load today\'s status'**
+  String get serviceTodayUnavailable;
 
   /// No description provided for @serviceMonthTitle.
   ///

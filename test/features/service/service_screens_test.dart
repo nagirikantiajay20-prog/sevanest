@@ -51,6 +51,12 @@ class _Att implements AttendanceRepository {
     final f = pageFails;
     if (f != null) throw f;
     final from = int.tryParse(cursor ?? '0') ?? 0;
+    final gate = moreGate;
+    final snapshot = entries;
+    if (cursor != null && gate != null) {
+      await gate.future;
+      return AttendancePage(snapshot.sublist(from), null);
+    }
     final to = (from + pageSize).clamp(0, entries.length);
     return AttendancePage(
       entries.sublist(from, to),
@@ -76,6 +82,8 @@ class _Att implements AttendanceRepository {
 
   final raised = <(String, String, String)>[];
   Object? raiseFails;
+  final keys = <String>[];
+  Completer<void>? moreGate;
 
   @override
   Future<AttendanceEntry> raiseException(
@@ -84,6 +92,7 @@ class _Att implements AttendanceRepository {
     required String note,
     required String idempotencyKey,
   }) async {
+    keys.add(idempotencyKey);
     final f = raiseFails;
     if (f != null) throw f;
     raised.add((bookingId, date, note));
@@ -424,6 +433,74 @@ void main() {
       await settle(t);
       expect(k('exception_error'), findsOneWidget);
       expect(find.text('That day already has an entry.'), findsOneWidget);
+    });
+
+    testWidgets('a failed attendance read is not "Not recorded yet"', (
+      t,
+    ) async {
+      att.pageFails = const NetworkFailure(null, false, true);
+      await open(t, '/services/current?bookingId=a1');
+      expect(find.text('Not recorded yet'), findsNothing);
+      expect(find.text("Couldn't load today's status"), findsOneWidget);
+    });
+
+    testWidgets('a next page arriving after a refresh is dropped', (t) async {
+      att
+        ..pageSize = 2
+        ..moreGate = Completer<void>();
+      final env = await open(t, '/services/current?bookingId=a1');
+      final c = env.container;
+      final p = attendanceProvider('a1');
+      final more = c.read(p.notifier).loadMore();
+      att.entries = [
+        _e('2026-10-10', AttendanceStatus.present),
+        ...att.entries,
+      ];
+      c.invalidate(p);
+      await c.read(p.future);
+      att.moreGate!.complete();
+      await more;
+      await settle(t);
+      expect(c.read(p).value!.items.first.date, '2026-10-10');
+    });
+
+    testWidgets('an unchanged retry keeps its key, an edit gets a new one', (
+      t,
+    ) async {
+      att.raiseFails = const NetworkFailure(null, true);
+      await fillDay(t, 'Did not come');
+      Future<void> send() async {
+        await t.tap(k('exception_submit_btn'));
+        await settle(t);
+      }
+
+      await send();
+      await send();
+      await t.enterText(k('exception_note_field'), 'Came very late');
+      await t.pump();
+      await send();
+      expect(att.keys[0], att.keys[1]);
+      expect(att.keys[2], isNot(att.keys[0]));
+    });
+
+    testWidgets('a repeat still in flight is not "already has an entry"', (
+      t,
+    ) async {
+      att.raiseFails = const ConflictFailure('x', 'IDEMPOTENCY_IN_PROGRESS');
+      await fillDay(t, 'Did not come');
+      await t.tap(k('exception_submit_btn'));
+      await settle(t);
+      expect(find.text('That day already has an entry.'), findsNothing);
+      expect(k('exception_error'), findsOneWidget);
+    });
+
+    testWidgets('a 409 re-reads attendance so the entry shows', (t) async {
+      att.raiseFails = const ConflictFailure('exists');
+      await fillDay(t, 'Did not come');
+      final before = att.pageCalls;
+      await t.tap(k('exception_submit_btn'));
+      await settle(t);
+      expect(att.pageCalls, greaterThan(before));
     });
 
     testWidgets(

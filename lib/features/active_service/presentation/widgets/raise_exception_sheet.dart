@@ -29,7 +29,9 @@ class RaiseExceptionSheet extends ConsumerStatefulWidget {
 
 class _State extends ConsumerState<RaiseExceptionSheet> {
   final _note = TextEditingController();
-  final _key = const Uuid().v4();
+  // One key per report: a retry of the same day and note reuses it, an edited one gets a new key.
+  String? _key;
+  String? _sentReport;
   DateTime? _date;
   var _sending = false;
   String? _error;
@@ -64,6 +66,11 @@ class _State extends ConsumerState<RaiseExceptionSheet> {
       _sending = true;
       _error = null;
     });
+    final report = '${_iso(date)}|$note';
+    if (report != _sentReport) {
+      _sentReport = report;
+      _key = const Uuid().v4();
+    }
     try {
       await ref
           .read(attendanceRepositoryProvider)
@@ -71,15 +78,22 @@ class _State extends ConsumerState<RaiseExceptionSheet> {
             widget.bookingId,
             date: _iso(date),
             note: note,
-            idempotencyKey: _key,
+            idempotencyKey: _key!,
           );
       if (mounted) Navigator.of(context).pop(true);
     } on Object catch (e) {
       if (mounted) {
+        final exists =
+            e is ConflictFailure && e.code != 'IDEMPOTENCY_IN_PROGRESS';
+        // The day has an entry the list does not show yet.
+        if (exists) {
+          ref
+            ..invalidate(attendanceProvider(widget.bookingId))
+            ..invalidate(attendanceSummaryProvider(widget.bookingId));
+        }
         setState(
-          () => _error = e is ConflictFailure
-              ? l10n.exceptionExists
-              : failureMessage(l10n, e),
+          () =>
+              _error = exists ? l10n.exceptionExists : failureMessage(l10n, e),
         );
       }
     } finally {

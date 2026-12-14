@@ -37,12 +37,16 @@ class AttendanceNotifier extends AsyncNotifier<PagedState<AttendanceEntry>> {
     final cur = state.value;
     if (cur == null || !cur.canLoadMore) return;
     state = AsyncData(cur.loadingMore());
+    // A refresh or filter change rebuilds the list: an older page must not replace it.
+    final asked = ref;
     try {
       final page = await ref
           .read(attendanceRepositoryProvider)
           .page(bookingId, cursor: cur.nextCursor);
+      if (!asked.mounted) return;
       state = AsyncData(cur.appended(page.items, page.nextCursor));
     } on Object catch (e) {
+      if (!asked.mounted) return;
       state = AsyncData(cur.failedMore(e));
     }
   }
