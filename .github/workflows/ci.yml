@@ -32,7 +32,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      # Errors and warnings still fail the job; info notes (mostly the material.dart deprecation) don't.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       # Needs android/app/google-services.json (client keys only) committed or injected as a secret.
       - run: flutter build apk --debug --flavor dev -t lib/main_dev.dart
