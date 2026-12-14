@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:sevanest_customer/features/notifications/presentation/providers/push_providers.dart';
 
 /// Called by logout: drops every provider and cache so the next user sees none of the previous
 /// user's data. A no-op outside [SessionResetHost].
@@ -25,6 +26,9 @@ class SessionResetHost extends StatefulWidget {
 class _SessionResetHostState extends State<SessionResetHost> {
   int _epoch = 0;
 
+  /// Survives the reset below, so a handled notification tap is not handled again.
+  final _pushTaps = PushTapLedger();
+
   void _reset() {
     if (mounted) setState(() => _epoch++);
   }
@@ -37,6 +41,7 @@ class _SessionResetHostState extends State<SessionResetHost> {
     overrides: [
       ...widget.overrides,
       resetAppProvider.overrideWithValue(_reset),
+      pushTapLedgerProvider.overrideWithValue(_pushTaps),
     ],
     child: widget.child,
   );

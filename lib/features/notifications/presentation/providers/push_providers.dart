@@ -53,6 +53,26 @@ final pushPermissionProvider =
       PushPermissionNotifier.new,
     );
 
+/// Which notification taps this run of the app already took. One instance for the whole run
+/// ([SessionResetHost] holds it), because the provider tree is rebuilt on logout while the OS can
+/// still hand out a tap that was already acted on (BUG-R2-004). Message ids only, in memory.
+class PushTapLedger {
+  var _launchRead = false;
+  final _taken = <String>{};
+
+  /// True once: the notification that launched the app is read a single time per run.
+  bool claimLaunch() {
+    if (_launchRead) return false;
+    return _launchRead = true;
+  }
+
+  /// False when this delivery was already acted on. A push without an id cannot be matched and
+  /// is always let through.
+  bool claim(String? messageId) => messageId == null || _taken.add(messageId);
+}
+
+final pushTapLedgerProvider = Provider<PushTapLedger>((_) => PushTapLedger());
+
 /// Token lifecycle (docs/modules/13): register after sign-in once permission is granted, again
 /// when FCM rotates the token, drop it on logout. A failed write is not retried in a loop: the
 /// next sign-in, resume or token refresh tries again.

@@ -20,7 +20,8 @@ import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 /// Push plumbing above the router (docs/modules/13):
 ///  * starts the push service (no permission dialog) and binds the token once signed in;
 ///  * foreground message -> an in-app banner and fresh unread count, never an automatic jump;
-///  * tap from the background or a cold start -> the deep link, after sign-in if need be.
+///  * tap from the background or a cold start -> the deep link, after sign-in if need be;
+///  * a tap is used once: never again after logout or session expiry.
 /// A payload is a hint only: `/open` reads the entity fresh before the real screen opens.
 class PushHost extends ConsumerStatefulWidget {
   const PushHost({required this.child, super.key});
@@ -33,6 +34,9 @@ class PushHost extends ConsumerStatefulWidget {
 class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
   final _subs = <StreamSubscription<Object?>>[];
   String? _pending;
+
+  /// Bumped when a session ends, so a navigation scheduled in it does not run in the next one.
+  var _session = 0;
   var _asked = false;
   final _acked = <String>{};
   PushMessage? _banner;
@@ -65,12 +69,7 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
     if (!mounted) return;
     _subs
       ..add(service.onForeground.listen(_onForeground))
-      ..add(
-        service.onOpened.listen((m) {
-          _ack(m, 'TAPPED');
-          _request(routeForPushData(m.data));
-        }),
-      )
+      ..add(service.onOpened.listen(_onTapped))
       ..add(
         ref.read(pushDisplayProvider).onTap.listen((m) {
           _ack(m, 'TAPPED');
@@ -83,15 +82,22 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
               unawaited(ref.read(pushControllerProvider).registerIfAllowed(t)),
         ),
       );
-    final first = await service.initialMessage();
-    if (first != null) {
-      _ack(first, 'TAPPED');
-      _request(routeForPushData(first.data));
+    if (ref.read(pushTapLedgerProvider).claimLaunch()) {
+      final first = await service.initialMessage();
+      if (!mounted) return;
+      if (first != null) _onTapped(first);
     }
     if (ref.read(authProvider) == AuthStatus.authenticated) {
       unawaited(ref.read(pushControllerProvider).registerIfAllowed());
       _askOnce();
     }
+  }
+
+  /// A tap on a push from the OS (background or cold start). Each delivery navigates once.
+  void _onTapped(PushMessage m) {
+    if (!ref.read(pushTapLedgerProvider).claim(m.id)) return;
+    _ack(m, 'TAPPED');
+    _request(routeForPushData(m.data));
   }
 
   @override
@@ -138,11 +144,12 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
     final muted = ref.read(mutedCategoriesProvider).value ?? const <String>{};
     if (!bannerAllowed(muted, routeForPushData(m.data))) return;
     // System heads-up first; DISPLAYED only once the OS took it. The in-app banner is the fallback.
+    final session = _session;
     if (await ref.read(pushDisplayProvider).show(m)) {
       _ack(m, 'DISPLAYED');
       return;
     }
-    if (!mounted) return;
+    if (!mounted || session != _session) return;
     _bannerTimer?.cancel();
     setState(() {
       _banner = m;
@@ -174,6 +181,7 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
     _asked = true;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
+        if (!mounted) return;
         final c = ref
             .read(appRouterProvider)
             .routerDelegate
@@ -192,11 +200,12 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
     final route = _pending;
     if (route == null || !_ready) return;
     _pending = null;
+    final session = _session;
     // After the frame that settles any redirect (sign-in -> Home). A post-frame callback does not
     // schedule a frame by itself, so ask for one.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
-        if (mounted) _navigate(route);
+        if (mounted && session == _session && _ready) _navigate(route);
       })
       ..scheduleFrame();
   }
@@ -224,6 +233,11 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
           _flush();
           _askOnce();
         } else {
+          // Logout or expiry. A tap made while already signed out is kept for the next sign-in.
+          if (prev == AuthStatus.authenticated) {
+            _session++;
+            _pending = null;
+          }
           _asked = false;
           ref.read(pushControllerProvider).forget();
           _hideBanner();
