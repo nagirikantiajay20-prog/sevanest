@@ -321,9 +321,9 @@ class DiscoverShake extends StatelessWidget {
   final Widget child;
 
   @override
+  // No key on `on`: re-keying rebuilds the child, and a text field in it would lose focus.
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    key: ValueKey(on),
-    tween: Tween(begin: on ? 0 : 1, end: 1),
+    tween: Tween(begin: 0, end: on ? 1 : 0),
     duration: const Duration(milliseconds: 350),
     builder: (_, v, c) => Transform.translate(
       offset: Offset(on ? -5 * math.sin(2 * math.pi * v) : 0, 0),

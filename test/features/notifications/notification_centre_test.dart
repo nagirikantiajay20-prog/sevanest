@@ -159,14 +159,14 @@ void main() {
       expect(k('notif_settings_btn'), findsOneWidget);
     });
 
-    testWidgets('Unread tab: only unread, then "You\'re all caught up"', (
+    testWidgets('IT-056 Unread tab: only unread, and no "all caught up"', (
       t,
     ) async {
       await open(t);
       await tap(t, 'notif_tab_unread');
       expect(k('notification_row_n1'), findsOneWidget);
       expect(k('notification_row_n4'), findsNothing);
-      expect(k('notif_caught_up'), findsOneWidget);
+      expect(find.textContaining('all caught up'), findsNothing);
       expect(repo.listCalls, greaterThanOrEqualTo(2));
     });
 
@@ -365,6 +365,80 @@ void main() {
       expect(k('notification_dot_n1'), findsOneWidget);
       expect(find.byType(SnackBar), findsOneWidget);
       expect(markAllEnabled(t), isTrue);
+    });
+  });
+
+  group('IT-056 indicators agree', () {
+    testWidgets('count unavailable: unread rows are never called "no unread"', (
+      t,
+    ) async {
+      repo.unreadFails = true;
+      await open(t);
+      expect(k('notification_dot_n1'), findsOneWidget);
+      expect(find.text('No unread updates'), findsNothing);
+      expect(markAllEnabled(t), isTrue);
+    });
+
+    testWidgets('the total comes from the server, not the loaded page', (
+      t,
+    ) async {
+      repo.totalUnread = 45;
+      await open(t);
+      expect(find.text('45 unread'), findsOneWidget);
+      expect(
+        find.descendant(of: k('notif_unread_count'), matching: find.text('45')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('empty unread page but a non-zero count is not "caught up"', (
+      t,
+    ) async {
+      repo
+        ..items = [
+          for (final n in repo.items) n.markedRead(DateTime(2026, 10, 9)),
+        ]
+        ..totalUnread = 2;
+      await open(t);
+      await tap(t, 'notif_tab_unread');
+      expect(k('notif_unread_empty'), findsNothing);
+      expect(k('notif_unread_stale'), findsOneWidget);
+      repo.totalUnread = null;
+      await tap(t, 'notif_stale_retry_btn');
+      expect(k('notif_unread_empty'), findsOneWidget);
+    });
+
+    testWidgets('a failed read keeps a row that was read meanwhile', (t) async {
+      repo.items = [notif('a', title: 'First'), notif('b', title: 'Second')];
+      final first = Completer<void>();
+      repo.markGate = first;
+      await open(t);
+      await t.tap(k('notification_row_a'));
+      await t.pump();
+      repo.markGate = null;
+      await t.tap(k('notification_row_b'));
+      await settle(t);
+      repo.markFails = const NetworkFailure();
+      first.complete();
+      await settle(t);
+      expect(k('notification_dot_a'), findsOneWidget);
+      expect(k('notification_dot_b'), findsNothing);
+    });
+
+    testWidgets('pull to refresh on Home reads the bell count again', (
+      t,
+    ) async {
+      await launchDiscover(t, notifications: repo);
+      await settle(t);
+      expect(k('home_bell_badge'), findsOneWidget);
+      repo.items = [
+        for (final n in repo.items) n.markedRead(DateTime(2026, 10, 9)),
+      ];
+      await t
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh();
+      await settle(t);
+      expect(k('home_bell_badge'), findsNothing);
     });
   });
 

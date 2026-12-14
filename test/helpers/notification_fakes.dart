@@ -16,6 +16,9 @@ class FakeNotificationRepository implements NotificationRepository {
   Object? markFails;
   Object? markAllFails;
   var unreadFails = true;
+
+  /// The server's total when it is more (or less) than what [items] holds.
+  int? totalUnread;
   Completer<void>? gate;
   Completer<void>? markGate;
 
@@ -85,7 +88,7 @@ class FakeNotificationRepository implements NotificationRepository {
   Future<int> unreadCount() async {
     unreadCalls++;
     if (unreadFails) throw const UnknownFailure();
-    return items.where((n) => !n.isRead).length;
+    return totalUnread ?? items.where((n) => !n.isRead).length;
   }
 
   @override

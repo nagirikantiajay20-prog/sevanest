@@ -38,16 +38,9 @@ class _State extends ConsumerState<ServiceHistoryScreen> {
   var _filter = const HistoryFilter();
   final _search = TextEditingController();
 
-  /// The server filters by one status, so "current" is offered as each of its states.
+  /// The only values `status` accepts: the history holds finished bookings, and any other status
+  /// is a 400. Open bookings are on the Bookings tab.
   static const _statuses = [
-    BookingStatus.active,
-    BookingStatus.replacementRequested,
-    BookingStatus.confirmed,
-    BookingStatus.pendingPayment,
-    BookingStatus.interviewTrialScheduled,
-    BookingStatus.interviewTrialCompleted,
-    BookingStatus.matched,
-    BookingStatus.newRequest,
     BookingStatus.completed,
     BookingStatus.cancelled,
     BookingStatus.replaced,

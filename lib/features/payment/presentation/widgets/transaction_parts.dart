@@ -336,6 +336,12 @@ class ReceiptHero extends StatelessWidget {
         status == PaymentStatus.refundPending ||
         status == PaymentStatus.refundFailed;
     final tone = txnTone(status);
+    // The tick means the money went through; every other status is words, or a cross.
+    final badgeIcon = switch (status) {
+      PaymentStatus.succeeded => Icons.check_rounded,
+      PaymentStatus.failed => Icons.close_rounded,
+      _ => null,
+    };
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -422,8 +428,10 @@ class ReceiptHero extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.check_rounded, size: 14, color: tone.fg),
-                            const SizedBox(width: 4),
+                            if (badgeIcon != null) ...[
+                              Icon(badgeIcon, size: 14, color: tone.fg),
+                              const SizedBox(width: 4),
+                            ],
                             Text(
                               statusLabel,
                               style: AppText.body.copyWith(

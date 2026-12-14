@@ -42,7 +42,13 @@ Future<String> _areaIdFor(Ref ref, RequirementDraft draft) async {
   final saved = await ref.read(addressRepositoryProvider).list();
   final current = saved.where((a) => a.id == address.id).firstOrNull ?? address;
   if (current.isServiceable == false) {
-    throw const ValidationFailure(null, {}, 'ADDRESS_NOT_SERVICEABLE');
+    throw ValidationFailure(
+      null,
+      const {},
+      current.unserviceableReason == 'AREA_NOT_SERVICEABLE'
+          ? 'AREA_NOT_AVAILABLE'
+          : 'ADDRESS_NOT_SERVICEABLE',
+    );
   }
   final name = current.area;
   try {
@@ -88,6 +94,20 @@ final interviewProvider = FutureProvider.autoDispose.family<Interview, String>((
   ref.onDispose(cancel.cancel);
   return ref.read(interviewRepositoryProvider).get(id, cancel: cancel);
 });
+
+/// The interview already asked for on a booking that is still MATCHED, or null. The booking holds
+/// no time until the worker accepts, so only the interviews of the booking can tell. Read again
+/// whenever the booking is.
+final pendingInterviewProvider = FutureProvider.autoDispose
+    .family<Interview?, String>((ref, bookingId) async {
+      ref.watch(bookingProvider(bookingId));
+      final repo = ref.read(interviewRepositoryProvider);
+      final id = await repo.interviewIdFor(bookingId, openOnly: true);
+      if (id == null) return null;
+      final interview = await repo.get(id);
+      // The booking-backed adapter answers with the booking id: no time = nothing requested.
+      return interview.date == null ? null : interview;
+    });
 
 /// Free start times for a worker on a date (key = worker id + date).
 final interviewSlotsProvider = FutureProvider.autoDispose

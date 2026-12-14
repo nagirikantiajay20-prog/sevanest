@@ -1,9 +1,12 @@
 // "Other" booking request body, and the backend's serviceability verdict on new bookings.
 import 'dart:convert';
 
+import 'dart:ui' show Locale;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
@@ -14,6 +17,7 @@ import 'package:sevanest_customer/features/customer_profile/presentation/provide
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
+import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fakes.dart';
@@ -83,10 +87,21 @@ void main() {
     draft.setAddress(snapshot('hyd'));
     await c.read(staffMatchProvider)('k2');
     final body = jsonDecode(jsonEncode(posts.single)) as Map;
+    expect(body['addressId'], 'hyd');
     expect(body['category'], 'OTHER');
     expect(body['requirementNote'], 'Water the garden');
     expect(body.containsKey('workerId'), isFalse);
     expect(body.containsKey('subject'), isFalse);
+  });
+
+  test('a refused booking says whether the city or only the area is not '
+      'covered', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    String message(String code) =>
+        failureMessage(l10n, ValidationFailure(null, const {}, code));
+    expect(message('AREA_NOT_AVAILABLE'), l10n.locationAreaNotServed);
+    expect(message('OUTSIDE_SERVICE_AREA'), l10n.locationNotServed);
+    expect(message('ADDRESS_NOT_SERVICEABLE'), l10n.locationNotServed);
   });
 
   test('support contact: an unusable phone never hides a valid email', () {

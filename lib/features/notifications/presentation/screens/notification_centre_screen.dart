@@ -10,6 +10,8 @@ import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/localization/time_format.dart';
 import 'package:sevanest_customer/core/services/clock.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart'
+    show unreadCountProvider;
 import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_detail_parts.dart'
     show OutlineAction;
 import 'package:sevanest_customer/features/notifications/domain/notification.dart';
@@ -104,7 +106,9 @@ class _State extends ConsumerState<NotificationCentreScreen>
     final l10n = AppLocalizations.of(context);
     // A push arrived, or the app came back: read the list again.
     ref.listen(notificationTickProvider, (_, _) => unawaited(_refresh()));
-    final unread = ref.watch(notificationUnreadProvider).value ?? 0;
+    final count = ref.watch(notificationUnreadProvider);
+    // The Home bell's number, so the two never differ.
+    final unread = ref.watch(unreadCountProvider);
     final list = ref.watch(notificationListProvider(_unreadTab));
     final perm = ref.watch(pushPermissionProvider).value;
     return FindGlassPage(
@@ -124,7 +128,7 @@ class _State extends ConsumerState<NotificationCentreScreen>
       ),
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: _body(l10n, list, perm, unread),
+        child: _body(l10n, list, perm, unread, count),
       ),
     );
   }
@@ -134,6 +138,7 @@ class _State extends ConsumerState<NotificationCentreScreen>
     AsyncValue<PagedState<AppNotification>> list,
     PushPermission? perm,
     int unread,
+    AsyncValue<int> count,
   ) {
     final banners = <Widget>[
       if (list.hasValue && list.hasError && isOffline(list.error))
@@ -189,6 +194,23 @@ class _State extends ConsumerState<NotificationCentreScreen>
     final state = list.requireValue;
     final items = state.items;
     if (items.isEmpty) {
+      // No rows, but the count says some are unread: one of the two is out of date.
+      if (_unreadTab && unread > 0) {
+        if (count.isLoading) return const NotificationSkeleton();
+        return page(
+          GlassEmpty(
+            key: const Key('notif_unread_stale'),
+            icon: Icons.sync_rounded,
+            iconColor: AppColors.teal,
+            discColors: const [AppColors.pillActive, AppColors.surface],
+            title: l10n.notifUnreadCount(unread),
+            body: l10n.notifUnreadStaleBody,
+            actionLabel: l10n.tkNewTryAgain,
+            actionKey: const Key('notif_stale_retry_btn'),
+            onAction: _refresh,
+          ),
+        );
+      }
       return page(
         _unreadTab
             ? GlassEmpty(
@@ -216,6 +238,8 @@ class _State extends ConsumerState<NotificationCentreScreen>
       );
     }
     final now = ref.read(nowProvider)();
+    // Only part of the inbox may be loaded, so the count leads; a loaded unread row also counts.
+    final anyUnread = unread > 0 || items.any((n) => !n.isRead);
     final children = <Widget>[
       ...banners,
       Padding(
@@ -224,9 +248,12 @@ class _State extends ConsumerState<NotificationCentreScreen>
           children: [
             Expanded(
               child: Text(
-                unread == 0
+                unread > 0
+                    ? l10n.notifUnreadCount(unread)
+                    // "No unread" needs the server to have said so.
+                    : count.value == 0 && !anyUnread
                     ? l10n.notifNoUnread
-                    : l10n.notifUnreadCount(unread),
+                    : '',
                 style: AppText.body.copyWith(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -235,7 +262,7 @@ class _State extends ConsumerState<NotificationCentreScreen>
               ),
             ),
             MarkAllButton(
-              onPressed: unread == 0 || _markingAll ? null : _markAll,
+              onPressed: !anyUnread || _markingAll ? null : _markAll,
             ),
           ],
         ),
@@ -273,31 +300,6 @@ class _State extends ConsumerState<NotificationCentreScreen>
             onPressed: () => ref
                 .read(notificationListProvider(_unreadTab).notifier)
                 .loadMore(),
-          ),
-        ),
-      );
-    } else if (_unreadTab) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            key: const Key('notif_caught_up'),
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.check_circle_outline_rounded,
-                size: 18,
-                color: AppColors.teal,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.notifCaughtUp,
-                style: AppText.body.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: dsText,
-                ),
-              ),
-            ],
           ),
         ),
       );

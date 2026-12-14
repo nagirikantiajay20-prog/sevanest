@@ -721,6 +721,47 @@ void main() {
       expect(k('history_load_more_btn'), findsNothing);
     });
 
+    testWidgets(
+      'IT-052 only the statuses the history API accepts are offered',
+      (t) async {
+        await open(t, '/services/history');
+        await tapKey(t, 'history_status_filter');
+        final offered = [
+          for (final w in t.widgetList<Text>(
+            find.descendant(
+              of: find.byWidgetPredicate((w) => w is PopupMenuItem),
+              matching: find.byType(Text),
+            ),
+          ))
+            w.data,
+        ];
+        expect(offered, ['All', 'Completed', 'Cancelled', 'Replaced']);
+      },
+    );
+
+    testWidgets('IT-052 a filter with no matches is an empty state', (t) async {
+      await open(t, '/services/history');
+      books.items = []; // the fake does not filter: this is the server's answer
+      await tapKey(t, 'history_status_filter');
+      await t.tap(find.text('Cancelled').last);
+      await settle(t);
+      expect(books.lastFilter!.status, BookingStatus.cancelled);
+      expect(k('history_no_match'), findsOneWidget);
+      expect(k('error_retry_btn'), findsNothing);
+    });
+
+    testWidgets('IT-052 a filter that fails shows the error, not "no match"', (
+      t,
+    ) async {
+      await open(t, '/services/history');
+      books.listFails = const ServerFailure();
+      await tapKey(t, 'history_status_filter');
+      await t.tap(find.text('Cancelled').last);
+      await settle(t);
+      expect(k('error_retry_btn'), findsOneWidget);
+      expect(k('history_no_match'), findsNothing);
+    });
+
     testWidgets('SVC-06 empty state', (t) async {
       books.items = [];
       await open(t, '/services/history');

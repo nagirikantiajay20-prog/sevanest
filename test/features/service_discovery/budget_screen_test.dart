@@ -118,6 +118,53 @@ void main() {
     });
   });
 
+  group('IT-016 typing digit by digit', () {
+    /// Sends one keystroke to whichever field holds the keyboard. Unlike enterText it never
+    /// refocuses, so a field that dropped focus stops receiving digits.
+    Future<void> key(WidgetTester t, String text) async {
+      t.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    for (final (value, shown) in [(15000, '15,000'), (12000, '12,000')]) {
+      testWidgets('Maximum keeps focus after clearing and typing $value', (
+        t,
+      ) async {
+        final env = await open(t);
+        const max = Key('discover_budget_max_field');
+        await t.ensureVisible(find.byKey(max));
+        await t.tap(find.byKey(max));
+        await t.pumpAndSettle();
+        final editable = find.descendant(
+          of: find.byKey(max),
+          matching: find.byType(EditableText),
+        );
+        bool focused() => t.widget<EditableText>(editable).focusNode.hasFocus;
+
+        await key(t, '');
+        expect(focused(), isTrue, reason: 'after clearing');
+        expect(budget(env)?.max, isNull);
+
+        for (final digit in '$value'.split('')) {
+          // The keyboard appends to what the field currently shows (grouped).
+          await key(t, field(t, 'discover_budget_max_field') + digit);
+          expect(focused(), isTrue, reason: 'after typing $digit');
+        }
+        final c = t.widget<TextField>(find.byKey(max)).controller!;
+        expect(c.text, shown);
+        expect(c.selection, TextSelection.collapsed(offset: shown.length));
+        expect(budget(env)?.max, value);
+        expect(find.byKey(const Key('discover_budget_error')), findsNothing);
+        expect(env.nextEnabled, isTrue);
+      });
+    }
+  });
+
   group('hourly variant', () {
     testWidgets('per-hour copy, guidance and defaults', (t) async {
       final env = await open(t, e: EngagementType.hourly);

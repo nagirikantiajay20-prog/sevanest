@@ -21,6 +21,7 @@ import 'package:sevanest_customer/features/home/presentation/home_shortlist.dart
 import 'package:sevanest_customer/features/home/presentation/home_top_rated.dart';
 import 'package:sevanest_customer/features/home/presentation/home_widgets.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
+import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/payment/presentation/pending_payment_banner.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/draft_validation.dart';
@@ -134,6 +135,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(profileProvider);
     ref.invalidate(categoriesProvider);
     ref.invalidate(bookingListProvider);
+    ref.invalidate(notificationUnreadProvider);
     await ref.read(homeProvider.notifier).refresh();
   }
 

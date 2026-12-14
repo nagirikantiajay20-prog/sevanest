@@ -788,7 +788,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeShortlistExperience(int years) {
-    return '$years yrs exp';
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years yrs exp',
+      one: '1 yr exp',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1027,6 +1033,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get locationNotServed =>
       'We currently offer services only in Hyderabad. We plan to expand to more cities in the future.';
+
+  @override
+  String get locationAreaNotServed =>
+      'We don\'t cover this area yet. Choose another address to continue.';
 
   @override
   String get locationUseCurrent => 'Use my current location';
@@ -1555,12 +1565,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workerExperienceYears(int years) {
-    return '$years yrs experience';
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years yrs experience',
+      one: '1 yr experience',
+    );
+    return '$_temp0';
   }
 
   @override
   String workerExperienceMonths(int months) {
-    return '$months months experience';
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months months experience',
+      one: '1 month experience',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1571,7 +1593,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workerRatingSemantics(String rating, int count) {
-    return 'Rated $rating from $count reviews';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return 'Rated $rating from $_temp0';
   }
 
   @override
@@ -1630,7 +1658,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String filterActiveSemantics(int count) {
-    return '$count filters active';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count filters active',
+      one: '1 filter active',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1827,7 +1861,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workerStatReviews(int count) {
-    return '$count reviews';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1835,7 +1875,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workerStatYears(int years) {
-    return '$years yrs';
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years yrs',
+      one: '1 yr',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2217,6 +2263,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingInterviewRow => 'Interview';
+
+  @override
+  String bookingInterviewRequested(String kind) {
+    return '$kind requested';
+  }
 
   @override
   String get bookingAreaRow => 'Area';
@@ -3920,6 +3971,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifUnreadEmptyBody => 'You\'re all caught up.';
+
+  @override
+  String get notifUnreadStaleBody => 'Try again to load them.';
 
   @override
   String get notifViewAll => 'View all notifications';

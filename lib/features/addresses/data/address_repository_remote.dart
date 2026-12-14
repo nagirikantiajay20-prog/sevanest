@@ -233,6 +233,9 @@ Map<String, Object?> _fields(AddressInput i) => {
   if (i.hasValidCoordinates) ...{
     'latitude': _sixDecimals(i.latitude!),
     'longitude': _sixDecimals(i.longitude!),
+  } else if (i.clearCoordinates) ...{
+    'latitude': null,
+    'longitude': null,
   },
 };
 

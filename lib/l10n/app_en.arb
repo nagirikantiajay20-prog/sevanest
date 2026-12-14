@@ -352,7 +352,7 @@
   "homeFindWorker": "Find a worker",
   "homeShortlistTitle": "Your shortlist",
   "homeViewShortlist": "View shortlist",
-  "homeShortlistExperience": "{years} yrs exp",
+  "homeShortlistExperience": "{years, plural, =1{1 yr exp} other{{years} yrs exp}}",
   "@homeShortlistExperience": {
     "placeholders": {
       "years": {
@@ -476,6 +476,7 @@
   "locationHeading": "Where do you need help?",
   "locationSub": "We'll show workers who serve this area.",
   "locationNotServed": "We currently offer services only in Hyderabad. We plan to expand to more cities in the future.",
+  "locationAreaNotServed": "We don't cover this area yet. Choose another address to continue.",
   "locationUseCurrent": "Use my current location",
   "setAsDefaultSub": "Used first when you book a worker.",
   "labelOptional": "optional",
@@ -805,7 +806,7 @@
   "resultsEditRequirement": "Edit requirement",
   "resultsStale": "Showing earlier results",
   "resultsLoadMoreRetry": "Couldn't load more. Retry",
-  "workerExperienceYears": "{years} yrs experience",
+  "workerExperienceYears": "{years, plural, =1{1 yr experience} other{{years} yrs experience}}",
   "@workerExperienceYears": {
     "placeholders": {
       "years": {
@@ -813,7 +814,7 @@
       }
     }
   },
-  "workerExperienceMonths": "{months} months experience",
+  "workerExperienceMonths": "{months, plural, =1{1 month experience} other{{months} months experience}}",
   "@workerExperienceMonths": {
     "placeholders": {
       "months": {
@@ -823,7 +824,7 @@
   },
   "workerExperienceUnknown": "Experience not listed",
   "workerNew": "New",
-  "workerRatingSemantics": "Rated {rating} from {count} reviews",
+  "workerRatingSemantics": "Rated {rating} from {count, plural, =1{1 review} other{{count} reviews}}",
   "@workerRatingSemantics": {
     "placeholders": {
       "rating": {
@@ -874,7 +875,7 @@
   },
   "filterApply": "Apply",
   "filterReset": "Reset",
-  "filterActiveSemantics": "{count} filters active",
+  "filterActiveSemantics": "{count, plural, =1{1 filter active} other{{count} filters active}}",
   "@filterActiveSemantics": {
     "placeholders": {
       "count": {
@@ -966,7 +967,7 @@
   "workerSkillsLabel": "Skills",
   "workerVerificationInProgress": "Verification in progress",
   "workerCannotRequestReason": "You can request an interview once this worker's verification is complete.",
-  "workerStatReviews": "{count} reviews",
+  "workerStatReviews": "{count, plural, =1{1 review} other{{count} reviews}}",
   "@workerStatReviews": {
     "placeholders": {
       "count": {
@@ -975,7 +976,7 @@
     }
   },
   "workerStatExperience": "Experience",
-  "workerStatYears": "{years} yrs",
+  "workerStatYears": "{years, plural, =1{1 yr} other{{years} yrs}}",
   "@workerStatYears": {
     "placeholders": {
       "years": {
@@ -1142,6 +1143,14 @@
   "bookingServiceRow": "Service",
   "bookingScheduleRow": "Starts",
   "bookingInterviewRow": "Interview",
+  "bookingInterviewRequested": "{kind} requested",
+  "@bookingInterviewRequested": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "bookingAreaRow": "Area",
   "bookingBudgetRow": "Budget",
   "bookingNoteRow": "Note",
@@ -1901,6 +1910,7 @@
   "notifEmptyBody": "Updates about your bookings, payments and support will appear here.",
   "notifUnreadEmptyTitle": "No unread notifications",
   "notifUnreadEmptyBody": "You're all caught up.",
+  "notifUnreadStaleBody": "Try again to load them.",
   "notifViewAll": "View all notifications",
   "notifCaughtUp": "You're all caught up",
   "notifErrTitle": "We couldn't load your notifications",

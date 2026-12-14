@@ -194,7 +194,17 @@ class _State extends ConsumerState<BookingDetailScreen>
       (_, _) => ref.invalidate(bookingProvider(widget.bookingId)),
     );
     final b = value.value;
-    final primary = b == null ? null : _primary(l10n, b);
+    // A matched booking may already have a request waiting for the worker: ask before offering
+    // to schedule one. A failed lookup keeps the offer (the backend refuses a second request).
+    final lookup =
+        b != null && b.status == BookingStatus.matched && b.scheduledAt == null
+        ? ref.watch(pendingInterviewProvider(b.id))
+        : null;
+    final pending = lookup?.value;
+    final canSchedule =
+        pending == null &&
+        (lookup == null || lookup.hasValue || lookup.hasError);
+    final primary = b == null ? null : _primary(l10n, b, canSchedule);
     return FindGlassPage(
       title: l10n.bookingDetailTitle,
       backLabel: l10n.back,
@@ -224,6 +234,8 @@ class _State extends ConsumerState<BookingDetailScreen>
           },
           child: _Body(
             booking: b,
+            pending: pending,
+            canSchedule: canSchedule,
             primaryKey: primary?.key,
             onCancel: _cancel,
             onReceipt: () => _receipt(b),
@@ -255,7 +267,7 @@ class _State extends ConsumerState<BookingDetailScreen>
 
   /// The one big button of the bottom bar: pay, confirm, open the service, rate, or, once it
   /// ended, look for another worker. The other actions sit in the body.
-  _Primary? _primary(AppLocalizations l10n, Booking b) {
+  _Primary? _primary(AppLocalizations l10n, Booking b, bool canSchedule) {
     final a = b.actions;
     if (a.contains(BookingAction.pay)) {
       final fee = ref.watch(bookingFeeProvider(b.id)).value;
@@ -277,7 +289,8 @@ class _State extends ConsumerState<BookingDetailScreen>
       );
     }
     // Worker matched, nothing booked yet: the next step is the interview/trial request.
-    if (b.workerId != null &&
+    if (canSchedule &&
+        b.workerId != null &&
         a.contains(BookingAction.schedule) &&
         b.scheduledAt == null) {
       return _Primary(
@@ -326,6 +339,8 @@ class _Primary {
 class _Body extends ConsumerWidget {
   const _Body({
     required this.booking,
+    required this.pending,
+    required this.canSchedule,
     required this.primaryKey,
     required this.onCancel,
     required this.onReceipt,
@@ -335,6 +350,12 @@ class _Body extends ConsumerWidget {
     required this.onFindAnother,
   });
   final Booking booking;
+
+  /// The interview requested but not yet accepted, if any.
+  final Interview? pending;
+
+  /// False while an interview is pending, or while that is still being checked.
+  final bool canSchedule;
 
   /// The bottom bar carries this action; the others are listed in the body.
   final Key? primaryKey;
@@ -426,6 +447,13 @@ class _Body extends ConsumerWidget {
     final scale = ref.watch(ratingScaleMaxProvider).value ?? 5;
     final name = id?.displayName ?? worker?.title;
     final canMove = a.contains(BookingAction.schedule) && b.workerId != null;
+    final asked = pending;
+    final askedWhen = asked == null ? null : interviewWhen(asked, locale);
+    final askedLabel = asked == null
+        ? null
+        : asked.status == InterviewStatus.requested
+        ? l10n.bookingInterviewRequested(interviewTypeName(l10n, asked.type))
+        : interviewStatusLabel(l10n, asked.status);
     final inInterviewStage =
         b.workerId != null &&
         (b.status == BookingStatus.matched ||
@@ -460,6 +488,11 @@ class _Body extends ConsumerWidget {
         (
           l10n.bookingInterviewRow,
           '${interviewTypeName(l10n, b.scheduleType!)} · ${_stamp(at, locale)}',
+        ),
+      if (asked != null && askedWhen != null)
+        (
+          l10n.bookingInterviewRow,
+          '${interviewTypeName(l10n, asked.type)} · ${askedWhen.date}, ${askedWhen.time}',
         ),
       if (b.areaName != null) (l10n.bookingAreaRow, b.areaName!),
       if (budget != null) (l10n.bookingBudgetRow, budget),
@@ -506,9 +539,11 @@ class _Body extends ConsumerWidget {
           DiscoverRise(
             delayMs: 60,
             child: InterviewHero(
-              statusLabel: bookingStatusLabel(l10n, b.status),
-              headline: bookingHeadline(l10n, b.status, name),
-              copy: bookingStatusCopy(l10n, b, locale),
+              statusLabel: askedLabel ?? bookingStatusLabel(l10n, b.status),
+              headline: askedLabel ?? bookingHeadline(l10n, b.status, name),
+              copy: asked == null
+                  ? bookingStatusCopy(l10n, b, locale)
+                  : interviewStatusCopy(l10n, asked, locale),
               progress: bookingProgress(b.status),
               tone: tone,
               showSteps: false,
@@ -608,6 +643,7 @@ class _Body extends ConsumerWidget {
                 // Nothing booked yet: offer to schedule. Once the backend holds a time, the
                 // interview details lead and the same transition is only a reschedule.
                 if (canMove &&
+                    canSchedule &&
                     at == null &&
                     primaryKey != const Key('booking_schedule_btn'))
                   outline(
@@ -621,7 +657,9 @@ class _Body extends ConsumerWidget {
                     l10n.bookingViewInterview,
                     onViewInterview,
                   ),
-                if (canMove && at != null)
+                if ((canMove && at != null) ||
+                    (asked?.actions.contains(InterviewAction.reschedule) ??
+                        false))
                   outline(
                     'booking_reschedule_btn',
                     l10n.interviewReschedule,

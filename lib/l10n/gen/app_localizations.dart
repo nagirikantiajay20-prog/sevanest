@@ -1492,7 +1492,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeShortlistExperience.
   ///
   /// In en, this message translates to:
-  /// **'{years} yrs exp'**
+  /// **'{years, plural, =1{1 yr exp} other{{years} yrs exp}}'**
   String homeShortlistExperience(int years);
 
   /// No description provided for @homeViewAll.
@@ -1920,6 +1920,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We currently offer services only in Hyderabad. We plan to expand to more cities in the future.'**
   String get locationNotServed;
+
+  /// No description provided for @locationAreaNotServed.
+  ///
+  /// In en, this message translates to:
+  /// **'We don\'t cover this area yet. Choose another address to continue.'**
+  String get locationAreaNotServed;
 
   /// No description provided for @locationUseCurrent.
   ///
@@ -2830,13 +2836,13 @@ abstract class AppLocalizations {
   /// No description provided for @workerExperienceYears.
   ///
   /// In en, this message translates to:
-  /// **'{years} yrs experience'**
+  /// **'{years, plural, =1{1 yr experience} other{{years} yrs experience}}'**
   String workerExperienceYears(int years);
 
   /// No description provided for @workerExperienceMonths.
   ///
   /// In en, this message translates to:
-  /// **'{months} months experience'**
+  /// **'{months, plural, =1{1 month experience} other{{months} months experience}}'**
   String workerExperienceMonths(int months);
 
   /// No description provided for @workerExperienceUnknown.
@@ -2854,7 +2860,7 @@ abstract class AppLocalizations {
   /// No description provided for @workerRatingSemantics.
   ///
   /// In en, this message translates to:
-  /// **'Rated {rating} from {count} reviews'**
+  /// **'Rated {rating} from {count, plural, =1{1 review} other{{count} reviews}}'**
   String workerRatingSemantics(String rating, int count);
 
   /// No description provided for @workerAvailableWindow.
@@ -2956,7 +2962,7 @@ abstract class AppLocalizations {
   /// No description provided for @filterActiveSemantics.
   ///
   /// In en, this message translates to:
-  /// **'{count} filters active'**
+  /// **'{count, plural, =1{1 filter active} other{{count} filters active}}'**
   String filterActiveSemantics(int count);
 
   /// No description provided for @favouriteAdd.
@@ -3322,7 +3328,7 @@ abstract class AppLocalizations {
   /// No description provided for @workerStatReviews.
   ///
   /// In en, this message translates to:
-  /// **'{count} reviews'**
+  /// **'{count, plural, =1{1 review} other{{count} reviews}}'**
   String workerStatReviews(int count);
 
   /// No description provided for @workerStatExperience.
@@ -3334,7 +3340,7 @@ abstract class AppLocalizations {
   /// No description provided for @workerStatYears.
   ///
   /// In en, this message translates to:
-  /// **'{years} yrs'**
+  /// **'{years, plural, =1{1 yr} other{{years} yrs}}'**
   String workerStatYears(int years);
 
   /// No description provided for @workerStatMonths.
@@ -4050,6 +4056,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Interview'**
   String get bookingInterviewRow;
+
+  /// No description provided for @bookingInterviewRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} requested'**
+  String bookingInterviewRequested(String kind);
 
   /// No description provided for @bookingAreaRow.
   ///
@@ -7218,6 +7230,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'re all caught up.'**
   String get notifUnreadEmptyBody;
+
+  /// No description provided for @notifUnreadStaleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again to load them.'**
+  String get notifUnreadStaleBody;
 
   /// No description provided for @notifViewAll.
   ///

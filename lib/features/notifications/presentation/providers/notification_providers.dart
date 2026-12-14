@@ -65,23 +65,17 @@ class NotificationListNotifier
     }
   }
 
-  /// Marks [id] read in the loaded list and returns the list as it was, for a rollback.
-  PagedState<AppNotification>? readLocally(String id, DateTime at) {
-    final before = state.value;
-    if (before != null) {
-      state = AsyncData(
-        PagedState<AppNotification>(
-          items: [
-            for (final x in before.items) x.id == id ? x.markedRead(at) : x,
-          ],
-          nextCursor: before.nextCursor,
-        ),
-      );
-    }
-    return before;
+  /// Swaps the loaded row with [row]'s id for [row]; the other rows stay as they are now.
+  void replaceRow(AppNotification row) {
+    final cur = state.value;
+    if (cur == null) return;
+    state = AsyncData(
+      PagedState<AppNotification>(
+        items: [for (final x in cur.items) x.id == row.id ? row : x],
+        nextCursor: cur.nextCursor,
+      ),
+    );
   }
-
-  void restore(PagedState<AppNotification> list) => state = AsyncData(list);
 
   Future<void> loadMore() async {
     final cur = state.value;
@@ -107,17 +101,17 @@ final notificationListProvider = AsyncNotifierProvider.autoDispose
 /// refreshes the badge. Returns once the server answered.
 Future<void> markNotificationRead(WidgetRef ref, AppNotification n) async {
   if (n.isRead) return;
-  final now = ref.read(nowProvider)();
   final list = ref.read(notificationListProvider(false).notifier);
-  final before = list.readLocally(n.id, now);
+  list.replaceRow(n.markedRead(ref.read(nowProvider)()));
   try {
     await ref.read(notificationRepositoryProvider).markRead(n.id);
     ref
       ..invalidate(notificationUnreadProvider)
       ..invalidate(notificationListProvider(true));
   } on Object {
-    // The row goes back to unread; no message for a background write.
-    if (before != null) list.restore(before);
+    // The row goes back to unread; no message for a background write. Only this row: another
+    // one may have been read while this write was open.
+    list.replaceRow(n);
   }
 }
 
