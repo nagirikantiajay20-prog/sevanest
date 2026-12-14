@@ -327,9 +327,11 @@ class PermissionOffCard extends StatelessWidget {
   }
 }
 
-/// The area is outside the service areas: shown above the list.
+/// The selected address can't be booked: shown above the list. [areaOnly] = its city is served,
+/// its area is not.
 class NotServedNote extends StatelessWidget {
-  const NotServedNote({super.key});
+  const NotServedNote({required this.areaOnly, super.key});
+  final bool areaOnly;
 
   @override
   Widget build(BuildContext context) => DiscoverRise(
@@ -344,7 +346,9 @@ class NotServedNote extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            AppLocalizations.of(context).locationNotServed,
+            areaOnly
+                ? AppLocalizations.of(context).locationAreaNotServed
+                : AppLocalizations.of(context).locationNotServed,
             key: const Key('discover_not_served'),
             style: AppText.body.copyWith(
               fontSize: 14.5,
@@ -482,7 +486,8 @@ class _DashedBorder extends CustomPainter {
   bool shouldRepaint(_DashedBorder old) => false;
 }
 
-/// Saved address: map tile with a pin, title (+ Default), details, options menu and a radio.
+/// Saved address: map tile with a pin, title (+ Default), details, edit button, options menu
+/// (non-default only) and a radio.
 /// Selected cards lift, glow teal (red when the area isn't served) and ripple the pin.
 class AddressCard extends StatelessWidget {
   const AddressCard({
@@ -507,10 +512,6 @@ class AddressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final detail = [
-      address.fullLine,
-      '${address.city} ${address.pincode}'.trim(),
-    ].where((s) => s.isNotEmpty).join(', ');
     final accent = served ? AppColors.teal : AppColors.danger;
     return DiscoverRise(
       delayMs: 240.0 + index * 80,
@@ -582,8 +583,8 @@ class AddressCard extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              detail,
-                              maxLines: 2,
+                              address.cardDetail,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.body.copyWith(
                                 fontSize: 13.5,
@@ -596,36 +597,42 @@ class AddressCard extends StatelessWidget {
                       ),
                       Column(
                         children: [
-                          PopupMenuButton<String>(
-                            tooltip: l10n.addressMenu,
-                            key: Key('discover_address_menu_${address.id}'),
-                            padding: EdgeInsets.zero,
+                          IconButton(
+                            key: Key('discover_address_edit_${address.id}'),
+                            tooltip: l10n.editAddressTitle,
+                            onPressed: onEdit,
                             constraints: const BoxConstraints.tightFor(
-                              width: 44,
-                              height: 40,
-                            ),
-                            color: AppColors.whiteA97xF7,
-                            elevation: 12,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
+                              width: 48,
+                              height: 48,
                             ),
                             icon: const Icon(
-                              Icons.more_vert_rounded,
+                              Icons.edit_outlined,
                               size: 20,
                               color: dsMuted,
                             ),
-                            onSelected: (v) =>
-                                v == 'edit' ? onEdit() : onMakeDefault(),
-                            itemBuilder: (_) => [
-                              _item('edit', Icons.edit_outlined, l10n.edit),
-                              if (!address.isDefault)
+                          ),
+                          if (!address.isDefault)
+                            PopupMenuButton<void>(
+                              tooltip: l10n.addressMenu,
+                              key: Key('discover_address_menu_${address.id}'),
+                              color: AppColors.whiteA97xF7,
+                              elevation: 12,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              icon: const Icon(
+                                Icons.more_vert_rounded,
+                                size: 20,
+                                color: dsMuted,
+                              ),
+                              itemBuilder: (_) => [
                                 _item(
-                                  'default',
                                   Icons.star_border_rounded,
                                   l10n.locationMakeDefault,
+                                  onMakeDefault,
                                 ),
-                            ],
-                          ),
+                              ],
+                            ),
                           _Radio(on: selected, color: accent),
                           const SizedBox(height: 4),
                         ],
@@ -641,10 +648,10 @@ class AddressCard extends StatelessWidget {
     );
   }
 
-  PopupMenuItem<String> _item(String v, IconData icon, String label) =>
+  PopupMenuItem<void> _item(IconData icon, String label, VoidCallback onTap) =>
       PopupMenuItem(
-        value: v,
-        height: 44,
+        onTap: onTap,
+        height: 48,
         child: Row(
           children: [
             Icon(icon, size: 18, color: dsNavy),
@@ -669,7 +676,7 @@ class _Radio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8, top: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       width: 28,

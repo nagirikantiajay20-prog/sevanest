@@ -18,7 +18,7 @@ String failureMessage(AppLocalizations l10n, Object error) {
 }
 
 String? _known(AppLocalizations l10n, Object error) {
-  if (isNotServiceable(error)) return l10n.locationNotServed;
+  if (isNotServiceable(error)) return _notServedMessage(l10n, error);
   if (error is ValidationFailure) {
     switch (error.code) {
       case 'REPLACEMENT_NOT_ELIGIBLE':
@@ -139,7 +139,7 @@ String mapBackendFieldMessage(AppLocalizations l10n, String field, String raw) {
 
 /// Customer-friendly error text for address and profile submission flows.
 String addressSubmissionFailureMessage(AppLocalizations l10n, Object error) {
-  if (isNotServiceable(error)) return l10n.locationNotServed;
+  if (isNotServiceable(error)) return _notServedMessage(l10n, error);
   if (isCoordinateRejection(error)) return l10n.addressErrLocation;
   if (error is NetworkFailure) return l10n.addressErrNetwork;
   if (error is ServerFailure) return l10n.addressErrGeneric;
@@ -167,6 +167,12 @@ bool isCoordinateRejection(Object error) =>
     error is ValidationFailure &&
     (error.fieldErrors.keys.any(_coordinateField.hasMatch) ||
         _coordinateField.hasMatch(error.message ?? ''));
+
+/// `AREA_NOT_AVAILABLE` is about the area alone; the other codes get the city wording.
+String _notServedMessage(AppLocalizations l10n, Object error) =>
+    error is ValidationFailure && error.code == 'AREA_NOT_AVAILABLE'
+    ? l10n.locationAreaNotServed
+    : l10n.locationNotServed;
 
 /// Booking refused because the address or area is outside the enabled service areas (422).
 bool isNotServiceable(Object error) =>

@@ -61,7 +61,8 @@ class AppConfig {
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       return '${env.name} needs --dart-define=API_BASE_URL=https://<host>/api/v1';
     }
-    if (apiBaseUrl == devApiUrl) {
+    // By host, so a trailing slash or another path does not get past the check.
+    if (uri.host == Uri.parse(devApiUrl).host) {
       return '${env.name} points at the dev backend';
     }
     return null;

@@ -36,6 +36,17 @@ void main() {
         useMocks: false,
       );
       expect(devHost.problem, contains('dev backend'));
+      // IT-003: the dev backend accepts any OTP, so no spelling of its host may ship.
+      for (final url in [
+        '${AppConfig.devApiUrl}/',
+        'https://SEVANEST-BACKEND.onrender.com/api/v1',
+        'https://sevanest-backend.onrender.com:443/api/v2',
+      ]) {
+        for (final env in [AppEnv.stg, AppEnv.prod]) {
+          final c = AppConfig(env: env, apiBaseUrl: url, useMocks: false);
+          expect(c.problem, contains('dev backend'), reason: url);
+        }
+      }
       const http = AppConfig(
         env: AppEnv.stg,
         apiBaseUrl: 'http://x.example/api',

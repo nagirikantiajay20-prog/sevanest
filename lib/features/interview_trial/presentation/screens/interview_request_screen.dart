@@ -292,12 +292,23 @@ class _State extends ConsumerState<InterviewRequestScreen> {
         if (mounted) setState(() => _error = l10n.interviewDuplicate);
         return;
       }
-      // Someone else took the time: say so and show what is still free.
-      ref.invalidate(
-        interviewSlotsProvider((workerId: widget.workerId, date: date)),
-      );
-      // The date, time and note stay; the time now shows as unavailable until another is picked.
-      if (mounted) setState(() => _error = l10n.interviewSlotTaken);
+      // A 409 has other causes too (e.g. INVALID_INTERVIEW_STATE). Blame the time only when the
+      // code says so or the worker's availability, read again, no longer has it.
+      final gone = await _slotGone(date, slot);
+      var reason = failureMessage(l10n, e);
+      // An unknown code with no readable reason: don't claim something was already updated.
+      if (reason == l10n.errorConflictGeneric &&
+          e.code != 'INVALID_INTERVIEW_STATE') {
+        reason = l10n.errorGeneric;
+      }
+      // The date, time and note stay; a taken time shows as unavailable until another is picked.
+      if (mounted) {
+        setState(
+          () => _error = e.code == 'SLOT_TAKEN' || gone
+              ? l10n.interviewSlotTaken
+              : reason,
+        );
+      }
     } on NotFoundFailure {
       gone = true;
     } on ValidationFailure catch (e) {
@@ -322,6 +333,29 @@ class _State extends ConsumerState<InterviewRequestScreen> {
     }
     // After the spinner stops, so the dialog is not shown over a busy button.
     if (gone && mounted) await _workerGone();
+  }
+
+  /// Re-reads the day's availability: true only when the server no longer offers [slot].
+  Future<bool> _slotGone(DateTime date, String slot) async {
+    if (!mounted) return false;
+    final provider = interviewSlotsProvider((
+      workerId: widget.workerId,
+      date: date,
+    ));
+    ref.invalidate(provider);
+    try {
+      final fresh = await ref.read(provider.future);
+      return mounted &&
+          checkInterviewTime(
+                minutes: parseSlot(slot)!,
+                date: date,
+                now: ref.read(nowProvider)(),
+                slots: fresh,
+              ) !=
+              TimeCheck.ok;
+    } on Object {
+      return false;
+    }
   }
 
   /// Rule 3 (AGENTS): after a network error, re-read the list and go on if our request exists.

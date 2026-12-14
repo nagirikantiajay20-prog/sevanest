@@ -39,11 +39,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     final notifier = ref.read(requirementDraftProvider.notifier);
     final current = ref.read(requirementDraftProvider).address;
     final stillThere = list.where((a) => a.id == current?.id).firstOrNull;
-    if (stillThere != null) {
-      // Refresh the snapshot (the address may have been edited), outside the build phase.
-      Future.microtask(() => notifier.setAddress(stillThere));
-      return;
-    }
+    if (stillThere != null) return;
     final chip = ref.read(selectedAddressProvider);
     final pick =
         list.where((a) => a.id == chip?.id).firstOrNull ??
@@ -108,6 +104,16 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     if (list != null) _seed(list);
 
     final selected = list?.where((a) => a.id == draft.address?.id).firstOrNull;
+    // An edit reloads the list: later steps and search must see the new details, not the snapshot.
+    if (selected != null && !identical(selected, draft.address)) {
+      Future.microtask(() {
+        if (!mounted) return;
+        // Another card may have been tapped meanwhile: only refresh the same address.
+        if (ref.read(requirementDraftProvider).address?.id == selected.id) {
+          ref.read(requirementDraftProvider.notifier).setAddress(selected);
+        }
+      });
+    }
     // Module 04: an area outside `GET /service-areas` blocks Continue.
     final areas = ref.watch(serviceAreasProvider).value;
     final served = selected == null || _served(selected, areas);
@@ -212,7 +218,15 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          if (!served) ...[const NotServedNote(), const SizedBox(height: 12)],
+          if (!served) ...[
+            NotServedNote(
+              // The server's reason wins; without a verdict the city name decides.
+              areaOnly: selected.isServiceable == null
+                  ? isServiceableCity(selected.city)
+                  : selected.unserviceableReason == 'AREA_NOT_SERVICEABLE',
+            ),
+            const SizedBox(height: 12),
+          ],
           const SizedBox(height: 8),
           body,
         ],

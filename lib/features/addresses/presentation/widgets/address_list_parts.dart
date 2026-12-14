@@ -57,11 +57,6 @@ class AddressCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final id = address.id;
     final a = _accents[index % _accents.length];
-    final detail = [
-      address.fullLine,
-      address.area,
-      '${address.city} ${address.pincode}'.trim(),
-    ].where((s) => s.isNotEmpty && s != address.title).join(', ');
     return DiscoverGlass(
       radius: 24,
       child: Material(
@@ -134,7 +129,7 @@ class AddressCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            detail,
+                            address.cardDetail,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.body.copyWith(

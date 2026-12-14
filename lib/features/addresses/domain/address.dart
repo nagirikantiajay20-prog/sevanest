@@ -58,6 +58,14 @@ class Address {
   String get title => label != null && label!.isNotEmpty
       ? label!
       : (area.isEmpty ? city : area);
+
+  /// The address under [title] on a card: empty parts and whatever the title already says are
+  /// left out.
+  String get cardDetail => [
+    fullLine,
+    area,
+    '$city $pincode'.trim(),
+  ].where((s) => s.isNotEmpty && s != title).join(', ');
 }
 
 /// Request body for create/edit. [isDefault] is create-only; edit uses `PUT .../default`.
@@ -73,6 +81,7 @@ class AddressInput {
     this.isDefault = false,
     this.latitude,
     this.longitude,
+    this.clearCoordinates = false,
   });
 
   final String line;
@@ -87,6 +96,10 @@ class AddressInput {
   /// From the device location, when the customer used it (the API accepts both or neither).
   final double? latitude;
   final double? longitude;
+
+  /// Edit only: the address moved, so the saved position must be erased. A `PATCH` that merely
+  /// omits it keeps the old one.
+  final bool clearCoordinates;
 
   bool get hasValidCoordinates => isValidPosition(latitude, longitude);
 

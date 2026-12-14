@@ -500,6 +500,13 @@ class _AddressFormState extends ConsumerState<_AddressForm>
       ));
       return;
     }
+    final initial = _initial;
+    // The saved position belongs to the old place: coverage must not be judged by it.
+    final relocated =
+        initial?.latitude != null &&
+        (moved(initial!.area, _area.text) ||
+            moved(initial.city, _city.text) ||
+            moved(initial.pincode, _pincode.text));
     final photoFailedText = l10n.homePhotoUploadFailed;
     final saved = await ref
         .read(addressFormProvider.notifier)
@@ -519,6 +526,7 @@ class _AddressFormState extends ConsumerState<_AddressForm>
             isDefault: _default,
             latitude: lat,
             longitude: lng,
+            clearCoordinates: relocated,
           ),
         );
     if (!mounted) return;

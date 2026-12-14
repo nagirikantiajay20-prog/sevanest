@@ -65,6 +65,9 @@ class _Spy implements InterviewRepository {
   Completer<void>? gate;
   Interview? forced;
 
+  /// Once a create was attempted, availability reads return this instead.
+  List<InterviewSlot>? slotsAfterCreate;
+
   @override
   Future<String?> interviewIdFor(String bookingId, {bool openOnly = false}) =>
       inner.interviewIdFor(bookingId, openOnly: openOnly);
@@ -128,8 +131,10 @@ class _Spy implements InterviewRepository {
       inner.answerProposal(id, accept: accept);
 
   @override
-  Future<List<InterviewSlot>> slots(String workerId, DateTime date) =>
-      inner.slots(workerId, date);
+  Future<List<InterviewSlot>> slots(String workerId, DateTime date) async =>
+      createCalls > 0 && slotsAfterCreate != null
+      ? slotsAfterCreate!
+      : inner.slots(workerId, date);
 }
 
 void main() {
@@ -668,6 +673,57 @@ void main() {
         await tapKey(t, 'interview_submit_btn');
         await viewRequest(t);
         expect(env.where, startsWith('/interviews/iv_'));
+      });
+
+      testWidgets('IT-028 a 409 that is not about the time keeps its reason', (
+        t,
+      ) async {
+        const reason = 'This booking already has an open interview';
+        final spy = _Spy()
+          ..createFailsOnce = const ConflictFailure(
+            reason,
+            'INVALID_INTERVIEW_STATE',
+          );
+        final env = await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t, slot: '17:00');
+        await tapKey(t, 'interview_submit_btn');
+        expect(find.text(reason), findsOneWidget);
+        expect(
+          find.text('That time is no longer available. Pick another.'),
+          findsNothing,
+        );
+        expect(env.where, '/interviews/new');
+        expect(submitEnabled(t), isTrue);
+      });
+
+      testWidgets('IT-028 an unknown 409 with no reason gets neutral copy', (
+        t,
+      ) async {
+        final spy = _Spy()
+          ..createFailsOnce = const ConflictFailure(null, 'SOMETHING_NEW');
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t, slot: '17:00');
+        await tapKey(t, 'interview_submit_btn');
+        expect(
+          find.text('Something went wrong. Please try again.'),
+          findsOneWidget,
+        );
+        expect(submitEnabled(t), isTrue);
+      });
+
+      testWidgets('IT-028 a 409 after the time left the list: slot message', (
+        t,
+      ) async {
+        final spy = _Spy()
+          ..createFailsOnce = const ConflictFailure('x', 'WORKER_UNAVAILABLE')
+          ..slotsAfterCreate = const [InterviewSlot('09:00')];
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t, slot: '17:00');
+        await tapKey(t, 'interview_submit_btn');
+        expect(
+          find.text('That time is no longer available. Pick another.'),
+          findsOneWidget,
+        );
       });
 
       testWidgets('an open request with this worker already exists', (t) async {
