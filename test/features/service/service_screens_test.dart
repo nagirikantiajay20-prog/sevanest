@@ -709,6 +709,17 @@ void main() {
       expect(books.lastFilter!.search, 'ramesh');
     });
 
+    testWidgets('a 400 shows our own message, never the API text', (t) async {
+      books.listFails = const ValidationFailure(
+        'status must be one of the following values',
+        {},
+        'VALIDATION_FAILED',
+      );
+      await open(t, '/services/history');
+      expect(find.textContaining('status must be'), findsNothing);
+      expect(k('error_retry_btn'), findsOneWidget);
+    });
+
     testWidgets(
       'Hire again only with the rebook action, then opens the new booking',
       (t) async {

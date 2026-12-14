@@ -92,7 +92,7 @@ class BookingRepositoryRemote implements BookingRepository {
     final res = await guarded(
       () => _dio.get<dynamic>(
         '/customers/me/booking-history/summary',
-        queryParameters: filter.query,
+        queryParameters: filter.summaryScope.query,
       ),
     );
     return HistorySummary.fromJson(res.data) ?? (throw const UnknownFailure());

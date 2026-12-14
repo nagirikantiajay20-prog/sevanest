@@ -257,7 +257,8 @@ class _State extends ConsumerState<ConfirmWorkerScreen> {
     final scale = ref.watch(ratingScaleMaxProvider).value ?? 5;
     final id = b.identity;
     final name = id?.displayName ?? worker?.title;
-    final policy = ref.watch(accountConfigProvider).value?.policy;
+    final config = ref.watch(accountConfigProvider);
+    final policy = config.value?.policy;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       child: Column(
@@ -395,7 +396,9 @@ class _State extends ConsumerState<ConfirmWorkerScreen> {
                 ),
                 child: Text(l10n.policyLink),
               ),
-            ),
+            )
+          else if (config.hasValue || config.hasError)
+            const PolicyUnavailableNote(),
           if (_error != null)
             FormErrorBanner(_error!, key: const Key('confirm_error')),
         ],

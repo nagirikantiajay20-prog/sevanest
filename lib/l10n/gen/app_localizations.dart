@@ -5443,6 +5443,18 @@ abstract class AppLocalizations {
   /// **'Read more'**
   String get policyReadMore;
 
+  /// No description provided for @policyUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancellation and refund policy information is currently unavailable.'**
+  String get policyUnavailable;
+
+  /// No description provided for @policySectionUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This information is currently unavailable.'**
+  String get policySectionUnavailable;
+
   /// No description provided for @repNeededFrom.
   ///
   /// In en, this message translates to:

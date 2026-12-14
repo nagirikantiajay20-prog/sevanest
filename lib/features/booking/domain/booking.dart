@@ -240,6 +240,12 @@ class Booking {
     final at = _date(j['scheduledAt']);
     final allowed = j['allowedActions'];
     final rating = j['rating'];
+    final workerId = _s(j['workerId']) ?? (w is Map ? _s(w['workerId']) : null);
+    // `replace` comes only from the backend's list, never from the status. It is dropped if the
+    // list contradicts the backend's own rule (ACTIVE with a worker).
+    final listed = allowed is List
+        ? bookingActionsFrom(allowed)
+        : derivedBookingActions(status).difference({BookingAction.replace});
     return Booking(
       id: id,
       status: status,
@@ -248,7 +254,7 @@ class Booking {
           : _s(cat) ?? _s(j['categoryCode']),
       categoryName: cat is Map ? _s(cat['name']) : _s(j['categoryName']),
       engagement: _engagement(j['engagement']),
-      workerId: _s(j['workerId']) ?? (w is Map ? _s(w['workerId']) : null),
+      workerId: workerId,
       worker: WorkerSummary.fromJson(w),
       identity: WorkerIdentity.fromJson(w),
       ratingScore: rating is Map && rating['score'] is num
@@ -273,18 +279,13 @@ class Booking {
       },
       note: _s(j['requirementNote']),
       timeline: _timeline(j['timeline'] ?? j['events'] ?? j['history']),
-      // `replace` is the ACTIVE-booking replacement (POST /replacement-requests is 422 otherwise):
-      // never offered from an interview, payment or confirmed state, whatever the list says.
-      actions:
-          (allowed is List
-                  ? bookingActionsFrom(allowed)
-                  : derivedBookingActions(status))
-              .where(
-                (a) =>
-                    a != BookingAction.replace ||
-                    status == BookingStatus.active,
-              )
-              .toSet(),
+      actions: listed
+          .where(
+            (a) =>
+                a != BookingAction.replace ||
+                (status == BookingStatus.active && workerId != null),
+          )
+          .toSet(),
       paymentId: _s(j['paymentId']),
       previousBookingId: _s(
         j['replacesBookingId'] ?? j['previousBookingId'] ?? j['replacedFromId'],
@@ -425,7 +426,7 @@ abstract interface class BookingRepository {
   /// `GET /customers/me/booking-history`, newest first.
   Future<BookingPage> history(HistoryFilter filter, {String? cursor});
 
-  /// `GET /customers/me/booking-history/summary` for the same filters.
+  /// `GET /customers/me/booking-history/summary` for [HistoryFilter.summaryScope].
   Future<HistorySummary> historySummary(HistoryFilter filter);
 }
 
@@ -443,6 +444,17 @@ class HistoryFilter {
   final String search;
   final BookingStatus? status;
 
+  /// The only values `status` accepts on the history list; anything else is a 400.
+  static const statuses = [
+    BookingStatus.completed,
+    BookingStatus.cancelled,
+    BookingStatus.replaced,
+  ];
+
+  /// What `/booking-history/summary` understands: year and category only. It ignores the rest.
+  HistoryFilter get summaryScope =>
+      HistoryFilter(year: year, category: category);
+
   HistoryFilter copyWith({
     int? Function()? year,
     String? Function()? category,
@@ -459,7 +471,7 @@ class HistoryFilter {
     'year': ?year,
     'category': ?category,
     if (search.trim().isNotEmpty) 'search': search.trim(),
-    if (status != null) 'status': bookingStatusCode(status!),
+    if (statuses.contains(status)) 'status': bookingStatusCode(status!),
   };
 
   @override

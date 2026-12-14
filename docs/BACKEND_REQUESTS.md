@@ -489,5 +489,5 @@ Open questions (the app assumes none of these):
 
 ## R2 QA validation (2026-12-14)
 
-- **`replace` is not an `allowedActions` value.** `docs/openapi.json` lists `schedule, reopen-matching, interview-complete, confirm-worker, start, complete, cancel, pay, rate, rebook, report-attendance-exception`. The app offers "Request replacement" only when the list has `replace`, so on that contract an ACTIVE booking never offers it. **Needed:** add `replace` for eligible bookings (or confirm the rule the app should follow). The app does not guess eligibility.
+- **RESOLVED 2026-12-14 (backend `41022df`; the dev Swagger now lists `replace`, `docs/openapi.json` is older).** Still to verify with a test login and an ACTIVE booking id. Original note: **`replace` is not an `allowedActions` value.** `docs/openapi.json` lists `schedule, reopen-matching, interview-complete, confirm-worker, start, complete, cancel, pay, rate, rebook, report-attendance-exception`. The app offers "Request replacement" only when the list has `replace`, so on that contract an ACTIVE booking never offers it. **Needed:** add `replace` for eligible bookings (or confirm the rule the app should follow). The app does not guess eligibility.
 - **Policy text.** `GET /app-config` -> `policy` is all null on the dev backend; no cancellation or refund text can be shown until it is configured.

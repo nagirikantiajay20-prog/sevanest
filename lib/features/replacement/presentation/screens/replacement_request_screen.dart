@@ -310,7 +310,10 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
                 value: booking,
                 onRetry: () => ref.invalidate(bookingProvider(_id)),
                 data: (b) {
-                  if (b.status == BookingStatus.replacementRequested) {
+                  // Not after our own submit: the refreshed booking must not pull the customer
+                  // off "Request received".
+                  if (_created == null &&
+                      b.status == BookingStatus.replacementRequested) {
                     _redirectToOpen();
                     if (!_locked) {
                       return const Center(child: CircularProgressIndicator());

@@ -219,15 +219,18 @@ class _CancelSheetState extends State<_CancelSheet> {
   }
 }
 
-/// The backend's approved cancellation / refund text (`GET /app-config` -> `policy`). Nothing is
-/// shown until it is configured; the app states no rule of its own.
+/// The backend's approved cancellation / refund text (`GET /app-config` -> `policy`). Until it is
+/// configured the sheet says it is unavailable; the app states no rule of its own.
 class _PolicyLink extends ConsumerWidget {
   const _PolicyLink();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final policy = ref.watch(accountConfigProvider).value?.policy;
-    if (policy == null || policy.isEmpty) return const SizedBox.shrink();
+    final config = ref.watch(accountConfigProvider);
+    // Nothing while the first read is running.
+    if (!config.hasValue && !config.hasError) return const SizedBox.shrink();
+    final policy = config.value?.policy;
+    if (policy == null || policy.isEmpty) return const PolicyUnavailableNote();
     return Align(
       alignment: Alignment.centerLeft,
       child: TextButton(

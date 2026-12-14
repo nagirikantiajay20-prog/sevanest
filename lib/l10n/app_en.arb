@@ -1497,6 +1497,8 @@
   "policyCancellationTitle": "Cancellation",
   "policyRefundTitle": "Refunds",
   "policyReadMore": "Read more",
+  "policyUnavailable": "Cancellation and refund policy information is currently unavailable.",
+  "policySectionUnavailable": "This information is currently unavailable.",
   "repNeededFrom": "Needed from (optional)",
   "repNeededFromPick": "Pick a date",
   "repNeededFromClear": "Clear date",

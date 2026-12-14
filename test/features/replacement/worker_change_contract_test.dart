@@ -311,6 +311,7 @@ void main() {
       final a = Booking.fromJson({
         'id': 'b',
         'status': 'ACTIVE',
+        'workerId': 'w1',
         'allowedActions': ['replace'],
       })!;
       expect(a.actions, contains(BookingAction.replace));

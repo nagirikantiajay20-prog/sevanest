@@ -3010,6 +3010,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get policyReadMore => 'Read more';
 
   @override
+  String get policyUnavailable =>
+      'Cancellation and refund policy information is currently unavailable.';
+
+  @override
+  String get policySectionUnavailable =>
+      'This information is currently unavailable.';
+
+  @override
   String get repNeededFrom => 'Needed from (optional)';
 
   @override

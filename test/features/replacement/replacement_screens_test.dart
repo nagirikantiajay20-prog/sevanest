@@ -53,6 +53,9 @@ class _Rep implements ReplacementRepository {
   String? lastNeededFrom;
   String? lastWorker;
 
+  /// Runs once a create succeeds: the backend also moves the booking.
+  void Function()? onCreate;
+
   /// Runs inside select before it answers (a worker taken meanwhile, a lost answer).
   void Function(_Rep rep)? onSelect;
 
@@ -85,6 +88,7 @@ class _Rep implements ReplacementRepository {
       if (storeThenFail) items[r.id] = r;
       throw f;
     }
+    onCreate?.call();
     return items[r.id] = r;
   }
 
@@ -484,6 +488,28 @@ void main() {
       expect(find.text('#P_3104'), findsOneWidget);
       expect(find.text('WORK_QUALITY'), findsWidgets);
       expect(find.text('Under review'), findsOneWidget);
+    });
+
+    testWidgets('the refreshed booking keeps "Request received", no button', (
+      t,
+    ) async {
+      rep.onCreate = () => books.items['b1'] = _booking(
+        'b1',
+        BookingStatus.replacementRequested,
+      );
+      final env = await open(t, '/bookings/b1');
+      await tapKey(t, 'booking_replace_btn');
+      await submitReason(t, 'worker_change_reason_ATTENDANCE');
+      await tapKey(t, 'replacement_submit_btn');
+      await tapKey(t, 'replacement_confirm_btn');
+      expect(k('replacement_received'), findsOneWidget);
+      expect(where(t), '/replacements/new?bookingId=b1');
+      await t.pump(const Duration(seconds: 6));
+      await t.pumpAndSettle();
+      await tapKey(t, 'replacement_back_booking_btn');
+      expect(env.where, '/bookings/b1');
+      expect(k('booking_replace_btn'), findsNothing);
+      expect(rep.createCalls, 1);
     });
 
     testWidgets('REP-03 The status replaces the form: back skips it', (
