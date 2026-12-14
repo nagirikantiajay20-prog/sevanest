@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
@@ -6,6 +7,8 @@ import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/labeled_field.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show authSerif;
+import 'package:sevanest_customer/features/customer_profile/presentation/policy_sheet.dart';
+import 'package:sevanest_customer/features/customer_profile/presentation/providers/account_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
@@ -158,6 +161,7 @@ class _CancelSheetState extends State<_CancelSheet> {
                 ),
               ),
             ),
+            const _PolicyLink(),
             if (_error != null)
               FormErrorBanner(_error!, key: const Key('cancel_error')),
             const SizedBox(height: 10),
@@ -210,6 +214,30 @@ class _CancelSheetState extends State<_CancelSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The backend's approved cancellation / refund text (`GET /app-config` -> `policy`). Nothing is
+/// shown until it is configured; the app states no rule of its own.
+class _PolicyLink extends ConsumerWidget {
+  const _PolicyLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final policy = ref.watch(accountConfigProvider).value?.policy;
+    if (policy == null || policy.isEmpty) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        key: const Key('cancel_policy_btn'),
+        onPressed: () => showPolicySheet(context, ref, policy),
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.teal,
+          minimumSize: const Size(0, 44),
+        ),
+        child: Text(AppLocalizations.of(context).policyLink),
       ),
     );
   }

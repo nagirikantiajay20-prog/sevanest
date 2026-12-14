@@ -73,21 +73,28 @@ class _State extends ConsumerState<BookingDetailScreen>
   Future<void> _cancel() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    var sent = false;
     final done = await showCancelSheet(
       context,
       onConfirm: (reason) async {
+        sent = true;
         await ref
             .read(bookingRepositoryProvider)
             .cancel(widget.bookingId, reason);
       },
     );
-    if (done != true) return;
+    // A failed answer may still have cancelled: after any attempt, read the server again.
+    if (!sent || !mounted) return;
     ref
+      ..invalidate(paymentProvider)
+      ..invalidate(receiptProvider)
+      ..invalidate(transactionListProvider)
       ..invalidate(bookingProvider(widget.bookingId))
       ..invalidate(bookingListProvider)
       ..invalidate(interviewProvider(widget.bookingId))
       ..invalidate(interviewListProvider)
       ..invalidate(homeProvider);
+    if (done != true) return;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(l10n.cancelRequested)));
@@ -268,7 +275,7 @@ class _State extends ConsumerState<BookingDetailScreen>
   /// The one big button of the bottom bar: pay, confirm, open the service, rate, or, once it
   /// ended, look for another worker. The other actions sit in the body.
   _Primary? _primary(AppLocalizations l10n, Booking b, bool canSchedule) {
-    final a = b.actions;
+    final a = {...b.actions, ...bookingScreenLinks(b.status)};
     if (a.contains(BookingAction.pay)) {
       final fee = ref.watch(bookingFeeProvider(b.id)).value;
       return _Primary(
@@ -439,7 +446,7 @@ class _Body extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final b = booking;
-    final a = b.actions;
+    final a = {...b.actions, ...bookingScreenLinks(b.status)};
     final budget = bookingBudgetLabel(l10n, b);
     final at = b.scheduledAt;
     final worker = b.worker;

@@ -112,6 +112,15 @@ Set<BookingAction> derivedBookingActions(BookingStatus s) => switch (s) {
   BookingStatus.unknown => const {},
 };
 
+/// Screens a booking can open. These are navigation, not server actions: the backend's
+/// `CustomerBookingView.allowedActions` never lists them, so they follow the status.
+Set<BookingAction> bookingScreenLinks(BookingStatus s) => switch (s) {
+  BookingStatus.active => {BookingAction.viewService, BookingAction.receipt},
+  BookingStatus.replacementRequested => {BookingAction.viewService},
+  BookingStatus.confirmed => {BookingAction.receipt},
+  _ => const {},
+};
+
 /// `worker` on a customer booking (from the interview stage on): name, initials and a short-lived
 /// photo link. No phone or address. The image is cached by [cacheKey], not by its expiring URL.
 class WorkerIdentity {

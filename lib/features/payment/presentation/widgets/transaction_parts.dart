@@ -622,7 +622,7 @@ class _RowTile extends StatelessWidget {
   );
 }
 
-/// Blue "Refund on its way" box under the receipt.
+/// Blue refund-status box under the receipt.
 class ReceiptRefundBox extends StatelessWidget {
   const ReceiptRefundBox({required this.title, required this.body, super.key});
   final String title;
