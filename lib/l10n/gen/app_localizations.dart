@@ -3751,30 +3751,6 @@ abstract class AppLocalizations {
   /// **'This worker is not a fit'**
   String get interviewDecline;
 
-  /// No description provided for @interviewDeclineTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Not a fit?'**
-  String get interviewDeclineTitle;
-
-  /// No description provided for @interviewDeclineBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We\'ll close this request so you can look for another worker.'**
-  String get interviewDeclineBody;
-
-  /// No description provided for @interviewDeclineConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Yes, not a fit'**
-  String get interviewDeclineConfirm;
-
-  /// No description provided for @interviewDeclined.
-  ///
-  /// In en, this message translates to:
-  /// **'Marked as not a fit'**
-  String get interviewDeclined;
-
   /// No description provided for @interviewSupport.
   ///
   /// In en, this message translates to:

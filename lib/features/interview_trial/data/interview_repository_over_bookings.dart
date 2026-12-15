@@ -201,10 +201,6 @@ class InterviewRepositoryOverBookings implements InterviewRepository {
   );
 
   @override
-  Future<Interview> decline(String id) async =>
-      _toInterview(await bookings.reopenMatching(id));
-
-  @override
   Future<Interview> complete(String id) async =>
       _toInterview(await bookings.interviewComplete(id));
 

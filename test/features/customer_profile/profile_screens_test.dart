@@ -29,6 +29,10 @@ class _SetupPhotos implements CustomerPhotoRepository {
   int removals = 0;
   PickedPhoto? uploaded;
   ProfilePhoto? stored;
+
+  @override
+  bool get canRemove => true;
+
   @override
   Future<ProfilePhoto?> current() async => stored;
   @override

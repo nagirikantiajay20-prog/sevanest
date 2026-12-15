@@ -245,14 +245,6 @@ class InterviewRepositoryRemote extends InterviewRepositoryOverBookings {
     key: _key('proposal'),
   );
 
-  /// "Not a fit": the booking goes back to matching. There is no interview route for it.
-  @override
-  Future<Interview> decline(String id) async {
-    final iv = await get(id);
-    await bookings.reopenMatching(iv.bookingId);
-    return get(id);
-  }
-
   @override
   Future<List<InterviewSlot>> slots(String workerId, DateTime date) async {
     final d = BookingRepositoryRemote.day(date);

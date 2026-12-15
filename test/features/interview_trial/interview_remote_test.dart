@@ -296,16 +296,6 @@ void main() {
     expect((posts[2].data as Map)['outcomeNote'], isNotEmpty);
   });
 
-  test('not a fit reopens matching on the booking', () async {
-    await repo(routes).decline('iv1');
-    expect(
-      seen.any(
-        (o) => o.method == 'POST' && o.path == '/bookings/bk1/reopen-matching',
-      ),
-      isTrue,
-    );
-  });
-
   test('list pages by number and keeps the proposed time', () async {
     final item = interviewJson(
       status: 'RESCHEDULE_PROPOSED',

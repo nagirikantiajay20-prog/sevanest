@@ -553,3 +553,8 @@ Routes and parameters checked against the live dev OpenAPI (`/docs/openapi.json`
 
 ### BE-WS-9 409 on accept-proposal (answered 2026-12-15)
 - It is `INTERVIEW_CONFLICT`, documented by backend in `f245d4f`. The dev OpenAPI did not show it yet on 2026-12-15.
+
+## QA R2 follow-up (2026-12-15, checked against the live dev Swagger at `/docs`)
+
+- **R2-RET-001, delete profile photo.** There is still no `DELETE /customers/me/photo`. Please add it (remove the current photo; 204, and `GET` then answers 404 `PHOTO_NOT_FOUND`). Until then the app does not offer "Delete photo" for a saved photo; set `canRemove` and implement `remove()` in `CustomerPhotoRepositoryRemote` when the route ships.
+- **R2-ADD-012, interview timeline time.** `InterviewTimelineEntry.at` for "Confirmed" is documented as the agreed interview time, not when it was confirmed, and `InterviewView` has no confirmation timestamp. The app shows `at` as sent. If QA/product want the event time, return it in `at` (the agreed time is already `scheduledAt`).

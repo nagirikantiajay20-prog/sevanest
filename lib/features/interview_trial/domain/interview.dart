@@ -334,9 +334,6 @@ abstract interface class InterviewRepository {
   Future<Interview> get(String id, {CancelToken? cancel});
   Future<Interview> cancel(String id, {String? reason});
 
-  /// "Not a fit". Confirming goes through the booking flow instead.
-  Future<Interview> decline(String id);
-
   /// "The interview took place" (backend `interview-complete`).
   Future<Interview> complete(String id);
 

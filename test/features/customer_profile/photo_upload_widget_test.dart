@@ -40,6 +40,9 @@ class _Photos implements CustomerPhotoRepository {
   ProfilePhoto? initial;
 
   @override
+  bool canRemove = true;
+
+  @override
   Future<ProfilePhoto?> current() async => initial;
 
   @override
@@ -354,6 +357,23 @@ void main() {
         expect(repo.uploads, 1);
       },
     );
+
+    testWidgets('no Delete option while the server cannot delete', (t) async {
+      repo
+        ..initial = ProfilePhoto(bytes: _validPng)
+        ..canRemove = false;
+      await pumpProfile(t);
+      await t.tap(find.byKey(const Key('profile_photo_btn')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('profile_photo_gallery_option')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('profile_photo_delete_option')),
+        findsNothing,
+      );
+    });
 
     testWidgets(
       'Delete photo option appears when a photo exists, requires confirmation, and preserves existing photo on failure',

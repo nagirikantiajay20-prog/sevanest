@@ -2101,19 +2101,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get interviewDecline => 'This worker is not a fit';
 
   @override
-  String get interviewDeclineTitle => 'Not a fit?';
-
-  @override
-  String get interviewDeclineBody =>
-      'We\'ll close this request so you can look for another worker.';
-
-  @override
-  String get interviewDeclineConfirm => 'Yes, not a fit';
-
-  @override
-  String get interviewDeclined => 'Marked as not a fit';
-
-  @override
   String get interviewSupport => 'Contact support';
 
   @override

@@ -66,6 +66,9 @@ class CustomerPhotoRepositoryRemote implements CustomerPhotoRepository {
   }
 
   @override
+  bool get canRemove => false;
+
+  @override
   Future<void> remove() async {
     // OpenAPI 2026-11 and live dev backend (404 on DELETE /customers/me/photo) do not expose a
     // customer photo delete route yet; refuse explicitly rather than faking deletion locally.
