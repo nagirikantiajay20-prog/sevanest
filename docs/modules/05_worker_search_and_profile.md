@@ -3,6 +3,8 @@
 > **Deployed API (see DECISIONS):** search is `GET /search/workers?category&areaId&engagement&page&limit` (page-numbered, `meta.total`), detail is `GET /search/workers/{id}`; worker cards are anonymous (no name), so the title is the category. Filters = availability window, language, minimum experience (no budget or star filter). Reviews: `/workers/:id/reviews` is mock-only until the backend serves it. The cursor wording below is the original assumption.
 
 > **2026-12-14:** search also sends `availableFrom` / `availableTo` from the draft (not overnight or flexible hours). No "Best match" sort. Budget, weekdays and night hours show a "do not narrow these results" notice. Filters reset when the service changes.
+>
+> **2026-12-15:** search also sends `weekdays` and, for monthly budgets, `budgetMaxMinor`; only an hourly budget and night hours show a "does not narrow" notice.
 
 **Backend:** `POST /workers/search` (cursor), `GET /workers/{id}`, `GET /workers/{id}/reviews`, `PUT/DELETE /favourites/{id}` (module 06).
 **Routes:** `/workers`, `/workers/:id`, `/workers/:id/reviews`.

@@ -9,6 +9,7 @@ import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
@@ -180,6 +181,9 @@ void main() {
         final c = _container(_FakeRepo());
         c.read(requirementDraftProvider.notifier)
           ..setTiming(initialTiming(TimingVariant.fullTime))
+          ..setBudget(
+            const Budget(min: 8000, max: 12000, period: BudgetPeriod.monthly),
+          )
           ..setStartDate(DateTime(2026, 10, 20));
         await c.read(workerSearchProvider.future);
         final query = c
@@ -201,6 +205,8 @@ void main() {
           expect(params['availableTo'], '16:00');
           expect(params['startDate'], '2026-10-20');
           expect(params['language'], 'en');
+          expect(params['weekdays'], 'MON,TUE,WED,THU,FRI,SAT');
+          expect(params['budgetMaxMinor'], 1200000);
         }
       },
     );

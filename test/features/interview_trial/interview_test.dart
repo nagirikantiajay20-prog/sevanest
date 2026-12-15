@@ -773,28 +773,29 @@ void main() {
         expect(spy.createCalls, 1);
       });
 
-      testWidgets('INT-05 slot taken: message, choices kept, still on the form', (
-        t,
-      ) async {
-        final spy = _Spy()
-          ..createFailsOnce = const ConflictFailure('taken', 'SLOT_TAKEN');
-        final env = await open(t, route: newRoute, spy: spy);
-        await pickDateAndSlot(t, slot: '17:00');
-        await tapKey(t, 'interview_submit_btn');
-        expect(find.byKey(const Key('interview_error')), findsOneWidget);
-        expect(
-          find.text('That time is no longer available. Pick another.'),
-          findsOneWidget,
-        );
-        expect(env.where, '/interviews/new');
-        // Require an explicit new choice even if a stale refresh repeats this start.
-        expect(submitEnabled(t), isFalse);
-        expect(spy.slotCalls, 3);
-        await pickTime(t, '16:00');
-        await tapKey(t, 'interview_submit_btn');
-        await viewRequest(t);
-        expect(env.where, startsWith('/interviews/iv_'));
-      });
+      for (final code in ['SLOT_TAKEN', 'INTERVIEW_CONFLICT']) {
+        testWidgets('INT-05 $code: message, choices kept, still on the form', (
+          t,
+        ) async {
+          final spy = _Spy()..createFailsOnce = ConflictFailure('taken', code);
+          final env = await open(t, route: newRoute, spy: spy);
+          await pickDateAndSlot(t, slot: '17:00');
+          await tapKey(t, 'interview_submit_btn');
+          expect(find.byKey(const Key('interview_error')), findsOneWidget);
+          expect(
+            find.text('That time is no longer available. Pick another.'),
+            findsOneWidget,
+          );
+          expect(env.where, '/interviews/new');
+          // Require an explicit new choice even if a stale refresh repeats this start.
+          expect(submitEnabled(t), isFalse);
+          expect(spy.slotCalls, 3);
+          await pickTime(t, '16:00');
+          await tapKey(t, 'interview_submit_btn');
+          await viewRequest(t);
+          expect(env.where, startsWith('/interviews/iv_'));
+        });
+      }
 
       testWidgets('IT-028 a 409 that is not about the time keeps its reason', (
         t,

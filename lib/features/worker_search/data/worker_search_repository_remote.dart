@@ -92,7 +92,16 @@ Map<String, Object?> _params(WorkerQuery query) => {
     'minExperienceMonths': query.filters.minExperienceMonths,
   if (query.filters.minRating != null) 'minRating': query.filters.minRating,
   if (query.startDate != null) 'startDate': _day(query.startDate!),
+  if (query.days.isNotEmpty)
+    'weekdays': (query.days.toList()..sort())
+        .map((d) => _weekdayCodes[d - 1])
+        .join(','),
+  // Paise.
+  if (query.budgetMax case final max?) 'budgetMaxMinor': max * 100,
 };
+
+/// Index 0 is ISO weekday 1.
+const _weekdayCodes = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 String _day(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

@@ -45,6 +45,17 @@ class Budget {
     period: period,
   );
 
+  /// The ceiling worker search can filter on, in rupees. Monthly only: the backend compares it
+  /// with `expectedSalary`, which has no period, so an hourly figure would hide salaried workers.
+  /// Null too for "Any budget", an incomplete range and the slider's open top ("40k+").
+  int? get searchMax =>
+      flexible ||
+          period != BudgetPeriod.monthly ||
+          budgetIssue(this) != null ||
+          max == budgetCeiling(period)
+      ? null
+      : max;
+
   Map<String, Object?> toJson() => {
     'min': min,
     'max': max,

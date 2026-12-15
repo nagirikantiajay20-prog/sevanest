@@ -16,6 +16,7 @@ import 'package:sevanest_customer/features/booking/presentation/providers/bookin
 import 'package:sevanest_customer/features/favourites/presentation/providers/favourites_providers.dart';
 import 'package:sevanest_customer/features/favourites/presentation/widgets/favourite_button.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
@@ -265,8 +266,9 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       ),
                       // Say what the search could not take into account.
                       for (final note in [
-                        if ((draft.budget != null && !draft.budget!.flexible) ||
-                            (draft.timing?.days.isNotEmpty ?? false))
+                        // Hourly budgets have nothing comparable to filter on.
+                        if (draft.budget case final b?
+                            when !b.flexible && b.period == BudgetPeriod.hourly)
                           l10n.resultsNotFiltered,
                         if (draft.timing?.window == TimeWindow.night &&
                             draft.timing?.hours == null)

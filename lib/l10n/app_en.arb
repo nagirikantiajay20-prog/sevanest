@@ -2152,7 +2152,7 @@
       }
     }
   },
-  "resultsNotFiltered": "Budget and days of the week do not narrow these results. Confirm them with the worker.",
+  "resultsNotFiltered": "An hourly budget does not narrow these results. Confirm the rate with the worker.",
   "resultsNightNotFiltered": "Night hours do not narrow these results. Confirm them with the worker.",
   "resultsSortRating": "Rating",
   "resultsSortExperience": "Experience",

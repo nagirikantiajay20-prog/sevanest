@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 
 /// Time-of-day windows offered as an availability filter. The backend matches a worker whose one
@@ -90,6 +91,8 @@ class WorkerQuery {
     this.engagement,
     this.startDate,
     this.hours,
+    this.days = const {},
+    this.budgetMax,
     this.filters = const WorkerFilters(),
   });
 
@@ -101,6 +104,12 @@ class WorkerQuery {
   final DateTime? startDate;
   final WorkerFilters filters;
   final ({String from, String to})? hours;
+
+  /// ISO weekdays (Mon = 1); a worker must be available on all of them.
+  final Set<int> days;
+
+  /// Monthly ceiling in rupees. Workers who state no salary still match.
+  final int? budgetMax;
 
   /// Availability presets narrow flexible searches only.
   ({String from, String to})? get availability {
@@ -116,6 +125,8 @@ class WorkerQuery {
     engagement: engagement,
     startDate: startDate,
     hours: hours,
+    days: days,
+    budgetMax: budgetMax,
     filters: f,
   );
 
@@ -127,11 +138,21 @@ class WorkerQuery {
       other.engagement == engagement &&
       other.startDate == startDate &&
       other.hours == hours &&
+      setEquals(other.days, days) &&
+      other.budgetMax == budgetMax &&
       other.filters == filters;
 
   @override
-  int get hashCode =>
-      Object.hash(category, areaId, engagement, startDate, hours, filters);
+  int get hashCode => Object.hash(
+    category,
+    areaId,
+    engagement,
+    startDate,
+    hours,
+    Object.hashAllUnordered(days),
+    budgetMax,
+    filters,
+  );
 }
 
 class AvailabilityWindow {

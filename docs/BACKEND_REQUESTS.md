@@ -532,3 +532,24 @@ All observed on the dev backend with the approved customer test account. No pers
 
 ### BE-WS-7 `worker.phone` missing from OpenAPI (Low)
 - The interview list item returns `worker.phone`; `InterviewWorkerView` does not declare it (see the 2026-12-11 item). Document when it is returned, and only return it when the customer may call.
+
+## Backend reply to the search and interview audit (2026-12-15)
+
+Routes and parameters checked against the live dev OpenAPI (`/docs/openapi.json`). Behaviour is **not** verified with a login; `docs/openapi.json` here is older.
+
+| Item | Outcome | App |
+|---|---|---|
+| BE-WS-1 same-day notice | Closed: no notice period (backend D-106) | No change; shows the returned starts |
+| BE-WS-2 budget / weekdays | Deployed: `weekdays`, `budgetMaxMinor` | Sends both (budget for monthly only, see BE-WS-8) |
+| BE-WS-3 overnight hours | Still rejected | Unchanged; needs a product decision |
+| BE-WS-4 pending requests | Intended; create/reschedule answer 409 `SLOT_TAKEN`, accept-proposal 409 `INTERVIEW_CONFLICT` | Both handled as a taken time |
+| BE-WS-5 multi-day slots | Deployed: `GET /search/workers/{id}/slots/summary` | Not used yet (date picker could disable empty days) |
+| BE-WS-6 catalogue data | Dev rows to be cleaned up by backend; no `CHEF` category | No change |
+| BE-WS-7 `worker.phone` | Published; `CONFIRMED` only | Already matches. Also closes BUG-CUST-021 |
+
+### BE-WS-8 `expectedSalary` has no period (answered 2026-12-15)
+- The period is undefined on the profile; work arrangements may set `chargePeriod` (HOURLY, DAILY, SHIFT, MONTHLY, ONE_TIME, default null). `budgetMaxMinor / 100` is compared with the profile figure.
+- Backend: assuming monthly is safe for monthly searches (lower rates and null still match); only an hourly cap would hide monthly salaries. The app's rule (monthly budgets only) stands.
+
+### BE-WS-9 409 on accept-proposal (answered 2026-12-15)
+- It is `INTERVIEW_CONFLICT`, documented by backend in `f245d4f`. The dev OpenAPI did not show it yet on 2026-12-15.
