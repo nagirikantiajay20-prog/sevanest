@@ -605,8 +605,9 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
           !bookingIsConfirmed(state.bookingStatus));
 
   void _schedule() {
-    if (_disposed)
+    if (_disposed) {
       return; // a check can finish after logout; `ref` is gone by then
+    }
     final delays = ref.read(paymentPollDelaysProvider);
     if (_disposed ||
         !_waiting ||

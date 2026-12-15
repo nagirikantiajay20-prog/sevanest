@@ -93,7 +93,7 @@ class _State extends ConsumerState<PaymentRecoveryHost>
   /// `uri`, so the location of the page on top is read.
   bool _onPaymentScreen(GoRouter router) {
     final config = router.routerDelegate.currentConfiguration;
-    return !config.isEmpty &&
+    return config.isNotEmpty &&
         config.last.matchedLocation.startsWith('/payments/');
   }
 
