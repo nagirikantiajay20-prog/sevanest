@@ -4466,7 +4466,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resultsNotFiltered =>
-      'Budget and days of the week do not narrow these results. Confirm them with the worker.';
+      'An hourly budget does not narrow these results. Confirm the rate with the worker.';
 
   @override
   String get resultsNightNotFiltered =>

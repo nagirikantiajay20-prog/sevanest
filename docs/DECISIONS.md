@@ -119,3 +119,4 @@
 | 2026-12-14 | Search sends the draft's working hours; overnight or flexible hours are not sent | Contract requires from < to | Contract |
 | 2026-12-14 | A booking created to hold an interview sends `forInterview: true` | Without it the live API returns 422 | Contract, live verified |
 | 2026-12-14 | "Best match" sort removed; budget, weekdays and night hours are disclosed as not filtering | No backend ranking or parameters | Honesty rule |
+| 2026-12-15 | SUPERSEDES the 2026-12-14 budget/weekday note: search sends `weekdays` (not for Hourly) and `budgetMaxMinor` for monthly budgets only. Not sent for hourly, "Any budget" or the slider's open top ("40k+") | `expectedSalary` has no defined period; backend confirmed monthly is safe to assume (BE-WS-8) | Contract + backend confirmation |

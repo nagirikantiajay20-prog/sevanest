@@ -41,6 +41,9 @@ String? _known(AppLocalizations l10n, Object error) {
         return l10n.errorDuplicateBooking;
       case 'WORKER_UNAVAILABLE':
         return l10n.errorWorkerUnavailable;
+      // Create and reschedule answer SLOT_TAKEN; accept-proposal answers INTERVIEW_CONFLICT.
+      case 'SLOT_TAKEN' || 'INTERVIEW_CONFLICT':
+        return l10n.interviewSlotTaken;
     }
   }
   if (error is NetworkFailure) {

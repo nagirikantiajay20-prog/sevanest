@@ -8086,7 +8086,7 @@ abstract class AppLocalizations {
   /// No description provided for @resultsNotFiltered.
   ///
   /// In en, this message translates to:
-  /// **'Budget and days of the week do not narrow these results. Confirm them with the worker.'**
+  /// **'An hourly budget does not narrow these results. Confirm the rate with the worker.'**
   String get resultsNotFiltered;
 
   /// No description provided for @resultsNightNotFiltered.

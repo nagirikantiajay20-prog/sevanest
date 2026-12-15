@@ -41,6 +41,12 @@ void main() {
     );
   });
 
+  test('409 slot conflicts -> the time is gone, not "already updated"', () {
+    for (final code in ['SLOT_TAKEN', 'INTERVIEW_CONFLICT']) {
+      expect(_msg(_http(409, {'code': code})), _l10n.interviewSlotTaken);
+    }
+  });
+
   test('invalid JSON -> server text, parser text never shown', () {
     final m = _msg(
       _type(DioExceptionType.unknown, const FormatException('Unexpected char')),

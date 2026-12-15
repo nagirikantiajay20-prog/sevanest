@@ -6,6 +6,7 @@ import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_mock.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_remote.dart';
@@ -62,12 +63,17 @@ final workerQueryProvider = Provider.autoDispose<WorkerQuery?>((ref) {
   final areas = ref.watch(serviceAreasProvider).asData?.value ?? const [];
   final areaId = serviceAreaIdFor(areas, address.area);
   if (areaId == null || address.isServiceable == false) return null;
+  final variant = d.variant;
   return WorkerQuery(
     category: d.serviceId!,
     areaId: areaId,
     engagement: d.engagement,
     startDate: d.startDate,
     hours: d.timing?.hours,
+    days: variant != null && variantUsesDays(variant)
+        ? d.timing?.days ?? const {}
+        : const {},
+    budgetMax: d.budget?.searchMax,
     filters: ref.watch(workerFiltersProvider),
   );
 });

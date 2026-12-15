@@ -50,8 +50,6 @@ Status: `OPEN` | `ANSWERED` | `ASSUMED(temporary)`. Update here; never bury in c
 
 ## Worker search and interview audit (2026-12-14)
 
-- Is the one-hour same-day notice the rule? (BACKEND_REQUESTS BE-WS-1)
-- Should a pending interview request reserve the slot? (BE-WS-4)
 - How should night shifts be searched and booked? (BE-WS-3)
 - Should a matched booking left by a failed interview request expire or be cancelled?
 - Worker test login and a second customer test account are needed to verify responses and slot conflicts.

@@ -294,7 +294,8 @@ class _State extends ConsumerState<InterviewRequestScreen>
       // The re-read also refreshes the listed times after a lost slot.
       final gone =
           e.code != 'IDEMPOTENCY_IN_PROGRESS' && await _slotGone(date, slot.id);
-      final taken = e.code == 'SLOT_TAKEN' || gone;
+      final taken =
+          e.code == 'SLOT_TAKEN' || e.code == 'INTERVIEW_CONFLICT' || gone;
       var reason = failureMessage(l10n, e);
       // An unknown code with no readable reason: don't claim something was already updated.
       if (reason == l10n.errorConflictGeneric &&
