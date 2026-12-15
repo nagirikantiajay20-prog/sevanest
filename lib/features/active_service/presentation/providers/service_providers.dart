@@ -5,6 +5,7 @@ import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/features/active_service/data/attendance_repository_mock.dart';
 import 'package:sevanest_customer/features/active_service/data/attendance_repository_remote.dart';
 import 'package:sevanest_customer/features/active_service/domain/attendance.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/shared/models/paged_state.dart';
 
 /// Live backend in stg / prod (and in dev when switched on); seeded attendance otherwise.
@@ -61,7 +62,7 @@ final attendanceProvider = AsyncNotifierProvider.autoDispose
 final attendanceSummaryProvider = FutureProvider.autoDispose
     .family<AttendanceSummary, String>((ref, bookingId) {
       ref.watch(mockApiProvider);
-      final n = ref.read(nowProvider)();
+      final n = istDate(ref.read(nowProvider)());
       final month =
           '${n.year.toString().padLeft(4, '0')}-'
           '${n.month.toString().padLeft(2, '0')}';

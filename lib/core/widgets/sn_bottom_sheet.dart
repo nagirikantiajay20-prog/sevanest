@@ -13,12 +13,20 @@ Future<T?> showSnBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // Tab pages live in the shell's nested navigator, whose body sits under the floating nav
+    // pill. Presenting on the root navigator layers the sheet above the whole shell.
+    useRootNavigator: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.sm,
         AppSpacing.md,
-        AppSpacing.md + MediaQuery.viewInsetsOf(ctx).bottom,
+        // Keyboard, or the system gesture/nav bar when no keyboard is up.
+        AppSpacing.md +
+            MediaQuery.viewInsetsOf(ctx).bottom.clamp(
+              MediaQuery.viewPaddingOf(ctx).bottom,
+              double.infinity,
+            ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

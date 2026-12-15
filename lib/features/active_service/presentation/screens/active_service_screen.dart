@@ -18,6 +18,7 @@ import 'package:sevanest_customer/features/booking/presentation/providers/bookin
 import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_detail_parts.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/replacement/presentation/replacement_links.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/engagement_labels.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
@@ -231,7 +232,8 @@ class _Body extends ConsumerWidget {
     final a = b.actions;
     final attendance = ref.watch(attendanceProvider(b.id));
     final summary = ref.watch(attendanceSummaryProvider(b.id)).asData?.value;
-    final now = ref.read(nowProvider)();
+    // Attendance days are India days (contract), whatever the phone's timezone is.
+    final now = istDate(ref.read(nowProvider)());
     final todayKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final today = attendance.asData?.value.items
@@ -285,7 +287,7 @@ class _Body extends ConsumerWidget {
         builder: (_) => RaiseExceptionSheet(
           bookingId: b.id,
           first: b.startDate ?? now,
-          today: DateTime(now.year, now.month, now.day),
+          today: now,
         ),
       );
       if (done ?? false) {

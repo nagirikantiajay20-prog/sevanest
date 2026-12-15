@@ -46,35 +46,37 @@ Future<ProfilePhotoActionResult?> selectProfilePhotoAction(
   final l10n = AppLocalizations.of(context);
   final choice = await showSnBottomSheet<_PhotoChoice>(
     context,
-    builder: (ctx) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(
-          key: const Key('profile_photo_camera_option'),
-          leading: const Icon(Icons.photo_camera_outlined),
-          title: Text(l10n.profilePhotoCameraOption),
-          onTap: () => Navigator.of(ctx).pop(_PhotoChoice.camera),
-        ),
-        ListTile(
-          key: const Key('profile_photo_gallery_option'),
-          leading: const Icon(Icons.photo_library_outlined),
-          title: Text(l10n.profilePhotoGalleryOption),
-          onTap: () => Navigator.of(ctx).pop(_PhotoChoice.gallery),
-        ),
-        if (canDelete)
+    builder: (ctx) => SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           ListTile(
-            key: const Key('profile_photo_delete_option'),
-            leading: const Icon(
-              Icons.delete_outline_rounded,
-              color: AppColors.red700,
-            ),
-            title: Text(
-              l10n.profilePhotoDeleteOption,
-              style: const TextStyle(color: AppColors.red700),
-            ),
-            onTap: () => Navigator.of(ctx).pop(_PhotoChoice.delete),
+            key: const Key('profile_photo_camera_option'),
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(l10n.profilePhotoCameraOption),
+            onTap: () => Navigator.of(ctx).pop(_PhotoChoice.camera),
           ),
-      ],
+          ListTile(
+            key: const Key('profile_photo_gallery_option'),
+            leading: const Icon(Icons.photo_library_outlined),
+            title: Text(l10n.profilePhotoGalleryOption),
+            onTap: () => Navigator.of(ctx).pop(_PhotoChoice.gallery),
+          ),
+          if (canDelete)
+            ListTile(
+              key: const Key('profile_photo_delete_option'),
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.red700,
+              ),
+              title: Text(
+                l10n.profilePhotoDeleteOption,
+                style: const TextStyle(color: AppColors.red700),
+              ),
+              onTap: () => Navigator.of(ctx).pop(_PhotoChoice.delete),
+            ),
+        ],
+      ),
     ),
   );
   if (choice == null || !context.mounted) return null;
