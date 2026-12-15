@@ -53,3 +53,5 @@ Status: `OPEN` | `ANSWERED` | `ASSUMED(temporary)`. Update here; never bury in c
 - How should night shifts be searched and booked? (BE-WS-3)
 - Should a matched booking left by a failed interview request expire or be cancelled?
 - Worker test login and a second customer test account are needed to verify responses and slot conflicts.
+- R2-ADD-011 (2026-12-15): cancelling the only interview/trial request leaves its booking `MATCHED` (the contract cancels the session only), so the app shows "Worker matched" and offers to schedule again. Should that booking instead be cancelled, and if so by the backend? Applies to bookings made with `forInterview: true`.
+- R2-ADD-012 (2026-12-15): should the "Confirmed" timeline step show when it was confirmed, or the interview time (current backend behaviour)?

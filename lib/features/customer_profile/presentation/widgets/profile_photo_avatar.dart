@@ -37,11 +37,11 @@ class ProfilePhotoActionResult {
   final bool deleted;
 }
 
-/// Shows Take photo / Choose from gallery (and Delete photo when [hasExistingPhoto] is true),
+/// Shows Take photo / Choose from gallery (and Delete photo when [canDelete] is true),
 /// validates size and format, opens the interactive cropper, and returns the user's choice.
 Future<ProfilePhotoActionResult?> selectProfilePhotoAction(
   BuildContext context, {
-  required bool hasExistingPhoto,
+  required bool canDelete,
 }) async {
   final l10n = AppLocalizations.of(context);
   final choice = await showSnBottomSheet<_PhotoChoice>(
@@ -61,7 +61,7 @@ Future<ProfilePhotoActionResult?> selectProfilePhotoAction(
           title: Text(l10n.profilePhotoGalleryOption),
           onTap: () => Navigator.of(ctx).pop(_PhotoChoice.gallery),
         ),
-        if (hasExistingPhoto)
+        if (canDelete)
           ListTile(
             key: const Key('profile_photo_delete_option'),
             leading: const Icon(
@@ -173,11 +173,13 @@ class ProfilePhotoAvatar extends ConsumerStatefulWidget {
 class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar> {
   bool _busy = false;
 
-  bool get _hasExistingPhoto {
+  /// A locally picked photo can always be dropped; a saved one only if the server can delete it.
+  bool get _canDelete {
     if (widget.onPicked != null) {
       return widget.localBytes?.isNotEmpty ?? false;
     }
-    return ref.read(profilePhotoProvider).value?.hasImage ?? false;
+    return (ref.read(profilePhotoProvider).value?.hasImage ?? false) &&
+        ref.read(customerPhotoRepositoryProvider).canRemove;
   }
 
   Future<void> _tap() async {
@@ -186,10 +188,7 @@ class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar> {
     final messenger = ScaffoldMessenger.of(context);
     final ProfilePhotoActionResult? action;
     try {
-      action = await selectProfilePhotoAction(
-        context,
-        hasExistingPhoto: _hasExistingPhoto,
-      );
+      action = await selectProfilePhotoAction(context, canDelete: _canDelete);
     } on FormatException catch (e) {
       messenger
         ..hideCurrentSnackBar()

@@ -11,6 +11,7 @@ import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_mock.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_remote.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/data/interview_repository_over_bookings.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
@@ -54,7 +55,6 @@ class _Spy implements InterviewRepository {
   var createCalls = 0;
   InterviewRequest? lastRequest;
   var cancelCalls = 0;
-  var declineCalls = 0;
   var completeCalls = 0;
   Object? createFails;
 
@@ -132,12 +132,6 @@ class _Spy implements InterviewRepository {
   Future<Interview> cancel(String id, {String? reason}) {
     cancelCalls++;
     return inner.cancel(id, reason: reason);
-  }
-
-  @override
-  Future<Interview> decline(String id) {
-    declineCalls++;
-    return inner.decline(id);
   }
 
   @override
@@ -1017,16 +1011,54 @@ void main() {
         expect(find.byKey(const Key('confirm_pay_btn')), findsOneWidget);
       });
 
-      // reopen-matching returns the booking to MATCHED with the same worker (not NEW_REQUEST),
-      // so the refetched interview no longer reads "Not a fit" (open question for the app flow).
-      testWidgets('INT-10 Not a fit sends reopen-matching once', (t) async {
-        final spy = _Spy();
-        await open(t, route: '/interviews/iv_302', spy: spy);
-        await tapKey(t, 'interview_reject_worker_btn');
-        await t.tap(find.byKey(const Key('interview_decline_confirm_btn')));
+      /// Interview detail and the reason sheet on one booking mock.
+      Future<DiscoverEnv> openDecision(WidgetTester t, _Spy spy) async {
+        final env = await launchDiscover(
+          t,
+          overrides: [
+            interviewRepositoryProvider.overrideWithValue(spy),
+            bookingRepositoryProvider.overrideWithValue(spy.inner.bookings),
+          ],
+        );
+        await env.go('/interviews/iv_302');
         await settle(t);
-        expect(spy.declineCalls, 1);
-        expect(find.text('Not a fit'), findsNothing);
+        return env;
+      }
+
+      // After a completed interview the backend refuses reopen-matching without a reason.
+      testWidgets(
+        'INT-10 Not a fit asks for a reason, then opens the successor',
+        (t) async {
+          final spy = _Spy();
+          final env = await openDecision(t, spy);
+          await tapKey(t, 'interview_reject_worker_btn');
+          final submit = find.byKey(const Key('find_another_submit_btn'));
+          expect(t.widget<FilledButton>(submit).onPressed, isNull);
+          await tapKey(t, 'worker_change_reason_MISMATCH');
+          await tapKey(t, 'find_another_submit_btn');
+          final original = (await t.runAsync(
+            () => spy.inner.bookings.get('iv_302'),
+          ))!;
+          expect(original.status, BookingStatus.replaced);
+          expect(env.where, startsWith('/bookings/'));
+          expect(env.where, isNot('/bookings/iv_302'));
+        },
+      );
+
+      testWidgets('Not a fit, then Cancel, changes nothing', (t) async {
+        final spy = _Spy();
+        final env = await openDecision(t, spy);
+        await tapKey(t, 'interview_reject_worker_btn');
+        await tapKey(t, 'find_another_cancel_btn');
+        final original = (await t.runAsync(
+          () => spy.inner.bookings.get('iv_302'),
+        ))!;
+        expect(original.status, BookingStatus.interviewTrialCompleted);
+        expect(env.where, '/interviews/iv_302');
+        expect(
+          find.byKey(const Key('interview_reject_worker_btn')),
+          findsOneWidget,
+        );
       });
 
       testWidgets('INT-12 an unknown status renders neutrally', (t) async {

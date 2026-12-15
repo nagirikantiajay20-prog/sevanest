@@ -43,6 +43,9 @@ abstract interface class CustomerPhotoRepository {
   /// Asks for an upload link, sends the bytes to it, then confirms.
   Future<void> upload(PickedPhoto photo);
 
+  /// False while the backend has no delete route: the option is then not offered.
+  bool get canRemove;
+
   /// Removes the saved profile photo when supported.
   Future<void> remove();
 }

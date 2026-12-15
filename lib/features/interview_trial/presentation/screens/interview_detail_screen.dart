@@ -11,6 +11,7 @@ import 'package:sevanest_customer/core/widgets/async_value_view.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show AuthCta, authSerif;
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/booking/presentation/widgets/find_another_sheet.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/interview_labels.dart';
@@ -44,7 +45,6 @@ class InterviewDetailScreen extends ConsumerStatefulWidget {
 class _State extends ConsumerState<InterviewDetailScreen>
     with WidgetsBindingObserver {
   bool _busy = false;
-  bool _failed = false;
   bool _calling = false;
 
   @override
@@ -78,7 +78,6 @@ class _State extends ConsumerState<InterviewDetailScreen>
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _busy = true;
-      _failed = false;
     });
     try {
       final updated = await call(ref.read(interviewRepositoryProvider));
@@ -98,7 +97,6 @@ class _State extends ConsumerState<InterviewDetailScreen>
       // Keep the screen in step even before the refetch lands.
       ref.read(interviewProvider(updated.id));
     } on Object catch (e) {
-      _failed = true;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, e))));
@@ -135,20 +133,34 @@ class _State extends ConsumerState<InterviewDetailScreen>
     );
   }
 
-  Future<void> _decline() async {
+  /// "Not a fit" is offered only after a completed interview/trial, where the backend requires a
+  /// reason: the same sheet as the booking's "Find another worker" sends it, then the successor
+  /// request opens.
+  Future<void> _decline(Interview iv) async {
     final l10n = AppLocalizations.of(context);
-    final yes = await showGlassConfirm(
+    final messenger = ScaffoldMessenger.of(context);
+    final bookingId = iv.bookingId.isEmpty ? iv.id : iv.bookingId;
+    final successor = await showGlassSheet<String>(
       context,
-      title: l10n.interviewDeclineTitle,
-      body: l10n.interviewDeclineBody,
-      confirmLabel: l10n.interviewDeclineConfirm,
-      keepLabel: l10n.cancel,
-      confirmKey: const Key('interview_decline_confirm_btn'),
+      builder: (_) => FindAnotherSheet(bookingId: bookingId),
     );
-    if (!yes || !mounted) return;
-    await _act((r) => r.decline(widget.interviewId), l10n.interviewDeclined);
-    // reopen-matching succeeded (a failure keeps this screen): carry on to the worker search.
-    if (mounted && !_failed) context.go(Routes.workers);
+    if (!mounted) return;
+    // Also after closing without success: a refused attempt may mean the booking moved on.
+    ref.invalidate(interviewProvider(widget.interviewId));
+    if (successor == null) return;
+    ref
+      ..invalidate(bookingProvider(bookingId))
+      ..invalidate(bookingListProvider)
+      ..invalidate(interviewListProvider)
+      ..invalidate(homeProvider);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l10n.wcFindDoneTitle)));
+    context.go(
+      successor.isEmpty
+          ? Routes.bookings
+          : Routes.path(Routes.bookingDetail, {'id': successor}),
+    );
   }
 
   /// Opens the dialer with the worker's number; the customer places the call.
@@ -238,7 +250,7 @@ class _State extends ConsumerState<InterviewDetailScreen>
             busy: _busy,
             primaryKey: primary?.key,
             onCancel: _cancel,
-            onDecline: _decline,
+            onDecline: () => _decline(iv),
             onComplete: _complete,
             onReschedule: () => _reschedule(iv),
             onAnswer: _answer,

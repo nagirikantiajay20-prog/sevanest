@@ -642,6 +642,9 @@ class FakeCustomerPhotoRepository implements CustomerPhotoRepository {
   bool failRemove = false;
 
   @override
+  bool get canRemove => true;
+
+  @override
   Future<ProfilePhoto?> current() async => stored;
 
   @override

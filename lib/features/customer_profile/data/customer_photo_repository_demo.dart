@@ -29,6 +29,9 @@ class CustomerPhotoRepositoryDemo implements CustomerPhotoRepository {
   }
 
   @override
+  bool get canRemove => true;
+
+  @override
   Future<void> remove() async {
     final (prefs, key) = await _slot();
     await prefs.remove(key);
