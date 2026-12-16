@@ -1205,6 +1205,58 @@ void main() {
       },
     );
 
+    testWidgets('edited rating retries use keys for the submitted content', (
+      t,
+    ) async {
+      rate.submitFails = const NetworkFailure();
+      await open(t, '/ratings/c2');
+      await tapKey(t, 'rating_star_4');
+      await tapKey(t, 'rating_submit_btn');
+      await tapKey(t, 'rating_star_5');
+      await tapKey(t, 'rating_submit_btn');
+      await tapKey(t, 'rating_tag_PUNCTUAL');
+      await tapKey(t, 'rating_submit_btn');
+      await t.enterText(k('rating_comment_field'), 'Great service');
+      await tapKey(t, 'rating_submit_btn');
+      rate.submitFails = null;
+      await t.enterText(k('rating_comment_field'), ' Great service ');
+      await tapKey(t, 'rating_submit_btn');
+      expect(rate.keys, hasLength(5));
+      expect(rate.keys.take(4).toSet(), hasLength(4));
+      expect(rate.keys.last, rate.keys[3]);
+      expect(k('rating_thanks'), findsOneWidget);
+    });
+
+    testWidgets('rating retries distinguish pending and rejected keys', (
+      t,
+    ) async {
+      rate.submitFails = const ConflictFailure(
+        'pending',
+        'IDEMPOTENCY_IN_PROGRESS',
+      );
+      await open(t, '/ratings/c2');
+      await tapKey(t, 'rating_star_4');
+      await tapKey(t, 'rating_submit_btn');
+      expect(
+        find.text(
+          'Your request is still being processed. Please wait a moment.',
+        ),
+        findsOneWidget,
+      );
+      rate.submitFails = const ValidationFailure(
+        'changed',
+        {},
+        'IDEMPOTENCY_KEY_REUSED',
+      );
+      await tapKey(t, 'rating_submit_btn');
+      expect(rate.keys[0], rate.keys[1]);
+      expect(k('rating_thanks'), findsNothing);
+      rate.submitFails = null;
+      await tapKey(t, 'rating_submit_btn');
+      expect(rate.keys[2], isNot(rate.keys[1]));
+      expect(k('rating_thanks'), findsOneWidget);
+    });
+
     testWidgets('a score outside the scale asks to choose again', (t) async {
       rate.submitFails = const ValidationFailure(
         'x',

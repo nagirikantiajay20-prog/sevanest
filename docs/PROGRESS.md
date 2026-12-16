@@ -176,3 +176,9 @@ Not verified (at the time of this note; later live runs are in steps 3.1, 3.2, 7
 - [x] Display the open booking count and keep attendance and upcoming interviews tied to their own bookings. Use the backend's first six ID characters for booking references across the app.
 - [x] Keep the full server-rendered decline or timeout reason in the inbox. Add the reference only when absent. Legacy messages still open the original booking by full ID.
 - [ ] Verify staging deployment, all six requested test states, device delivery and historical event correlation (OPEN_QUESTIONS 46 and 47).
+
+## 2026-12-16 · Service, attendance, rating and replacement verification
+
+- [x] Verified against dev with a seeded customer. The account had three cancellations and one new request. Checked history, permissions on both states, an empty rating list, empty replacement requests, and access errors. One cancelled booking returned an empty attendance list, zero recorded days for the month and a one-booking replacement chain.
+- [x] Added regression tests for rating edits and retries, replacement requests and withdrawals refreshing Home, and pending withdrawals and selections. A pending selection retains the chosen worker and retry key.
+- [ ] Live writes and real-device persistence still require disposable bookings. Cover a confirmed booking eligible to start, an active service with recorded and missing attendance days, an unrated completed service, and separate replacement cases for withdrawal and selection with alternatives. No customer records were changed by the read checks.

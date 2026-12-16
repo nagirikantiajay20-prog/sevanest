@@ -14,6 +14,7 @@ import 'package:sevanest_customer/features/authentication/presentation/widgets/a
     show AuthCta;
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/replacement/domain/replacement.dart';
 import 'package:sevanest_customer/features/replacement/presentation/providers/replacement_providers.dart';
@@ -129,14 +130,21 @@ class _State extends ConsumerState<ReplacementStatusScreen>
   }
 
   void _changed(Replacement r) {
+    if (!mounted) return;
     ref
+      ..invalidate(homeProvider)
+      ..invalidate(historyProvider)
+      ..invalidate(historySummaryProvider)
+      ..invalidate(replacementChainProvider(r.bookingId))
       ..invalidate(replacementProvider(_id))
       ..invalidate(replacementAlternativesProvider(_id))
       ..invalidate(bookingProvider(r.bookingId))
       ..invalidate(bookingListProvider)
       ..invalidate(openReplacementProvider(r.bookingId));
     if (r.replacementBookingId != null) {
-      ref.invalidate(bookingProvider(r.replacementBookingId!));
+      ref
+        ..invalidate(bookingProvider(r.replacementBookingId!))
+        ..invalidate(replacementChainProvider(r.replacementBookingId!));
     }
   }
 
@@ -165,13 +173,16 @@ class _State extends ConsumerState<ReplacementStatusScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              e is ConflictFailure ? l10n.repChanged : l10n.repWithdrawFail,
-            ),
+            content: Text(switch (e) {
+              ConflictFailure(code: 'IDEMPOTENCY_IN_PROGRESS') =>
+                l10n.wcErrInProgress,
+              ConflictFailure() => l10n.repChanged,
+              _ => l10n.repWithdrawFail,
+            }),
           ),
         );
+        _reload();
       }
-      _reload();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -189,7 +200,7 @@ class _State extends ConsumerState<ReplacementStatusScreen>
       keepLabel: l10n.repGoBack,
       confirmKey: const Key('replacement_select_confirm_btn'),
     );
-    if (ok && mounted) await _select(r, worker);
+    if (ok && mounted && !_busy) await _select(r, worker);
   }
 
   Future<void> _select(Replacement r, String worker) async {
@@ -206,11 +217,24 @@ class _State extends ConsumerState<ReplacementStatusScreen>
       _changed(done);
       if (mounted) setState(() => _picked = null);
     } on ConflictFailure catch (e) {
+      if (!mounted) return;
+      if (e.code == 'IDEMPOTENCY_IN_PROGRESS') {
+        setState(() => _error = l10n.wcErrInProgress);
+        return;
+      }
       // WORKER_UNAVAILABLE: booked meanwhile. INVALID_TRANSITION: the request is no longer APPROVED.
       _lost(
         e.code == 'INVALID_TRANSITION' ? l10n.repChanged : l10n.repSelectGone,
       );
     } on ValidationFailure catch (e) {
+      if (!mounted) return;
+      if (e.code == 'IDEMPOTENCY_KEY_REUSED') {
+        setState(() {
+          _selectKey = const Uuid().v4();
+          _error = l10n.wcErrKeyReused;
+        });
+        return;
+      }
       // WORKER_NOT_ELIGIBLE, SAME_WORKER.
       _lost(e.code == 'SAME_WORKER' ? l10n.repSelectSame : l10n.repSelectGone);
     } on Object catch (e) {
@@ -625,8 +649,8 @@ class _State extends ConsumerState<ReplacementStatusScreen>
           selected: _picked == w.id,
           enabled: !_busy,
           onSelect: () => setState(() {
+            if (_picked != w.id) _selectKey = const Uuid().v4();
             _picked = w.id;
-            _selectKey = const Uuid().v4();
             _error = null;
           }),
           onProfile: () =>
