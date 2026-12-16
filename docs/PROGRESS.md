@@ -143,3 +143,36 @@ Not verified (at the time of this note; later live runs are in steps 3.1, 3.2, 7
 - Fixes and results: `docs/reports/WORKER_SEARCH_INTERVIEW_PRODUCTION_READINESS.md`. Status: ready for QA with known limitations.
 - `flutter test` 1683 passed, 13 live skipped; live journey passed against dev; analyzer has no errors or warnings.
 - Not verified: native devices, push delivery, worker response, two-customer conflict. Module 05 and 07 exit criteria are therefore not all closed.
+
+## 2026-12-14 · Worker discovery and interview requests
+
+- [x] Checked the deployed search, slot and booking contracts. Verified an interview request and readback using the approved dev customer and worker accounts.
+- [x] Tested the customer journey from service selection to interview detail, including error recovery. See the [review and evidence](reports/WORKER_SEARCH_INTERVIEW_REVIEW.md).
+- [ ] Confirm same-day notice with backend owners. Verify a confirmed collision, push delivery and a complete device journey.
+
+## 2026-12-15 · Round 2 attendance, bookings and refunds
+
+- [x] Verified the [dev schema](https://sevanest-backend.onrender.com/docs/openapi.json) for the five attendance statuses, monthly total, payment ID, checkout and refund amount. The dev app configuration has no populated policy fields.
+- [x] Aligned attendance dates with India time and separated duplicate-day errors from inactive bookings. Updated service and receipt access and removed unsupported refund promises.
+- [ ] Verify the running staging revision and exercise the live customer journeys with the test setup in OPEN_QUESTIONS 46.
+
+## 2026-12-15 · Paid booking to active service
+
+- [x] Add permission-based start and completion with explicit confirmation, idempotency and booking readback. Refresh at India date and shift boundaries.
+- [x] Link current services from Account and today's attendance. Check service status on entry and remove live controls for ended bookings.
+- [x] Display booking references in the inbox and foreground alerts. Keep distinct events with matching text.
+- [ ] Verify the live event history and background notification template with the backend team (OPEN_QUESTIONS 47).
+
+## 2026-12-15 · Customer app contract verification
+
+- [x] Display worker, customer and administrator attendance attribution. Preserve the five supported statuses and the server's recorded total.
+- [x] Separate duplicate dates, inactive bookings, pending requests and changed report payloads. Keep attendance reports isolated by booking in the dev fixtures.
+- [x] Identify the running booking in Home attendance. Distinguish requests returned to matching and bookings awaiting payment.
+- [x] Show receipt availability independently of booking actions. Keep the transaction as the source for the payment or refund status.
+
+## 2026-12-15 · Booking references and Home priority
+
+- [x] Verified the backend source at `afc528a`. Service start is manual. Home selects an active service first, then a confirmed booking, then the newest remaining open booking.
+- [x] Display the open booking count and keep attendance and upcoming interviews tied to their own bookings. Use the backend's first six ID characters for booking references across the app.
+- [x] Keep the full server-rendered decline or timeout reason in the inbox. Add the reference only when absent. Legacy messages still open the original booking by full ID.
+- [ ] Verify staging deployment, all six requested test states, device delivery and historical event correlation (OPEN_QUESTIONS 46 and 47).

@@ -39,6 +39,7 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
   var _session = 0;
   var _asked = false;
   final _acked = <String>{};
+  final _foregroundIds = <String>{};
   PushMessage? _banner;
   var _bannerSeq = 0;
   Timer? _bannerTimer;
@@ -132,7 +133,15 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
   }
 
   Future<void> _onForeground(PushMessage m) async {
-    if (ref.read(authProvider) != AuthStatus.authenticated || !mounted) return;
+    if (!mounted || ref.read(authProvider) != AuthStatus.authenticated) return;
+    final id = m.data['notificationId'];
+    final key = id is String && id.trim().isNotEmpty ? id.trim() : m.id;
+    if (key != null && key.isNotEmpty) {
+      if (!_foregroundIds.add(key)) return;
+      if (_foregroundIds.length > 128) {
+        _foregroundIds.remove(_foregroundIds.first);
+      }
+    }
     _refreshBookings();
     _ack(m, 'RECEIVED');
     ref
@@ -142,14 +151,36 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
     // Screens showing a ticket, booking or replacement read it again.
     ref.read(notificationTickProvider.notifier).bump();
     final muted = ref.read(mutedCategoriesProvider).value ?? const <String>{};
-    if (!bannerAllowed(muted, routeForPushData(m.data))) return;
+    final route = routeForPushData(m.data);
+    if (!bannerAllowed(muted, route)) return;
+    final reference = notificationBookingReference(
+      route,
+      title: m.title,
+      body: m.body,
+    );
+    final display = reference == null
+        ? m
+        : PushMessage(
+            id: m.id,
+            title: m.title,
+            body: [
+              AppLocalizations.of(context).homeBookingRef(reference),
+              if (m.body?.isNotEmpty == true) m.body!,
+            ].join(' · '),
+            data: m.data,
+          );
     // System heads-up first; DISPLAYED only once the OS took it. The in-app banner is the fallback.
     final session = _session;
-    if (await ref.read(pushDisplayProvider).show(m)) {
+    final shown = await ref.read(pushDisplayProvider).show(display);
+    if (!mounted ||
+        session != _session ||
+        ref.read(authProvider) != AuthStatus.authenticated) {
+      return;
+    }
+    if (shown) {
       _ack(m, 'DISPLAYED');
       return;
     }
-    if (!mounted || session != _session) return;
     _bannerTimer?.cancel();
     setState(() {
       _banner = m;
@@ -239,6 +270,8 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
             _pending = null;
           }
           _asked = false;
+          _acked.clear();
+          _foregroundIds.clear();
           ref.read(pushControllerProvider).forget();
           _hideBanner();
         }
@@ -321,14 +354,28 @@ class _Banner extends StatelessWidget {
                     children: [
                       Text(
                         message.title ?? l10n.notifFallbackTitle,
-                        maxLines: 1,
+                        maxLines: message.data['event'] == 'WORKER_DECLINED'
+                            ? 2
+                            : 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.titleMedium,
                       ),
+                      if (notificationBookingReference(
+                            routeForPushData(message.data),
+                            title: message.title,
+                            body: message.body,
+                          )
+                          case final reference?)
+                        Text(
+                          l10n.homeBookingRef(reference),
+                          style: text.labelMedium,
+                        ),
                       if (message.body != null)
                         Text(
                           message.body!,
-                          maxLines: 2,
+                          maxLines: message.data['event'] == 'WORKER_DECLINED'
+                              ? 4
+                              : 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium,
                         ),

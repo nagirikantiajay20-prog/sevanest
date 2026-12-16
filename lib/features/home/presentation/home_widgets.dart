@@ -352,12 +352,14 @@ class OnboardingCard extends StatelessWidget {
 class ActivityCard extends StatelessWidget {
   const ActivityCard({
     required this.booking,
+    this.activeBookingsTotal = 0,
     required this.interview,
     required this.now,
     super.key,
   });
 
   final ActiveBookingSummary? booking;
+  final int activeBookingsTotal;
   final UpcomingInterview? interview;
   final DateTime now;
 
@@ -376,11 +378,17 @@ class ActivityCard extends StatelessWidget {
                   style: AppText.title.copyWith(fontSize: 15),
                 ),
               ),
-              TextButton(
-                key: const Key('home_view_bookings_btn'),
-                style: TextButton.styleFrom(foregroundColor: AppColors.slate),
-                onPressed: () => context.go(Routes.bookings),
-                child: Text(l10n.homeViewAll),
+              Flexible(
+                child: TextButton(
+                  key: const Key('home_view_bookings_btn'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.slate),
+                  onPressed: () => context.go(Routes.bookings),
+                  child: Text(
+                    activeBookingsTotal > 1
+                        ? l10n.homeViewOpenBookings(activeBookingsTotal)
+                        : l10n.homeViewAll,
+                  ),
+                ),
               ),
             ],
           ),
@@ -412,7 +420,12 @@ class _BookingTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final stages = [
       (BookingStage.matched, l10n.homeStageMatched),
-      (BookingStage.trial, l10n.homeStageTrial),
+      if (booking.stage == BookingStage.confirmed)
+        (BookingStage.confirmed, l10n.bookingStatusConfirmed)
+      else if (booking.stage == BookingStage.pendingPayment)
+        (BookingStage.pendingPayment, l10n.bookingStatusPendingPayment)
+      else
+        (BookingStage.trial, l10n.homeStageTrial),
       (BookingStage.active, l10n.homeStageActive),
     ];
     return Material(
@@ -427,7 +440,11 @@ class _BookingTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -447,27 +464,32 @@ class _BookingTile extends StatelessWidget {
                           color: AppColors.success,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          l10n.homeStageInProgress,
-                          style: const TextStyle(
-                            color: AppColors.ink,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            switch (booking.stage) {
+                              BookingStage.requested =>
+                                l10n.bookingStatusNewRequest,
+                              BookingStage.pendingPayment =>
+                                l10n.bookingStatusPendingPayment,
+                              BookingStage.confirmed =>
+                                l10n.bookingStatusConfirmed,
+                              _ => l10n.homeStageInProgress,
+                            },
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      l10n.homeBookingRef(booking.reference),
-                      textAlign: TextAlign.end,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(
-                        color: AppColors.slate,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  Text(
+                    l10n.homeBookingRef(booking.reference),
+                    textAlign: TextAlign.end,
+                    style: text.bodySmall?.copyWith(
+                      color: AppColors.slate,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -548,19 +570,24 @@ class _BookingTile extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  for (var i = 0; i < stages.length; i++)
-                    Expanded(
-                      child: _StageNode(
-                        label: stages[i].$2,
-                        index: i,
-                        count: stages.length,
-                        current: booking.stage.index,
+              if (booking.stage == BookingStage.requested)
+                Text(l10n.bookingCopyNewRequest, style: text.bodyMedium)
+              else
+                Row(
+                  children: [
+                    for (var i = 0; i < stages.length; i++)
+                      Expanded(
+                        child: _StageNode(
+                          label: stages[i].$2,
+                          index: i,
+                          count: stages.length,
+                          current: stages.indexWhere(
+                            (s) => s.$1 == booking.stage,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: AppSpacing.md),
               FilledButton(
                 key: const Key('home_view_booking_btn'),
@@ -577,7 +604,11 @@ class _BookingTile extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                child: Text(l10n.homeViewBooking),
+                child: Text(
+                  booking.stage == BookingStage.active
+                      ? l10n.bookingViewService
+                      : l10n.homeViewBooking,
+                ),
               ),
             ],
           ),

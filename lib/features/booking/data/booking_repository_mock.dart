@@ -57,6 +57,7 @@ class BookingRepositoryMock implements BookingRepository {
       ],
       actions: {
         ...derivedBookingActions(status),
+        if (status == BookingStatus.active) BookingAction.complete,
         if (status == BookingStatus.completed) BookingAction.rebook,
       },
       createdAt: base,
@@ -186,7 +187,11 @@ class BookingRepositoryMock implements BookingRepository {
       budgetPeriod: o.budgetPeriod,
       note: o.note,
       timeline: [...o.timeline, BookingTimelineEntry(to, _now())],
-      actions: derivedBookingActions(to),
+      actions: {
+        ...derivedBookingActions(to),
+        if (to == BookingStatus.confirmed) BookingAction.start,
+        if (to == BookingStatus.active) BookingAction.complete,
+      },
       createdAt: o.createdAt,
     );
   }
@@ -318,6 +323,22 @@ class BookingRepositoryMock implements BookingRepository {
   /// A verified payment moves the booking on, as the backend does.
   void markPaid(String id) =>
       _move(id, {BookingStatus.pendingPayment}, BookingStatus.confirmed);
+
+  @override
+  Future<void> startService(String id, {required String idempotencyKey}) =>
+      mockCall(_state(), () {
+        if (_keys[idempotencyKey] == id) return;
+        _move(id, {BookingStatus.confirmed}, BookingStatus.active);
+        _keys[idempotencyKey] = id;
+      });
+
+  @override
+  Future<void> completeService(String id, {required String idempotencyKey}) =>
+      mockCall(_state(), () {
+        if (_keys[idempotencyKey] == id) return;
+        _move(id, {BookingStatus.active}, BookingStatus.completed);
+        _keys[idempotencyKey] = id;
+      });
 
   @override
   Future<Booking> get(String id, {CancelToken? cancel}) =>

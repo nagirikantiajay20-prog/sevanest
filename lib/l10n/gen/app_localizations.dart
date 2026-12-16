@@ -1501,6 +1501,12 @@ abstract class AppLocalizations {
   /// **'View all'**
   String get homeViewAll;
 
+  /// No description provided for @homeViewOpenBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'View all ({count})'**
+  String homeViewOpenBookings(int count);
+
   /// No description provided for @homeSupportShortcut.
   ///
   /// In en, this message translates to:
@@ -4081,6 +4087,84 @@ abstract class AppLocalizations {
   /// **'View active service'**
   String get bookingViewService;
 
+  /// No description provided for @serviceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start service'**
+  String get serviceStart;
+
+  /// No description provided for @serviceComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete service'**
+  String get serviceComplete;
+
+  /// No description provided for @serviceStartQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Has your worker arrived?'**
+  String get serviceStartQuestion;
+
+  /// No description provided for @serviceStartConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Start booking #{ref} only when your worker has arrived and is ready to begin.'**
+  String serviceStartConfirm(String ref);
+
+  /// No description provided for @serviceCompleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'End this booking?'**
+  String get serviceCompleteQuestion;
+
+  /// No description provided for @serviceCompleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This ends booking #{ref} and stops attendance for all future days. Only continue if the entire service is finished.'**
+  String serviceCompleteConfirm(String ref);
+
+  /// No description provided for @serviceTooEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'You can start this service on the agreed start date.'**
+  String get serviceTooEarly;
+
+  /// No description provided for @serviceUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm the change. Refresh the booking to check its status.'**
+  String get serviceUnconfirmed;
+
+  /// No description provided for @serviceChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking has changed. Check its latest status before continuing.'**
+  String get serviceChanged;
+
+  /// No description provided for @serviceInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking has no active service. Open the booking to see its current status.'**
+  String get serviceInactive;
+
+  /// No description provided for @serviceStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can start this service on the agreed date once your worker arrives.'**
+  String get serviceStartHint;
+
+  /// No description provided for @serviceStartsAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} at {time} IST'**
+  String serviceStartsAt(String date, String time);
+
+  /// No description provided for @serviceActiveList.
+  ///
+  /// In en, this message translates to:
+  /// **'Active services'**
+  String get serviceActiveList;
+
   /// No description provided for @bookingRate.
   ///
   /// In en, this message translates to:
@@ -4152,6 +4236,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No payment due'**
   String get bookingPaymentNone;
+
+  /// No description provided for @bookingReceiptAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt available'**
+  String get bookingReceiptAvailable;
 
   /// No description provided for @cancelSheetTitle.
   ///
@@ -4486,7 +4576,7 @@ abstract class AppLocalizations {
   /// No description provided for @interviewWorkerNotEligible.
   ///
   /// In en, this message translates to:
-  /// **'This worker can\'t take this request for the hours in your requirement. Your choices are saved: change the requirement hours or pick another worker.'**
+  /// **'This worker is unavailable for your request. Review your requirements or choose another worker.'**
   String get interviewWorkerNotEligible;
 
   /// No description provided for @interviewDuplicate.
@@ -4648,7 +4738,7 @@ abstract class AppLocalizations {
   /// No description provided for @payFailedDebitNote.
   ///
   /// In en, this message translates to:
-  /// **'If any amount was debited, it will be refunded automatically.'**
+  /// **'If you were charged, contact support before trying again.'**
   String get payFailedDebitNote;
 
   /// No description provided for @payRetry.
@@ -4969,6 +5059,12 @@ abstract class AppLocalizations {
   /// **'Need help with this payment?'**
   String get txnNeedHelp;
 
+  /// No description provided for @txnRefundAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund amount'**
+  String get txnRefundAmount;
+
   /// No description provided for @payPayWith.
   ///
   /// In en, this message translates to:
@@ -5218,8 +5314,8 @@ abstract class AppLocalizations {
   /// No description provided for @serviceMonthTitle.
   ///
   /// In en, this message translates to:
-  /// **'This month'**
-  String get serviceMonthTitle;
+  /// **'This month · {recorded} recorded'**
+  String serviceMonthTitle(int recorded);
 
   /// No description provided for @serviceBookingLink.
   ///
@@ -5274,6 +5370,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Updated'**
   String get attendanceUnknown;
+
+  /// No description provided for @attendanceByWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by the worker'**
+  String get attendanceByWorker;
+
+  /// No description provided for @attendanceByCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by you'**
+  String get attendanceByCustomer;
+
+  /// No description provided for @attendanceByAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded by an administrator'**
+  String get attendanceByAdmin;
 
   /// No description provided for @historyTitle.
   ///
@@ -7567,6 +7681,18 @@ abstract class AppLocalizations {
   /// **'That day already has an entry.'**
   String get exceptionExists;
 
+  /// No description provided for @exceptionInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'You can only report a missing day while the service is active.'**
+  String get exceptionInactive;
+
+  /// No description provided for @exceptionKeyReused.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous request was for a different report. Check the date and note, then send again.'**
+  String get exceptionKeyReused;
+
   /// No description provided for @exceptionSent.
   ///
   /// In en, this message translates to:
@@ -8398,7 +8524,7 @@ abstract class AppLocalizations {
   /// No description provided for @interviewSentBody.
   ///
   /// In en, this message translates to:
-  /// **'We have asked {name} for your {kind} on {when}. You will get a notification when they reply.'**
+  /// **'Your {kind} request for {when} was sent to {name}. The time is pending their reply.'**
   String interviewSentBody(String name, String kind, String when);
 
   /// No description provided for @interviewViewRequest.

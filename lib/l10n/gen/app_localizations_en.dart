@@ -801,6 +801,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeViewAll => 'View all';
 
   @override
+  String homeViewOpenBookings(int count) {
+    return 'View all ($count)';
+  }
+
+  @override
   String get homeSupportShortcut => 'Need help with something?';
 
   @override
@@ -2278,6 +2283,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookingViewService => 'View active service';
 
   @override
+  String get serviceStart => 'Start service';
+
+  @override
+  String get serviceComplete => 'Complete service';
+
+  @override
+  String get serviceStartQuestion => 'Has your worker arrived?';
+
+  @override
+  String serviceStartConfirm(String ref) {
+    return 'Start booking #$ref only when your worker has arrived and is ready to begin.';
+  }
+
+  @override
+  String get serviceCompleteQuestion => 'End this booking?';
+
+  @override
+  String serviceCompleteConfirm(String ref) {
+    return 'This ends booking #$ref and stops attendance for all future days. Only continue if the entire service is finished.';
+  }
+
+  @override
+  String get serviceTooEarly =>
+      'You can start this service on the agreed start date.';
+
+  @override
+  String get serviceUnconfirmed =>
+      'We couldn\'t confirm the change. Refresh the booking to check its status.';
+
+  @override
+  String get serviceChanged =>
+      'This booking has changed. Check its latest status before continuing.';
+
+  @override
+  String get serviceInactive =>
+      'This booking has no active service. Open the booking to see its current status.';
+
+  @override
+  String get serviceStartHint =>
+      'You can start this service on the agreed date once your worker arrives.';
+
+  @override
+  String serviceStartsAt(String date, String time) {
+    return '$date at $time IST';
+  }
+
+  @override
+  String get serviceActiveList => 'Active services';
+
+  @override
   String get bookingRate => 'Rate worker';
 
   @override
@@ -2312,6 +2367,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingPaymentNone => 'No payment due';
+
+  @override
+  String get bookingReceiptAvailable => 'Receipt available';
 
   @override
   String get cancelSheetTitle => 'Cancel this booking?';
@@ -2498,7 +2556,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get interviewWorkerNotEligible =>
-      'This worker can\'t take this request for the hours in your requirement. Your choices are saved: change the requirement hours or pick another worker.';
+      'This worker is unavailable for your request. Review your requirements or choose another worker.';
 
   @override
   String get interviewDuplicate =>
@@ -2588,7 +2646,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payFailedDebitNote =>
-      'If any amount was debited, it will be refunded automatically.';
+      'If you were charged, contact support before trying again.';
 
   @override
   String get payRetry => 'Try again';
@@ -2758,6 +2816,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txnNeedHelp => 'Need help with this payment?';
 
   @override
+  String get txnRefundAmount => 'Refund amount';
+
+  @override
   String get payPayWith => 'Pay with';
 
   @override
@@ -2888,7 +2949,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceTodayUnavailable => 'Couldn\'t load today\'s status';
 
   @override
-  String get serviceMonthTitle => 'This month';
+  String serviceMonthTitle(int recorded) {
+    return 'This month · $recorded recorded';
+  }
 
   @override
   String get serviceBookingLink => 'Booking details';
@@ -2917,6 +2980,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attendanceUnknown => 'Updated';
+
+  @override
+  String get attendanceByWorker => 'Recorded by the worker';
+
+  @override
+  String get attendanceByCustomer => 'Recorded by you';
+
+  @override
+  String get attendanceByAdmin => 'Recorded by an administrator';
 
   @override
   String get historyTitle => 'Service history';
@@ -4177,6 +4249,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exceptionExists => 'That day already has an entry.';
 
   @override
+  String get exceptionInactive =>
+      'You can only report a missing day while the service is active.';
+
+  @override
+  String get exceptionKeyReused =>
+      'The previous request was for a different report. Check the date and note, then send again.';
+
+  @override
   String get exceptionSent => 'Thanks, we\'ve recorded it.';
 
   @override
@@ -4689,7 +4769,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String interviewSentBody(String name, String kind, String when) {
-    return 'We have asked $name for your $kind on $when. You will get a notification when they reply.';
+    return 'Your $kind request for $when was sent to $name. The time is pending their reply.';
   }
 
   @override

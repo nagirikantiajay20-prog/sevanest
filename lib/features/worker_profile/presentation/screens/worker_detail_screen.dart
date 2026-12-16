@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
+import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/core/widgets/sn_states.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show AuthCta;
@@ -11,8 +12,12 @@ import 'package:sevanest_customer/features/booking/presentation/providers/bookin
 import 'package:sevanest_customer/features/favourites/presentation/widgets/favourite_button.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/open_request.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/providers/interview_providers.dart';
-import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_requirement_fields.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/draft_validation.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
+import 'package:sevanest_customer/features/service_discovery/presentation/discover_navigation.dart';
+import 'package:sevanest_customer/features/service_discovery/presentation/providers/catalog_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/providers/requirement_draft_provider.dart';
+import 'package:sevanest_customer/features/service_discovery/presentation/providers/schedule_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/support/presentation/widgets/safety_actions.dart';
 import 'package:sevanest_customer/features/worker_profile/presentation/providers/worker_profile_providers.dart';
@@ -38,8 +43,15 @@ Future<void> requestInterviewFor(
   final form =
       '${Routes.interviewNew}?workerId=${Uri.encodeComponent(workerId)}';
   if (_lookingUp || _opening) return;
-  if (!fromShortlist &&
-      hasBookableRequirement(ref.read(requirementDraftProvider))) {
+  // A service, engagement and address alone can still lack valid timing.
+  DraftGap? missingStep() => firstIncompleteStep(
+    ref.read(requirementDraftProvider),
+    today: ref.read(nowProvider)(),
+    config: ref.read(scheduleConfigProvider).value ?? ScheduleConfig.fallback,
+    requiresBudget: ref.read(selectedCategoryProvider)?.requiresBudget ?? true,
+  );
+
+  if (!fromShortlist && missingStep() == null) {
     // Two taps in one frame would open two forms.
     _opening = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
@@ -72,6 +84,15 @@ Future<void> requestInterviewFor(
       Routes.path(Routes.interviewDetail, {'id': interviewId}),
     );
     return;
+  }
+  // Existing matches and shortlist requests keep the inline detail flow.
+  final draft = ref.read(requirementDraftProvider);
+  if (!fromShortlist && open == null && !draft.isEmpty) {
+    final gap = missingStep();
+    if (gap != null) {
+      await sendToGap(context, gap);
+      return;
+    }
   }
   await context.push<Object?>(
     '$form&from=shortlist'

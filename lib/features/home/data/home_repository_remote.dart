@@ -38,11 +38,14 @@ class HomeRepositoryRemote implements HomeRepository {
     final j = res.data is Map<String, dynamic>
         ? res.data as Map<String, dynamic>
         : const <String, dynamic>{};
+    // The server selects ACTIVE, then CONFIRMED, then the newest unfinished
+    // booking. Today's attendance and the interview can refer to other IDs.
     final booking = Booking.fromJson(j['activeBooking']);
     final interview = Interview.fromJson(j['upcomingInterview']);
     final unread = j['unreadNotifications'];
     final data = HomeData(
       activeBooking: booking == null ? null : _summary(booking),
+      activeBookingsTotal: openBookingCount(j['activeBookingsTotal']),
       upcomingInterview: interview == null || interview.date == null
           ? null
           : _upcoming(
@@ -81,9 +84,14 @@ class HomeRepositoryRemote implements HomeRepository {
       service: service,
       engagement: b.engagement == null ? '' : _engagement(b.engagement!),
       startLabel: b.startDate == null ? '' : _from(b.startDate!),
+      confirmedStart: b.status == BookingStatus.confirmed ? b.startDate : null,
+      availableFrom: b.availableFrom,
       stage: switch (b.status) {
+        BookingStatus.newRequest => BookingStage.requested,
+        BookingStatus.pendingPayment => BookingStage.pendingPayment,
         BookingStatus.interviewTrialScheduled ||
         BookingStatus.interviewTrialCompleted => BookingStage.trial,
+        BookingStatus.confirmed => BookingStage.confirmed,
         BookingStatus.active ||
         BookingStatus.replacementRequested => BookingStage.active,
         _ => BookingStage.matched,

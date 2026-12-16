@@ -201,7 +201,7 @@ class DescriptionBox extends StatelessWidget {
 }
 
 /// "Related to" teal chip with a remove (x) button.
-class RelatedChip extends ConsumerWidget {
+class RelatedChip extends StatelessWidget {
   const RelatedChip({
     required this.bookingId,
     required this.onRemove,
@@ -211,14 +211,8 @@ class RelatedChip extends ConsumerWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final b = ref.watch(bookingProvider(bookingId)).value;
-    final short =
-        (bookingId.length > 6
-                ? bookingId.substring(bookingId.length - 6)
-                : bookingId)
-            .toUpperCase();
     return Container(
       key: const Key('ticket_related_chip'),
       constraints: const BoxConstraints(minHeight: 44),
@@ -236,7 +230,7 @@ class RelatedChip extends ConsumerWidget {
         children: [
           Flexible(
             child: Text(
-              l10n.tkdBooking(b?.reference ?? short),
+              l10n.tkdBooking(Booking.shortReference(bookingId)),
               overflow: TextOverflow.ellipsis,
               style: AppText.body.copyWith(
                 fontSize: 14,

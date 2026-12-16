@@ -507,9 +507,7 @@ void main() {
       await tapKey(t, 'payment_pay_btn');
       expect(find.text('Your bank declined the payment'), findsOneWidget);
       expect(
-        find.text(
-          'If any amount was debited, it will be refunded automatically.',
-        ),
+        find.text('If you were charged, contact support before trying again.'),
         findsOneWidget,
       );
       expect(find.text('BAD_REQUEST_ERROR'), findsNothing); // for support only
@@ -925,12 +923,36 @@ void main() {
       expect(k('txn_row_pay_1800'), findsOneWidget);
     });
 
-    testWidgets('a refunded receipt says where the money goes', (t) async {
-      await open(t, route: '/transactions/pay_1800');
-      expect(k('txn_refund_note'), findsOneWidget);
+    testWidgets(
+      'a completed refund shows its amount without a pending promise',
+      (t) async {
+        await open(t, route: '/transactions/pay_1800');
+        expect(k('txn_refund_note'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: k('txn_refund_note'),
+            matching: find.text('₹499'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('on its way'), findsNothing);
+      },
+    );
+
+    testWidgets('a failed refund never promises an incoming refund', (t) async {
+      repo.forcedGet = const Payment(
+        id: 'pay_1900',
+        bookingId: 'bk_1900',
+        status: PaymentStatus.refundFailed,
+        amountMinor: 49900,
+      );
+      await open(t, route: '/transactions/pay_1900');
+      expect(find.text('Refund failed'), findsWidgets);
+      expect(find.text('Refund amount'), findsNothing);
+      expect(find.textContaining('Please contact support.'), findsWidgets);
     });
 
-    // R2-PAY-021: the contract has no refund amount or timeline, and each state is its own.
+    // R2-PAY-021: without a supplied refund amount or timeline, and each state is its own.
     for (final c in {
       PaymentStatus.refundPending: 'Refund pending',
       PaymentStatus.refunded: 'Refunded',
@@ -939,6 +961,7 @@ void main() {
       testWidgets('${c.key.name} receipt promises no amount or timeline', (
         t,
       ) async {
+        repo.receiptFails = const NetworkFailure();
         repo.forcedGet = Payment(
           id: 'pay_1800',
           bookingId: 'bk_1800',
@@ -983,6 +1006,29 @@ void main() {
         isTrue,
       );
     });
+
+    testWidgets(
+      'pending refund uses the payment amount field for refunds if the receipt is unavailable',
+      (t) async {
+        repo.receiptFails = const NetworkFailure();
+        repo.forcedGet = const Payment(
+          id: 'pay_1900',
+          bookingId: 'bk_1900',
+          status: PaymentStatus.refundPending,
+          amountMinor: 49950,
+          refundAmountMinor: 49950,
+        );
+        await open(t, route: '/transactions/pay_1900');
+        expect(find.text('Refund pending'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: k('txn_refund_note'),
+            matching: find.text('₹499.50'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('receipt shows the masked method and the gateway reference', (
       t,

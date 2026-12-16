@@ -64,15 +64,19 @@ class LocalPushDisplay implements PushDisplay {
         id: ++_seq,
         title: m.title,
         body: m.body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'sevanest_high_importance',
             'SevaNest alerts',
             importance: Importance.max,
             priority: Priority.high,
             icon: 'ic_stat_notification',
+            styleInformation:
+                m.data['event'] == 'WORKER_DECLINED' && m.body != null
+                ? BigTextStyleInformation(m.body!)
+                : null,
           ),
-          iOS: DarwinNotificationDetails(
+          iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,
           ),

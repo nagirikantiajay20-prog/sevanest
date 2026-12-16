@@ -15,6 +15,8 @@ import 'package:sevanest_customer/features/authentication/presentation/widgets/a
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/presentation/booking_labels.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/booking/presentation/widgets/service_action_button.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_detail_parts.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/replacement/presentation/replacement_links.dart';
@@ -27,6 +29,7 @@ import 'package:sevanest_customer/features/worker_profile/presentation/providers
 import 'package:sevanest_customer/features/worker_search/presentation/providers/worker_search_providers.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_page.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/glass_parts.dart';
+import 'package:sevanest_customer/features/worker_search/presentation/widgets/paged_footer.dart';
 import 'package:sevanest_customer/features/worker_search/presentation/widgets/worker_card.dart'
     show experienceLabel, ratingText;
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
@@ -48,6 +51,16 @@ class _State extends ConsumerState<ActiveServiceScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Booking detail can still be mounted below this route. Revalidate its
+    // cached status on entry, sharing any request already in progress.
+    final id = widget.bookingId;
+    if (id != null && !ref.read(bookingProvider(id)).isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.bookingId == id) {
+          ref.invalidate(bookingProvider(id));
+        }
+      });
+    }
   }
 
   @override
@@ -80,12 +93,14 @@ class _State extends ConsumerState<ActiveServiceScreen>
     final id = widget.bookingId;
     // A notification arrived (attendance, replacement...): read the service again.
     ref.listen(notificationTickProvider, (_, _) => _reload());
+    final booking = id == null ? null : ref.watch(bookingProvider(id)).value;
+    final inactive = booking != null && !booking.canViewService;
     return FindGlassPage(
-      title: l10n.serviceTitle,
+      title: inactive ? l10n.bookingDetailTitle : l10n.serviceTitle,
       backLabel: l10n.back,
       onBack: () => context.canPop() ? context.pop() : context.go(Routes.home),
       // Report / block the worker of this service (module 12), named by the booking.
-      trailing: id == null
+      trailing: id == null || inactive
           ? null
           : DiscoverGlass(
               radius: 22,
@@ -95,11 +110,6 @@ class _State extends ConsumerState<ActiveServiceScreen>
     );
   }
 }
-
-/// A service is "active" while the worker is working: ACTIVE, or a replacement was asked for.
-bool _isActive(Booking b) =>
-    b.status == BookingStatus.active ||
-    b.status == BookingStatus.replacementRequested;
 
 /// "8 AM – 12 PM" from the backend's `HH:mm` pair; null if it is not in that form.
 String? _window(AttendanceSummary? s) {
@@ -129,7 +139,18 @@ class _Picker extends ConsumerWidget {
       value: ref.watch(bookingListProvider),
       onRetry: () => ref.invalidate(bookingListProvider),
       data: (list) {
-        final active = list.items.where(_isActive).toList();
+        final active = list.items.where((b) => b.canViewService).toList();
+        final more = ref.read(bookingListProvider.notifier).loadMore;
+        if (active.isEmpty && list.hasMore) {
+          if (list.canLoadMore && list.loadMoreError == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) more();
+            });
+          }
+          return Center(
+            child: PagedFooter(page: list, onRetry: more),
+          );
+        }
         if (active.isEmpty) {
           return GlassEmpty(
             icon: Icons.home_work_outlined,
@@ -142,7 +163,18 @@ class _Picker extends ConsumerWidget {
             onAction: () => context.go(Routes.home),
           );
         }
-        if (active.length == 1) return _Service(bookingId: active.single.id);
+        if (active.length == 1 && !list.hasMore) {
+          // Pin the selected ID so completion cannot switch to a different service.
+          final target = Uri.encodeComponent(active.single.id);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+              context.pushReplacement(
+                '${Routes.serviceCurrent}?bookingId=$target',
+              );
+            }
+          });
+          return const Center(child: CircularProgressIndicator());
+        }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
           children: [
@@ -173,7 +205,11 @@ class _Picker extends ConsumerWidget {
                           ),
                         ),
                         subtitle: Text(
-                          b.areaName ?? bookingStatusLabel(l10n, b.status),
+                          [
+                            l10n.homeBookingRef(b.reference),
+                            ?b.identity?.displayName,
+                            ?b.areaName,
+                          ].join(' · '),
                           style: AppText.body.copyWith(color: dsText),
                         ),
                         trailing: const Icon(
@@ -188,6 +224,9 @@ class _Picker extends ConsumerWidget {
                   ),
                 ),
               ),
+            if (list.hasMore && list.canLoadMore && list.loadMoreError == null)
+              TextButton(onPressed: more, child: Text(l10n.attendanceLoadMore)),
+            PagedFooter(page: list, onRetry: more),
           ],
         );
       },
@@ -203,20 +242,43 @@ class _Service extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => AsyncValueView<Booking>(
     value: ref.watch(bookingProvider(bookingId)),
     onRetry: () => ref.invalidate(bookingProvider(bookingId)),
-    data: (b) => RefreshIndicator(
-      onRefresh: () async {
-        ref
-          ..invalidate(bookingProvider(bookingId))
-          ..invalidate(attendanceProvider(bookingId))
-          ..invalidate(attendanceSummaryProvider(bookingId));
-        try {
-          await ref.read(bookingProvider(bookingId).future);
-        } on Object {
-          // shown by the view
-        }
-      },
-      child: _Body(booking: b),
-    ),
+    data: (b) {
+      if (!b.canViewService) {
+        final l = AppLocalizations.of(context);
+        final completed = b.status == BookingStatus.completed;
+        final rate = completed && b.actions.contains(BookingAction.rate);
+        return GlassEmpty(
+          icon: completed ? Icons.task_alt : Icons.info_outline,
+          iconColor: AppColors.teal,
+          discColors: const [AppColors.pillActive, AppColors.surface],
+          title: bookingStatusLabel(l, b.status),
+          body: completed ? l.bookingCopyCompleted : l.serviceInactive,
+          actionKey: Key(
+            rate ? 'service_rate_btn' : 'service_view_booking_btn',
+          ),
+          actionLabel: rate ? l.bookingRate : l.serviceViewBooking,
+          onAction: () => context.pushReplacement(
+            Routes.path(rate ? Routes.rating : Routes.bookingDetail, {
+              'id': b.id,
+            }),
+          ),
+        );
+      }
+      return RefreshIndicator(
+        onRefresh: () async {
+          ref
+            ..invalidate(bookingProvider(bookingId))
+            ..invalidate(attendanceProvider(bookingId))
+            ..invalidate(attendanceSummaryProvider(bookingId));
+          try {
+            await ref.read(bookingProvider(bookingId).future);
+          } on Object {
+            // shown by the view
+          }
+        },
+        child: _Body(booking: b),
+      );
+    },
   );
 }
 
@@ -290,10 +352,11 @@ class _Body extends ConsumerWidget {
           today: now,
         ),
       );
-      if (done ?? false) {
+      if (done == true && context.mounted) {
         ref
           ..invalidate(attendanceProvider(b.id))
-          ..invalidate(attendanceSummaryProvider(b.id));
+          ..invalidate(attendanceSummaryProvider(b.id))
+          ..invalidate(homeProvider);
         messenger.showSnackBar(SnackBar(content: Text(l10n.exceptionSent)));
       }
     }
@@ -417,11 +480,17 @@ class _Body extends ConsumerWidget {
                     ),
                   ),
                 ReplacementLinks(booking: b),
-                if (b.status == BookingStatus.active)
+                if (b.canReportException &&
+                    !(b.startDate?.isAfter(now) ?? false))
                   outline(
                     'service_report_missing_btn',
                     l10n.serviceReportMissing,
                     reportMissing,
+                  ),
+                if (b.canComplete)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: ServiceActionButton(booking: b),
                   ),
                 const SizedBox(height: 4),
                 QuietAction(
@@ -464,7 +533,7 @@ class _MonthCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              l10n.serviceMonthTitle,
+              l10n.serviceMonthTitle(summary.recorded),
               style: AppText.body.copyWith(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,

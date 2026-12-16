@@ -100,6 +100,7 @@ class _Att implements AttendanceRepository {
       id: date,
       date: date,
       status: AttendanceStatus.exception,
+      recordedBy: AttendanceRecorder.customer,
       note: note,
     );
     entries = [e, ...entries];
@@ -286,6 +287,39 @@ void main() {
       GoRouter.of(t.element(find.byType(Scaffold).first)).pop();
 
   group('active service (10.1)', () {
+    testWidgets('Attendance shows only the recorder returned for each day', (
+      t,
+    ) async {
+      att.entries = [
+        for (final (index, role) in [
+          'WORKER',
+          'CUSTOMER',
+          'ADMIN',
+          'OTHER',
+        ].indexed)
+          AttendanceEntry.fromJson({
+            'date': '2026-10-0${9 - index}',
+            'status': 'PRESENT',
+            'recordedBy': role,
+          })!,
+      ];
+      await open(t, '/services/current?bookingId=a1');
+      for (final (index, label) in [
+        'Recorded by the worker',
+        'Recorded by you',
+        'Recorded by an administrator',
+      ].indexed) {
+        expect(
+          find.descendant(
+            of: k('attendance_row_2026-10-0${9 - index}'),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(k('attendance_recorder_2026-10-06'), findsNothing);
+    });
+
     testWidgets(
       'LATE and LEAVE rows, check times, window and the worker name',
       (t) async {
@@ -322,6 +356,7 @@ void main() {
         await open(t, '/services/current?bookingId=a1');
         expect(find.text('Ramesh K.'), findsOneWidget);
         expect(find.text('8 AM – 12 PM'), findsOneWidget);
+        expect(find.text('This month · 7 recorded'), findsOneWidget);
         Finder inRow(String d, String s) =>
             find.descendant(of: k('attendance_row_$d'), matching: find.text(s));
         expect(inRow('2026-10-09', 'Late'), findsOneWidget);
@@ -392,6 +427,73 @@ void main() {
       await t.tap(k('exception_submit_btn'));
       await settle(t);
       expect(att.raised.single.$3, 'Did not come');
+      expect(find.text('Recorded by you'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Identical attendance retries keep the key, edited notes get a new key',
+      (t) async {
+        att.raiseFails = const ConflictFailure(null, 'IDEMPOTENCY_IN_PROGRESS');
+        await fillDay(t, 'No show');
+        await tapKey(t, 'exception_submit_btn');
+        expect(find.textContaining('still being processed'), findsOneWidget);
+        expect(find.text('That day already has an entry.'), findsNothing);
+        await t.enterText(k('exception_note_field'), '  No show  ');
+        await t.pump();
+        await tapKey(t, 'exception_submit_btn');
+        expect(att.keys, hasLength(2));
+        expect(att.keys.first, att.keys.last);
+        await t.enterText(k('exception_note_field'), 'Worker arrived late');
+        await t.pump();
+        att.raiseFails = null;
+        await tapKey(t, 'exception_submit_btn');
+        expect(att.keys.last, isNot(att.keys.first));
+        expect(att.raised.single.$3, 'Worker arrived late');
+      },
+    );
+
+    testWidgets('Changing the day gives the report a new request key', (
+      t,
+    ) async {
+      att.raiseFails = const NetworkFailure(null, true);
+      await fillDay(t, 'Missed visit');
+      await tapKey(t, 'exception_submit_btn');
+      await tapKey(t, 'exception_date_btn');
+      await t.tap(find.text('8').last);
+      await settle(t);
+      await t.tap(find.text('OK'));
+      await settle(t);
+      att.raiseFails = null;
+      await tapKey(t, 'exception_submit_btn');
+      expect(att.keys.toSet(), hasLength(2));
+      expect(att.raised.single.$2, '2026-10-08');
+    });
+
+    testWidgets('A rejected key is replaced only on explicit resubmission', (
+      t,
+    ) async {
+      att.raiseFails = const ValidationFailure(
+        null,
+        {},
+        'IDEMPOTENCY_KEY_REUSED',
+      );
+      await fillDay(t, 'No show');
+      await tapKey(t, 'exception_submit_btn');
+      expect(find.textContaining('Check the date and note'), findsOneWidget);
+      expect(att.keys, hasLength(1));
+      expect(find.text('No show'), findsOneWidget);
+      att.raiseFails = null;
+      await tapKey(t, 'exception_submit_btn');
+      expect(att.keys.toSet(), hasLength(2));
+      expect(att.raised, hasLength(1));
+    });
+
+    testWidgets('An unknown conflict never reports a duplicate day', (t) async {
+      att.raiseFails = const ConflictFailure();
+      await fillDay(t, 'No show');
+      await tapKey(t, 'exception_submit_btn');
+      expect(k('exception_error'), findsOneWidget);
+      expect(find.text('That day already has an entry.'), findsNothing);
     });
 
     testWidgets('report a missing day: the note field stops at 500', (t) async {
@@ -420,7 +522,10 @@ void main() {
     testWidgets('a 409 on the day shows the reason and keeps the form', (
       t,
     ) async {
-      att.raiseFails = const ConflictFailure('exists');
+      att.raiseFails = const ConflictFailure(
+        'exists',
+        'ATTENDANCE_ALREADY_RECORDED',
+      );
       await open(t, '/services/current?bookingId=a1');
       await tapKey(t, 'service_report_missing_btn');
       await t.tap(k('exception_date_btn'));
@@ -495,12 +600,38 @@ void main() {
     });
 
     testWidgets('a 409 re-reads attendance so the entry shows', (t) async {
-      att.raiseFails = const ConflictFailure('exists');
+      att.raiseFails = const ConflictFailure(
+        'exists',
+        'ATTENDANCE_ALREADY_RECORDED',
+      );
       await fillDay(t, 'Did not come');
       final before = att.pageCalls;
       await t.tap(k('exception_submit_btn'));
       await settle(t);
       expect(att.pageCalls, greaterThan(before));
+    });
+
+    testWidgets('a booking that became inactive is not a duplicate day', (
+      t,
+    ) async {
+      att.raiseFails = const ConflictFailure(null, 'BOOKING_NOT_ACTIVE');
+      await fillDay(t, 'No show');
+      books.items = [_booking('a1', BookingStatus.cancelled)];
+      await t.tap(k('exception_submit_btn'));
+      await settle(t);
+      expect(
+        find.text(
+          'You can only report a missing day while the service is active.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('That day already has an entry.'), findsNothing);
+      expect(find.text('No show'), findsOneWidget);
+      expect(t.widget<SnButton>(k('exception_submit_btn')).onPressed, isNull);
+      pop(t);
+      await settle(t);
+      expect(k('service_today_card'), findsNothing);
+      expect(k('service_view_booking_btn'), findsOneWidget);
     });
 
     testWidgets(

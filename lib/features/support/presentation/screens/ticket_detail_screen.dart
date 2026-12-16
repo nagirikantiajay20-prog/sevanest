@@ -9,7 +9,7 @@ import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/time_format.dart';
 import 'package:sevanest_customer/core/services/clock.dart';
-import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 import 'package:sevanest_customer/features/support/domain/support.dart';
@@ -297,9 +297,6 @@ class _State extends ConsumerState<TicketDetailScreen>
       );
     }
     final bookingId = t.bookingId;
-    final booking = bookingId == null
-        ? null
-        : ref.watch(bookingProvider(bookingId)).value;
     final created = t.createdAt;
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -353,15 +350,7 @@ class _State extends ConsumerState<TicketDetailScreen>
                           Routes.path(Routes.bookingDetail, {'id': bookingId}),
                         ),
                         child: Text(
-                          l10n.tkdBooking(
-                            booking?.reference ??
-                                (bookingId.length > 6
-                                        ? bookingId.substring(
-                                            bookingId.length - 6,
-                                          )
-                                        : bookingId)
-                                    .toUpperCase(),
-                          ),
+                          l10n.tkdBooking(Booking.shortReference(bookingId)),
                           style: infoValue(AppColors.teal),
                         ),
                       ),

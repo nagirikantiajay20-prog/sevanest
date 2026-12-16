@@ -1,11 +1,15 @@
 // Module 10: attendance and rating repositories against the shapes of the 2026-10-13 OpenAPI.
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sevanest_customer/core/config/app_config.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
+import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/features/active_service/data/attendance_repository_mock.dart';
 import 'package:sevanest_customer/features/active_service/data/attendance_repository_remote.dart';
 import 'package:sevanest_customer/features/active_service/domain/attendance.dart';
+import 'package:sevanest_customer/features/active_service/presentation/providers/service_providers.dart';
 import 'package:sevanest_customer/features/ratings/data/rating_repository_mock.dart';
 import 'package:sevanest_customer/features/ratings/data/rating_repository_remote.dart';
 import 'package:sevanest_customer/features/ratings/domain/rating.dart';
@@ -60,6 +64,7 @@ void main() {
         expect(p.items[1].note, 'Sick');
         expect(p.items[0].note, isNull);
         expect(p.items[0].date, '2026-10-13');
+        expect(p.items[0].recordedBy, AttendanceRecorder.worker);
         expect(p.nextCursor, '2');
       },
     );
@@ -106,6 +111,46 @@ void main() {
       expect(seen.single.path, '/attendance/bookings/b1/summary');
       expect(seen.single.queryParameters, {'month': '2026-10'});
       expect((s.present, s.absent, s.exception), (9, 1, 2));
+      expect(s.recorded, 12);
+    });
+
+    test('uses recorded, falling back to only the five valid counts', () {
+      final body = {
+        'present': 1,
+        'absent': 2,
+        'late': 3,
+        'leave': 4,
+        'exception': 5,
+        'halfDay': 8,
+        'half_day': 9,
+      };
+      expect(AttendanceSummary.fromJson(body)!.recorded, 15);
+      expect(AttendanceSummary.fromJson({...body, 'recorded': 0})!.recorded, 0);
+      expect(attendanceStatusFrom('HALF_DAY'), AttendanceStatus.unknown);
+    });
+
+    test('summary and today roll over at midnight in India', () async {
+      for (final minute in [29, 30]) {
+        DateTime now() => DateTime.utc(2026, 10, 31, 18, minute);
+        final container = ProviderContainer(
+          overrides: [
+            appConfigProvider.overrideWithValue(AppConfig.mock),
+            nowProvider.overrideWithValue(now),
+          ],
+        );
+        addTearDown(container.dispose);
+        final repo = container.read(attendanceRepositoryProvider);
+        final summary = await container.read(
+          attendanceSummaryProvider('bk_2048').future,
+        );
+        final page = await repo.page('bk_2048');
+        expect(
+          page.items.first.date,
+          minute == 29 ? '2026-10-31' : '2026-11-01',
+        );
+        expect(summary.month, minute == 29 ? '2026-10' : '2026-11');
+        expect(summary.recorded, minute == 29 ? 3 : 1);
+      }
     });
 
     test('404 and 403 map to failures', () async {
@@ -122,6 +167,49 @@ void main() {
   });
 
   group('attendance mock', () {
+    test(
+      'Reports stay on the right booking and retries do not count twice',
+      () async {
+        final repo = AttendanceRepositoryMock(
+          () => const MockApiState(returningUser: true),
+          now: () => DateTime.utc(2026, 10, 9, 4),
+        );
+        Future<AttendanceEntry> send(String key, String note) =>
+            repo.raiseException(
+              'another',
+              date: '2026-10-09',
+              note: note,
+              idempotencyKey: key,
+            );
+        final first = await send('key1', 'Late');
+        expect(first.recordedBy, AttendanceRecorder.customer);
+        expect((await send('key1', 'Late')).id, first.id);
+        expect((await repo.page('another')).items.single.id, first.id);
+        expect((await repo.summary('another', '2026-10')).recorded, 1);
+        expect((await repo.summary('bk_2048', '2026-10')).exception, 0);
+        await expectLater(
+          send('key1', 'Different'),
+          throwsA(
+            isA<ValidationFailure>().having(
+              (e) => e.code,
+              'code',
+              'IDEMPOTENCY_KEY_REUSED',
+            ),
+          ),
+        );
+        await expectLater(
+          send('key2', 'Late'),
+          throwsA(
+            isA<ConflictFailure>().having(
+              (e) => e.code,
+              'code',
+              'ATTENDANCE_ALREADY_RECORDED',
+            ),
+          ),
+        );
+      },
+    );
+
     test('seeds the active booking only, and honours the empty mode', () async {
       final now = DateTime(2026, 10, 9, 10);
       final repo = AttendanceRepositoryMock(

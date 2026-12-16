@@ -102,6 +102,14 @@ class _Spy implements BookingRepository {
   }
 
   @override
+  Future<void> startService(String id, {required String idempotencyKey}) =>
+      inner.startService(id, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<void> completeService(String id, {required String idempotencyKey}) =>
+      inner.completeService(id, idempotencyKey: idempotencyKey);
+
+  @override
   Future<FindAnotherResult> findAnotherWorker(
     String id, {
     required WorkerChangeInput input,
@@ -269,6 +277,51 @@ void main() {
         expect(find.byKey(const Key('booking_support_btn')), findsOneWidget);
       });
     }
+
+    testWidgets('service and receipt links are independent of mutations', (
+      t,
+    ) async {
+      final spy = _Spy()
+        ..forced = Booking.fromJson({
+          'id': 'bk_x',
+          'status': 'ACTIVE',
+          'paymentId': 'pay_1900',
+          'allowedActions': <String>[],
+        });
+      final env = await open(t, route: '/bookings/bk_x', spy: spy);
+      expect(find.byKey(const Key('booking_view_service_btn')), findsOneWidget);
+      expect(find.byKey(const Key('booking_replace_btn')), findsNothing);
+      await tapKey(t, 'booking_receipt_btn');
+      expect(env.where, '/transactions/pay_1900');
+    });
+
+    testWidgets(
+      'Cancelled booking retains the refund receipt without claiming Paid',
+      (t) async {
+        final spy = _Spy()
+          ..forced = Booking.fromJson({
+            'id': 'bk_x',
+            'status': 'CANCELLED',
+            'paymentId': 'pay_1900',
+            'allowedActions': <String>[],
+          });
+        final env = await open(t, route: '/bookings/bk_x', spy: spy);
+        expect(find.text('Receipt available'), findsOneWidget);
+        expect(find.text('Paid'), findsNothing);
+        expect(find.byKey(const Key('booking_view_service_btn')), findsNothing);
+        await tapKey(t, 'booking_receipt_btn');
+        expect(env.where, '/transactions/pay_1900');
+      },
+    );
+
+    test('explicit null paymentId suppresses the legacy receipt action', () {
+      final booking = Booking.fromJson({
+        'id': 'bk_x',
+        'status': 'CONFIRMED',
+        'paymentId': null,
+      })!;
+      expect(booking.canViewReceipt, isFalse);
+    });
 
     testWidgets('a backend allowedActions list overrides the derived one', (
       t,

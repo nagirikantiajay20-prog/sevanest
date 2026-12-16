@@ -52,7 +52,12 @@ class BookingTileFooter extends StatelessWidget {
         Row(
           children: [
             Expanded(child: Text(date ?? '', style: small)),
-            if (payment != null) Text(payment!, style: small),
+            if (payment != null) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(payment!, style: small, textAlign: TextAlign.end),
+              ),
+            ],
           ],
         ),
         if (onPay != null)

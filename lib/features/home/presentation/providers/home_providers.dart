@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/network/dio_provider.dart';
+import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/home/data/home_repository_remote.dart';
 import 'package:sevanest_customer/features/home/domain/home_data.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
@@ -14,9 +17,21 @@ final homeRepositoryProvider = Provider<HomeRepository>(
 /// Home aggregate. Re-fetches when the dev menu changes the mock behaviour.
 class HomeNotifier extends AsyncNotifier<HomeData> {
   @override
-  Future<HomeData> build() {
+  Future<HomeData> build() async {
     ref.watch(mockApiProvider);
-    return ref.read(homeRepositoryProvider).fetch();
+    final data = await ref.read(homeRepositoryProvider).fetch();
+    final booking = data.activeBooking;
+    if (ref.mounted && booking?.confirmedStart != null) {
+      refreshAtServiceBoundary(
+        ref,
+        Booking.nextShiftBoundary(
+          booking!.confirmedStart,
+          booking.availableFrom,
+          ref.read(nowProvider)(),
+        ),
+      );
+    }
+    return data;
   }
 
   /// Pull-to-refresh / Retry. Shows the skeleton again only when there is no data yet.

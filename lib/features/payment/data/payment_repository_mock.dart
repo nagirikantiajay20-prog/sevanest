@@ -53,6 +53,7 @@ class PaymentRepositoryMock implements PaymentRepository {
         paymentMethodDetail: 'ab***@okhdfc',
         gatewayReference: 'pay_mock1800',
         refundStatus: 'REFUNDED',
+        refundAmountMinor: 49900,
         refundedAt: base.subtract(const Duration(days: 15)),
       ),
     ]);
@@ -79,6 +80,7 @@ class PaymentRepositoryMock implements PaymentRepository {
       gatewayReference: receipt ? 'pay_mock${p.id}' : p.gatewayReference,
       refundStatus: p.refundStatus,
       refundedAt: p.refundedAt,
+      refundAmountMinor: p.refundAmountMinor,
     );
     return _items[_index(p.id)] = next;
   }
@@ -165,6 +167,7 @@ class PaymentRepositoryMock implements PaymentRepository {
           paymentMethodDetail: p.paymentMethodDetail,
           gatewayReference: p.gatewayReference,
           status: p.status,
+          refundAmountMinor: p.refundAmountMinor,
         );
       });
 

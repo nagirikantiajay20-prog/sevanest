@@ -32,6 +32,18 @@ void main() {
   });
 
   test('policy is empty while all null', () {
+    expect(AccountConfig.from({'policy': null}).policy.isEmpty, isTrue);
+    expect(
+      AccountConfig.from({
+        'policy': {
+          'refundText': null,
+          'refundUrl': null,
+          'cancellationText': null,
+          'cancellationUrl': null,
+        },
+      }).policy.isEmpty,
+      isTrue,
+    );
     expect(PolicyConfig.from({'cancellationText': null}).isEmpty, isTrue);
     expect(
       PolicyConfig.from({'refundText': 'Refunds in 5 days'}).isEmpty,

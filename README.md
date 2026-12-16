@@ -19,6 +19,8 @@ release keystore (`android/key.properties`) are described in [docs/HANDOFF.md](d
 
 Live journey test (dev backend, read-only unless `SEVANEST_CREATE_TEST_INTERVIEW=1`): set `SEVANEST_LIVE=1`, `SEVANEST_TEST_MOBILE` and `SEVANEST_TEST_OTP` in the environment, then run `flutter test test/live/worker_interview_live_test.dart`. Never commit these values.
 
+See the [worker search and interview review](docs/reports/WORKER_SEARCH_INTERVIEW_REVIEW.md) for the verified dev journey. Use an approved test account for any run that creates a booking.
+
 ## Layout
 
 | Path | What is in it |

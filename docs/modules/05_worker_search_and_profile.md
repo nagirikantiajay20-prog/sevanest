@@ -1,6 +1,6 @@
 # Module 05 — Worker Search Results, Filters & Worker Profile
 
-> **Deployed API (see DECISIONS):** search is `GET /search/workers?category&areaId&engagement&page&limit` (page-numbered, `meta.total`), detail is `GET /search/workers/{id}`; worker cards are anonymous (no name), so the title is the category. Filters = availability window, language, minimum experience (no budget or star filter). Reviews: `/workers/:id/reviews` is mock-only until the backend serves it. The cursor wording below is the original assumption.
+> **Deployed API, verified 14 December 2026.** `GET /search/workers` takes category, areaId, engagement, startDate and paired availableFrom/availableTo for fixed hours. It uses page, limit and meta.total. The filter sheet previews `GET /search/workers/count`. Language, minimum experience and rating can narrow the search. Fixed service hours are edited on Timing. Flexible searches can use a window preset. Results are sorted by experience or rating. Workers can have a public display name. Profile and reviews are `GET /search/workers/{workerId}` and `GET /search/workers/{workerId}/ratings`. See the [journey review](../reports/WORKER_SEARCH_INTERVIEW_REVIEW.md) for verified behavior. This supersedes the original cursor and filter assumptions below.
 
 > **2026-12-14:** search also sends `availableFrom` / `availableTo` from the draft (not overnight or flexible hours). No "Best match" sort. Budget, weekdays and night hours show a "do not narrow these results" notice. Filters reset when the service changes.
 >

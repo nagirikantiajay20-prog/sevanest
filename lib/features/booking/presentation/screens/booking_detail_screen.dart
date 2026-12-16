@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
+import 'package:sevanest_customer/core/services/clock.dart';
 import 'package:sevanest_customer/core/widgets/async_value_view.dart';
 import 'package:sevanest_customer/features/authentication/presentation/widgets/auth_glass.dart'
     show AuthCta, authSerif;
@@ -16,6 +17,7 @@ import 'package:sevanest_customer/features/booking/presentation/widgets/booking_
 import 'package:sevanest_customer/features/booking/presentation/widgets/cancel_sheet.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/find_another_sheet.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/hire_again_button.dart';
+import 'package:sevanest_customer/features/booking/presentation/widgets/service_action_button.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/interview_labels.dart';
@@ -127,7 +129,7 @@ class _State extends ConsumerState<BookingDetailScreen>
     );
   }
 
-  /// The paid payment of this booking (`GET /payments?bookingId=`); the list when none is found.
+  /// Includes pending and completed refunds. Only legacy responses need a lookup.
   Future<void> _receipt(Booking b) async {
     final id = b.paymentId ?? await paidPaymentIdOf(ref, b.id);
     if (!mounted) return;
@@ -201,6 +203,8 @@ class _State extends ConsumerState<BookingDetailScreen>
       (_, _) => ref.invalidate(bookingProvider(widget.bookingId)),
     );
     final b = value.value;
+    final startAllowed =
+        b != null && b.canStart && b.startDateReached(ref.read(nowProvider)());
     // A matched booking may already have a request waiting for the worker: ask before offering
     // to schedule one. A failed lookup keeps the offer (the backend refuses a second request).
     final lookup =
@@ -253,7 +257,9 @@ class _State extends ConsumerState<BookingDetailScreen>
           ),
         ),
       ),
-      bottom: primary == null
+      bottom: startAllowed
+          ? ServiceActionButton(booking: b)
+          : primary == null
           ? null
           : Builder(
               builder: (ctx) => AuthCta(
@@ -275,7 +281,7 @@ class _State extends ConsumerState<BookingDetailScreen>
   /// The one big button of the bottom bar: pay, confirm, open the service, rate, or, once it
   /// ended, look for another worker. The other actions sit in the body.
   _Primary? _primary(AppLocalizations l10n, Booking b, bool canSchedule) {
-    final a = {...b.actions, ...bookingScreenLinks(b.status)};
+    final a = b.actions;
     if (a.contains(BookingAction.pay)) {
       final fee = ref.watch(bookingFeeProvider(b.id)).value;
       return _Primary(
@@ -307,7 +313,7 @@ class _State extends ConsumerState<BookingDetailScreen>
         icon: Icons.event_available_rounded,
       );
     }
-    if (a.contains(BookingAction.viewService)) {
+    if (b.canViewService) {
       return _Primary(
         const Key('booking_view_service_btn'),
         l10n.bookingViewService,
@@ -446,7 +452,7 @@ class _Body extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
     final b = booking;
-    final a = {...b.actions, ...bookingScreenLinks(b.status)};
+    final a = b.actions;
     final budget = bookingBudgetLabel(l10n, b);
     final at = b.scheduledAt;
     final worker = b.worker;
@@ -466,12 +472,8 @@ class _Body extends ConsumerWidget {
         (b.status == BookingStatus.matched ||
             b.status == BookingStatus.interviewTrialScheduled ||
             b.status == BookingStatus.interviewTrialCompleted);
-    final paid =
-        b.status == BookingStatus.confirmed ||
-        b.status == BookingStatus.active ||
-        b.status == BookingStatus.replacementRequested ||
-        b.status == BookingStatus.replaced ||
-        b.status == BookingStatus.completed;
+    // A receipt can also represent a refund. The transaction owns the exact state.
+    final hasReceipt = b.canViewReceipt;
     final due = b.status == BookingStatus.pendingPayment;
     final tone = switch (b.status) {
       BookingStatus.cancelled => HeroTone.bad,
@@ -490,7 +492,15 @@ class _Body extends ConsumerWidget {
         ].whereType<String>().join(' · '),
       ),
       if (b.startDate != null)
-        (l10n.bookingScheduleRow, formatDate(b.startDate!, locale)),
+        (
+          l10n.bookingScheduleRow,
+          b.availableFrom == null
+              ? formatDate(b.startDate!, locale)
+              : l10n.serviceStartsAt(
+                  formatDate(b.startDate!, locale),
+                  b.availableFrom!,
+                ),
+        ),
       if (at != null)
         (
           l10n.bookingInterviewRow,
@@ -509,8 +519,8 @@ class _Body extends ConsumerWidget {
         l10n.bookingPaymentRow,
         due
             ? l10n.bookingPaymentDue
-            : paid
-            ? l10n.bookingPayPaid
+            : hasReceipt
+            ? l10n.bookingReceiptAvailable
             : l10n.bookingPaymentNone,
       ),
     ];
@@ -532,6 +542,14 @@ class _Body extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PendingPaymentBanner(bookingId: b.id),
+          if (b.canStart && !b.startDateReached(ref.read(nowProvider)()))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                l10n.serviceStartHint,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
           if (due)
             DiscoverRise(
               delayMs: 0,
@@ -603,7 +621,7 @@ class _Body extends ConsumerWidget {
                   ? null
                   : due
                   ? AppColors.warnIcon
-                  : paid
+                  : hasReceipt
                   ? AppColors.teal
                   : dsMuted,
               trailing: (i) => i == refIndex
@@ -679,7 +697,7 @@ class _Body extends ConsumerWidget {
                     l10n.workerFindAnother,
                     onFindAnother,
                   ),
-                if (a.contains(BookingAction.viewService) &&
+                if (b.canViewService &&
                     primaryKey != const Key('booking_view_service_btn'))
                   outline(
                     'booking_view_service_btn',
@@ -696,11 +714,16 @@ class _Body extends ConsumerWidget {
                     () =>
                         context.push(Routes.path(Routes.rating, {'id': b.id})),
                   ),
-                if (a.contains(BookingAction.receipt))
+                if (b.canViewReceipt)
                   outline(
                     'booking_receipt_btn',
                     l10n.bookingReceipt,
                     onReceipt,
+                  ),
+                if (b.canComplete)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: ServiceActionButton(booking: b),
                   ),
                 if (a.contains(BookingAction.rebook))
                   Padding(

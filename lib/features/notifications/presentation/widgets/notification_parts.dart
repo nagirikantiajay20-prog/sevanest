@@ -141,8 +141,11 @@ class NotificationCard extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               n.body,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              // The reason and service date may follow the first two lines.
+                              maxLines: n.event == 'WORKER_DECLINED' ? null : 2,
+                              overflow: n.event == 'WORKER_DECLINED'
+                                  ? TextOverflow.clip
+                                  : TextOverflow.ellipsis,
                               style: AppText.body.copyWith(
                                 fontSize: 14,
                                 height: 1.4,
@@ -151,6 +154,16 @@ class NotificationCard extends StatelessWidget {
                             ),
                           ),
                         const SizedBox(height: 4),
+                        if (n.bookingReference case final reference?)
+                          Text(
+                            l10n.homeBookingRef(reference),
+                            key: Key('notification_booking_${n.id}'),
+                            style: AppText.body.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: dsNavy,
+                            ),
+                          ),
                         Text(
                           timeAgo(l10n, n.createdAt, now),
                           style: AppText.body.copyWith(

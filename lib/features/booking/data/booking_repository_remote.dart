@@ -151,6 +151,26 @@ class BookingRepositoryRemote implements BookingRepository {
   Future<Booking> confirmWorker(String id, DateTime startDate) =>
       _act(id, 'confirm-worker', {'startDate': day(startDate)});
 
+  // The action response lacks customer permissions. The caller refreshes
+  // GET /bookings/{id} before presenting the new state or offering a rating.
+  Future<void> _serviceAction(String id, String action, String key) async {
+    await guarded(
+      () => _dio.post<dynamic>(
+        _item(id, '/$action'),
+        options: Options(headers: {'Idempotency-Key': key}),
+        data: <String, Object?>{},
+      ),
+    );
+  }
+
+  @override
+  Future<void> startService(String id, {required String idempotencyKey}) =>
+      _serviceAction(id, 'start', idempotencyKey);
+
+  @override
+  Future<void> completeService(String id, {required String idempotencyKey}) =>
+      _serviceAction(id, 'complete', idempotencyKey);
+
   @override
   Future<Booking> reopenMatching(String id) => _act(id, 'reopen-matching', {});
 

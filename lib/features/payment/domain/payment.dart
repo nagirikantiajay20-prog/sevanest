@@ -36,9 +36,7 @@ String paymentStatusCode(PaymentStatus s) => switch (s) {
   PaymentStatus.unknown => '',
 };
 
-/// `checkout` of `POST /payments`: `{ gateway, keyId, orderId, amount, currency }`. Staging runs
-/// Razorpay test mode (`gateway: razorpay`, a test `keyId`); the old `fake` gateway is gone, and
-/// anything else is refused by [isRazorpay].
+/// Checkout returned by POST /payments or GET /payments/{id} for an open payment.
 class PaymentCheckout {
   const PaymentCheckout({
     required this.gateway,
@@ -89,6 +87,8 @@ PaymentMethod? paymentMethodFrom(Object? code) =>
 
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
 
+int? _refundMinor(Object? value) => value is int && value >= 0 ? value : null;
+
 class Payment {
   const Payment({
     required this.id,
@@ -106,6 +106,7 @@ class Payment {
     this.failureCode,
     this.failureReason,
     this.refundStatus,
+    this.refundAmountMinor,
     this.refundedAt,
   });
 
@@ -120,7 +121,7 @@ class Payment {
   final DateTime? paidAt;
   final DateTime? createdAt;
 
-  /// Public gateway data from `POST /payments`; null once the payment is past checkout.
+  /// Public gateway data for an open payment.
   final PaymentCheckout? checkout;
 
   /// Null until the gateway answers.
@@ -139,10 +140,10 @@ class Payment {
 
   /// The gateway's refund state and when the refund went through; null until a refund exists.
   final String? refundStatus;
+  final int? refundAmountMinor;
   final DateTime? refundedAt;
 
-  /// The customer can open the checkout: `PENDING` with a checkout (`CREATED` has none yet and is
-  /// started again with `POST /payments`).
+  /// An open order can resume only when the server supplies checkout details.
   bool get canPay =>
       (status == PaymentStatus.pending || status == PaymentStatus.created) &&
       checkout != null;
@@ -210,6 +211,7 @@ class Payment {
       failureCode: _str(j['failureCode']),
       failureReason: _str(j['failureReason']),
       refundStatus: _str(j['refundStatus']),
+      refundAmountMinor: _refundMinor(j['refundAmountMinor']),
       refundedAt: DateTime.tryParse('${j['refundedAt']}'),
     );
   }
@@ -229,6 +231,7 @@ class Receipt {
     this.paymentMethodDetail,
     this.gatewayReference,
     this.status = PaymentStatus.unknown,
+    this.refundAmountMinor,
     this.refundedAt,
   });
 
@@ -242,6 +245,7 @@ class Receipt {
   final String? paymentMethodDetail;
   final String? gatewayReference;
   final PaymentStatus status;
+  final int? refundAmountMinor;
   final DateTime? refundedAt;
 
   static Receipt? fromJson(Object? j) {
@@ -265,6 +269,7 @@ class Receipt {
       paymentMethodDetail: _str(j['paymentMethodDetail']),
       gatewayReference: _str(j['gatewayReference']),
       status: paymentStatusFrom(j['status']),
+      refundAmountMinor: _refundMinor(j['refundAmountMinor']),
       refundedAt: DateTime.tryParse('${j['refundedAt']}'),
     );
   }

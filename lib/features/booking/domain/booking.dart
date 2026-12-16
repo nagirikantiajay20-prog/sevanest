@@ -3,6 +3,8 @@ import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
+import 'package:sevanest_customer/features/service_discovery/domain/timing.dart'
+    show istDate;
 import 'package:sevanest_customer/features/worker_search/domain/worker_search.dart';
 
 /// The backend's booking state model (Swagger `GET /bookings?status=`). Everything the app calls
@@ -54,6 +56,9 @@ enum BookingAction {
   reopenMatching,
   cancel,
   pay,
+  start,
+  complete,
+  reportException,
   viewService,
   rate,
   replace,
@@ -75,6 +80,9 @@ BookingAction? _actionByName(String a) =>
       'reopen-matching' || 'decline' => BookingAction.reopenMatching,
       'cancel' => BookingAction.cancel,
       'pay' => BookingAction.pay,
+      'start' => BookingAction.start,
+      'complete' => BookingAction.complete,
+      'report-attendance-exception' => BookingAction.reportException,
       'view-service' => BookingAction.viewService,
       'rate' => BookingAction.rate,
       'replace' => BookingAction.replace,
@@ -177,6 +185,8 @@ class Booking {
     this.areaName,
     this.addressId,
     this.startDate,
+    this.availableFrom,
+    this.hasServerActions = false,
     this.scheduledAt,
     this.scheduleType,
     this.budgetMin,
@@ -186,6 +196,7 @@ class Booking {
     this.timeline = const [],
     this.actions = const {},
     this.paymentId,
+    this.legacyReceiptLookup = false,
     this.previousBookingId,
     this.createdAt,
   });
@@ -206,6 +217,51 @@ class Booking {
   final String? addressId;
   final DateTime? startDate;
 
+  /// Service window in India time. scheduledAt is the interview, not this shift.
+  final String? availableFrom;
+  final bool hasServerActions;
+
+  bool get canStart =>
+      status == BookingStatus.confirmed &&
+      actions.contains(BookingAction.start);
+  bool startDateReached(DateTime now) =>
+      !(startDate?.isAfter(istDate(now)) ?? false);
+  bool get canComplete =>
+      status == BookingStatus.active &&
+      actions.contains(BookingAction.complete);
+  bool get canReportException =>
+      status == BookingStatus.active &&
+      (!hasServerActions || actions.contains(BookingAction.reportException));
+
+  /// Refresh once at the India date boundary and again at the scheduled shift.
+  /// This never changes the status or implies the worker has arrived.
+  DateTime? nextServiceRefresh(DateTime now) =>
+      status == BookingStatus.confirmed
+      ? nextShiftBoundary(startDate, availableFrom, now)
+      : null;
+
+  static DateTime? nextShiftBoundary(
+    DateTime? day,
+    String? availableFrom,
+    DateTime now,
+  ) {
+    if (day == null) return null;
+    final midnight = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).subtract(const Duration(hours: 5, minutes: 30));
+    if (now.isBefore(midnight)) return midnight;
+    final match = RegExp(
+      r'^([01]\d|2[0-3]):([0-5]\d)$',
+    ).firstMatch(availableFrom ?? '');
+    if (match == null) return null;
+    final shift = midnight.add(
+      Duration(hours: int.parse(match[1]!), minutes: int.parse(match[2]!)),
+    );
+    return now.isBefore(shift) ? shift : null;
+  }
+
   /// Local date and time of the interview / trial.
   final DateTime? scheduledAt;
   final InterviewType? scheduleType;
@@ -218,14 +274,25 @@ class Booking {
   final List<BookingTimelineEntry> timeline;
   final Set<BookingAction> actions;
   final String? paymentId;
+  final bool legacyReceiptLookup;
   final String? previousBookingId;
   final DateTime? createdAt;
 
-  /// Short reference shown to the customer ("SN-2048" style, from the id).
-  String get reference {
-    final tail = id.length > 6 ? id.substring(id.length - 6) : id;
-    return tail.toUpperCase();
-  }
+  /// Read-only links do not depend on the server granting a mutation.
+  /// Older responses may still list these links explicitly.
+  bool get canViewService =>
+      status == BookingStatus.active ||
+      status == BookingStatus.replacementRequested;
+  bool get canViewReceipt =>
+      paymentId != null ||
+      legacyReceiptLookup ||
+      actions.contains(BookingAction.receipt);
+
+  /// Matches the backend's bookingReference, without the localized "#" prefix.
+  String get reference => shortReference(id);
+
+  static String shortReference(String id) =>
+      (id.length > 6 ? id.substring(0, 6) : id).toUpperCase();
 
   /// Tolerant parse: the Swagger publishes no response schema yet.
   static Booking? fromJson(Object? json) {
@@ -239,13 +306,27 @@ class Booking {
     final w = j['worker'];
     final at = _date(j['scheduledAt']);
     final allowed = j['allowedActions'];
+    final paymentId = _s(j['paymentId']);
+    final actions = allowed is List
+        ? bookingActionsFrom(allowed)
+        : derivedBookingActions(status).toSet();
+    // Only older payloads without paymentId use the legacy receipt lookup.
+    if (j.containsKey('paymentId')) {
+      actions.remove(BookingAction.receipt);
+    }
+    if (status != BookingStatus.confirmed) actions.remove(BookingAction.start);
+    if (status != BookingStatus.active) {
+      actions.remove(BookingAction.complete);
+      actions.remove(BookingAction.reportException);
+    }
     final rating = j['rating'];
     final workerId = _s(j['workerId']) ?? (w is Map ? _s(w['workerId']) : null);
-    // `replace` comes only from the backend's list, never from the status. It is dropped if the
-    // list contradicts the backend's own rule (ACTIVE with a worker).
-    final listed = allowed is List
-        ? bookingActionsFrom(allowed)
-        : derivedBookingActions(status).difference({BookingAction.replace});
+    // Replacement requires an explicit server grant and a worker.
+    if (status != BookingStatus.active ||
+        allowed is! List ||
+        workerId == null) {
+      actions.remove(BookingAction.replace);
+    }
     return Booking(
       id: id,
       status: status,
@@ -264,6 +345,8 @@ class Booking {
       areaName: area is Map ? _s(area['name']) : _s(j['areaName']),
       addressId: _s(j['addressId']),
       startDate: _date(j['startDate'], dateOnly: true),
+      availableFrom: _s(j['availableFrom']),
+      hasServerActions: allowed is List,
       scheduledAt: at,
       scheduleType: switch ('${j['scheduleType']}'.toUpperCase()) {
         'TRIAL' => InterviewType.trial,
@@ -279,14 +362,11 @@ class Booking {
       },
       note: _s(j['requirementNote']),
       timeline: _timeline(j['timeline'] ?? j['events'] ?? j['history']),
-      actions: listed
-          .where(
-            (a) =>
-                a != BookingAction.replace ||
-                (status == BookingStatus.active && workerId != null),
-          )
-          .toSet(),
-      paymentId: _s(j['paymentId']),
+      actions: actions,
+      paymentId: paymentId,
+      legacyReceiptLookup:
+          !j.containsKey('paymentId') &&
+          bookingScreenLinks(status).contains(BookingAction.receipt),
       previousBookingId: _s(
         j['replacesBookingId'] ?? j['previousBookingId'] ?? j['replacedFromId'],
       ),
@@ -404,6 +484,10 @@ abstract interface class BookingRepository {
 
   /// `confirm-worker`: moves the booking to PENDING_PAYMENT.
   Future<Booking> confirmWorker(String id, DateTime startDate);
+
+  /// Each customer-confirmed transition gets its own retry key.
+  Future<void> startService(String id, {required String idempotencyKey});
+  Future<void> completeService(String id, {required String idempotencyKey});
 
   /// `reopen-matching` of a booking whose interview/trial is only scheduled: the same booking
   /// returns to MATCHED. No reason, notes or key is sent.

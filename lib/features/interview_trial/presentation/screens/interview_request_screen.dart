@@ -98,7 +98,10 @@ class _State extends ConsumerState<InterviewRequestScreen>
           _service != null ||
           _engagement != null ||
           _addressId != null ||
-          _note.text != ref.read(requirementNoteProvider));
+          _note.text !=
+              (_isReschedule || widget.bookingId != null
+                  ? ''
+                  : ref.read(requirementNoteProvider)));
 
   /// India wall-clock now: the slot dates and times are India ones wherever the phone is.
   DateTime _now() => indiaWallTime(ref.read(nowProvider)());
@@ -163,7 +166,9 @@ class _State extends ConsumerState<InterviewRequestScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // The note typed on Review carries over to the first request.
-    if (!_isReschedule) _note.text = ref.read(requirementNoteProvider);
+    if (!_isReschedule && widget.bookingId == null) {
+      _note.text = ref.read(requirementNoteProvider);
+    }
   }
 
   @override
@@ -251,7 +256,8 @@ class _State extends ConsumerState<InterviewRequestScreen>
       ref.invalidate(provider);
       final fresh = await ref.read(provider.future);
       if (!mounted) return;
-      if (!isOfferedSlot(slot.id, date, _now(), fresh)) {
+      if (!isOfferedSlot(slot.id, date, _now(), fresh) ||
+          !fresh.any((s) => s.id == slot.id && s.minutes == slot.minutes)) {
         setState(() {
           _slot = null;
           _error = l10n.interviewSlotTaken;
@@ -494,7 +500,14 @@ class _State extends ConsumerState<InterviewRequestScreen>
     String locale,
   ) {
     final kind = interviewTypeName(l10n, result.type).toLowerCase();
-    final when = _summary(result.date ?? _date!, locale, _slot!);
+    final confirmedSlot = result.slot;
+    final when = _summary(
+      result.date ?? _date!,
+      locale,
+      parseSlot(confirmedSlot) == null
+          ? _slot!
+          : InterviewSlot(confirmedSlot!, minutes: _slot!.minutes),
+    );
     // Only the status the backend returned is claimed; a request is not a confirmation.
     final waiting = result.status == InterviewStatus.requested;
     return GlassSuccessOverlay(

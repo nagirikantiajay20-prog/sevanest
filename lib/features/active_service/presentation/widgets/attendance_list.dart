@@ -141,6 +141,12 @@ class _RowState extends State<_Row> {
     final e = widget.entry;
     final day = e.day;
     final times = checkTimes(l10n, e);
+    final recorder = switch (e.recordedBy) {
+      AttendanceRecorder.worker => l10n.attendanceByWorker,
+      AttendanceRecorder.customer => l10n.attendanceByCustomer,
+      AttendanceRecorder.admin => l10n.attendanceByAdmin,
+      null => null,
+    };
     final (fill, ink) = _badge(e.status);
     final small = AppText.body.copyWith(fontSize: 14, color: dsText);
     return InkWell(
@@ -188,6 +194,12 @@ class _RowState extends State<_Row> {
             ),
             if (times != null)
               Text(times, key: Key('attendance_times_${e.date}'), style: small),
+            if (recorder != null)
+              Text(
+                recorder,
+                key: Key('attendance_recorder_${e.date}'),
+                style: small,
+              ),
             if (_open && e.note != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

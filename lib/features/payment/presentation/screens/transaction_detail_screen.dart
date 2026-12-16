@@ -122,6 +122,9 @@ class _DetailState extends ConsumerState<TransactionDetailScreen> {
             r?.paymentMethodDetail ?? p.paymentMethodDetail,
           );
     final refundedAt = r?.refundedAt ?? p?.refundedAt;
+    final refundAmount = p?.status == PaymentStatus.refundFailed
+        ? null
+        : r?.refundAmountMinor ?? p?.refundAmountMinor;
 
     return FindGlassPage(
       title: l10n.receiptTitle,
@@ -132,8 +135,10 @@ class _DetailState extends ConsumerState<TransactionDetailScreen> {
         value: value,
         onRetry: () => ref.invalidate(paymentProvider(widget.paymentId)),
         data: (p) => RefreshIndicator(
-          onRefresh: () async =>
-              ref.invalidate(paymentProvider(widget.paymentId)),
+          onRefresh: () async {
+            ref.invalidate(paymentProvider(widget.paymentId));
+            ref.invalidate(receiptProvider(widget.paymentId));
+          },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
@@ -218,12 +223,17 @@ class _DetailState extends ConsumerState<TransactionDetailScreen> {
                   DiscoverRise(
                     delayMs: 80,
                     child: ReceiptRefundBox(
-                      title: paymentStatusLabel(l10n, p.status),
-                      body: switch (p.status) {
-                        PaymentStatus.refunded => l10n.txnRefundDoneBody,
-                        PaymentStatus.refundFailed => l10n.txnRefundFailedBody,
-                        _ => l10n.txnRefundPendingBody,
-                      },
+                      title: refundAmount == null
+                          ? paymentStatusLabel(l10n, p.status)
+                          : l10n.txnRefundAmount,
+                      body: refundAmount != null
+                          ? minorAmount(refundAmount)
+                          : switch (p.status) {
+                              PaymentStatus.refunded => l10n.txnRefundDoneBody,
+                              PaymentStatus.refundFailed =>
+                                l10n.txnRefundFailedBody,
+                              _ => l10n.txnRefundPendingBody,
+                            },
                     ),
                   ),
                 const SizedBox(height: 14),

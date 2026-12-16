@@ -1,7 +1,6 @@
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 
-/// What the backend records for one day. LATE and LEAVE are not in the written spec yet (Q-101,
-/// awaiting client sign-off). Anything else maps to [unknown] and reads "Updated", never a guess.
+/// The five backend statuses. Unrecognized values display as "Updated".
 enum AttendanceStatus { present, absent, late, leave, exception, unknown }
 
 AttendanceStatus attendanceStatusFrom(Object? code) =>
@@ -14,11 +13,15 @@ AttendanceStatus attendanceStatusFrom(Object? code) =>
       _ => AttendanceStatus.unknown,
     };
 
+/// Unknown or missing actors in older data must never be attributed to a worker.
+enum AttendanceRecorder { worker, customer, admin }
+
 class AttendanceEntry {
   const AttendanceEntry({
     required this.id,
     required this.date,
     required this.status,
+    this.recordedBy,
     this.note,
     this.checkInAt,
     this.checkOutAt,
@@ -29,6 +32,7 @@ class AttendanceEntry {
   /// India calendar day, `YYYY-MM-DD`.
   final String date;
   final AttendanceStatus status;
+  final AttendanceRecorder? recordedBy;
   final String? note;
 
   /// Stamped by the server when the worker taps check-in / check-out; null otherwise.
@@ -46,6 +50,12 @@ class AttendanceEntry {
       id: '${j['id'] ?? date}',
       date: date.length > 10 ? date.substring(0, 10) : date,
       status: attendanceStatusFrom(j['status']),
+      recordedBy: switch (j['recordedBy']) {
+        'WORKER' => AttendanceRecorder.worker,
+        'CUSTOMER' => AttendanceRecorder.customer,
+        'ADMIN' => AttendanceRecorder.admin,
+        _ => null,
+      },
       note: note is String && note.isNotEmpty ? note : null,
       checkInAt: _time(j['checkInAt']),
       checkOutAt: _time(j['checkOutAt']),
@@ -73,10 +83,11 @@ class AttendanceSummary {
     required this.exception,
     this.late = 0,
     this.leave = 0,
+    int? recorded,
     this.scheduledFrom,
     this.scheduledTo,
     this.worker,
-  });
+  }) : recorded = recorded ?? present + absent + exception + late + leave;
 
   final String month;
   final int present;
@@ -84,6 +95,9 @@ class AttendanceSummary {
   final int exception;
   final int late;
   final int leave;
+
+  /// Total across all five statuses, independent of the paged attendance list.
+  final int recorded;
 
   /// The booking's own hours (`scheduledWindow {from,to}`), `HH:mm`.
   final String? scheduledFrom;
@@ -101,6 +115,7 @@ class AttendanceSummary {
       exception: n(j['exception']),
       late: n(j['late']),
       leave: n(j['leave']),
+      recorded: j['recorded'] is num ? n(j['recorded']) : null,
       scheduledFrom: w is Map && w['from'] is String
           ? w['from'] as String
           : null,
