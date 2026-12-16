@@ -232,7 +232,7 @@ void main() {
           'date': '2026-10-10',
           'status': 'HALF_DAY',
         })!.status,
-        AttendanceStatus.halfDay,
+        AttendanceStatus.unknown, // not one of the five backend statuses
       );
       expect(
         AttendanceEntry.fromJson({

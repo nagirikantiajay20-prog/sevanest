@@ -132,9 +132,11 @@ void main() {
         'status': 'REFUNDED',
         'amountMinor': 100,
         'refundStatus': 'REFUNDED',
+        'refundAmountMinor': 100,
         'refundedAt': '2026-10-14T10:00:00Z',
       })!;
       expect(p.refundStatus, 'REFUNDED');
+      expect(p.refundAmountMinor, 100);
       expect(p.refundedAt, DateTime.utc(2026, 10, 14, 10));
       final none = Payment.fromJson({
         'id': 'p1',
@@ -145,6 +147,7 @@ void main() {
         'refundedAt': null,
       })!;
       expect(none.refundStatus, isNull);
+      expect(none.refundAmountMinor, isNull);
       expect(none.refundedAt, isNull);
     });
 
@@ -156,7 +159,7 @@ void main() {
             '"amountMinor":49900,"currency":"INR","paidAt":"2026-10-13T10:00:00Z",'
             '"paymentMethod":"card","paymentMethodDetail":"Visa **** 4242",'
             '"gatewayReference":"pay_9","status":"REFUNDED","refundStatus":"REFUNDED",'
-            '"refundedAt":"2026-10-14T10:00:00Z"}',
+            '"refundAmountMinor":49900,"refundedAt":"2026-10-14T10:00:00Z"}',
             200,
           ),
         ),
@@ -170,6 +173,7 @@ void main() {
       expect(r.paymentMethodDetail, 'Visa **** 4242');
       expect(r.gatewayReference, 'pay_9');
       expect(r.status, PaymentStatus.refunded);
+      expect(r.refundAmountMinor, 49900);
       expect(r.refundedAt, DateTime.utc(2026, 10, 14, 10));
     });
 

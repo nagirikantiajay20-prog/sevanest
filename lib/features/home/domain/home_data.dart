@@ -1,4 +1,13 @@
-enum BookingStage { matched, trial, confirmed, active }
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
+
+enum BookingStage {
+  requested,
+  matched,
+  trial,
+  pendingPayment,
+  confirmed,
+  active,
+}
 
 class ActiveBookingSummary {
   const ActiveBookingSummary({
@@ -9,6 +18,8 @@ class ActiveBookingSummary {
     required this.engagement,
     required this.startLabel,
     required this.stage,
+    this.confirmedStart,
+    this.availableFrom,
     this.verified = true,
     this.photoUrl,
   });
@@ -20,6 +31,8 @@ class ActiveBookingSummary {
   final String engagement;
   final String startLabel;
   final BookingStage stage;
+  final DateTime? confirmedStart;
+  final String? availableFrom;
   final bool verified;
 
   /// Short-lived link: shown, never persisted.
@@ -43,17 +56,27 @@ class ActiveBookingSummary {
     'verified': verified,
   };
 
-  factory ActiveBookingSummary.fromJson(Map<String, dynamic> j) =>
-      ActiveBookingSummary(
-        id: j['id'] as String,
-        reference: j['reference'] as String,
-        workerName: j['workerName'] as String,
-        service: j['service'] as String,
-        engagement: j['engagement'] as String,
-        startLabel: j['startLabel'] as String,
-        stage: BookingStage.values.byName(j['stage'] as String),
-        verified: j['verified'] as bool? ?? true,
-      );
+  factory ActiveBookingSummary.fromJson(Map<String, dynamic> j) {
+    final id = j['id'] as String;
+    final cached = j['reference'];
+    // Migrate old ID suffixes while retaining explicit references in offline fixtures.
+    final oldSuffix =
+        cached is String &&
+        cached.length == 6 &&
+        id.toUpperCase().endsWith(cached.toUpperCase());
+    return ActiveBookingSummary(
+      id: id,
+      reference: cached is String && cached.isNotEmpty && !oldSuffix
+          ? cached
+          : Booking.shortReference(id),
+      workerName: j['workerName'] as String,
+      service: j['service'] as String,
+      engagement: j['engagement'] as String,
+      startLabel: j['startLabel'] as String,
+      stage: BookingStage.values.byName(j['stage'] as String),
+      verified: j['verified'] as bool? ?? true,
+    );
+  }
 }
 
 class UpcomingInterview {
@@ -242,6 +265,7 @@ class TopRatedWorker {
 class HomeData {
   const HomeData({
     this.activeBooking,
+    this.activeBookingsTotal = 0,
     this.upcomingInterview,
     this.shortlist = const [],
     this.unreadCount = 0,
@@ -251,6 +275,9 @@ class HomeData {
   });
 
   final ActiveBookingSummary? activeBooking;
+
+  /// Number of unfinished bookings, including those not yet running.
+  final int activeBookingsTotal;
   final UpcomingInterview? upcomingInterview;
   final List<ShortlistPreview> shortlist;
   final int unreadCount;
@@ -262,10 +289,15 @@ class HomeData {
 
   /// New user: nothing to show but the onboarding card.
   bool get isNewUser =>
-      activeBooking == null && upcomingInterview == null && shortlist.isEmpty;
+      activeBooking == null &&
+      activeBookingsTotal == 0 &&
+      todayAttendance == null &&
+      upcomingInterview == null &&
+      shortlist.isEmpty;
 
   HomeData asCached() => HomeData(
     activeBooking: activeBooking,
+    activeBookingsTotal: activeBookingsTotal,
     upcomingInterview: upcomingInterview,
     shortlist: shortlist,
     unreadCount: unreadCount,
@@ -275,6 +307,7 @@ class HomeData {
 
   Map<String, Object?> toJson() => {
     'activeBooking': activeBooking?.toJson(),
+    'activeBookingsTotal': activeBookingsTotal,
     'upcomingInterview': upcomingInterview?.toJson(),
     'shortlist': [for (final s in shortlist) s.toJson()],
     'unreadCount': unreadCount,
@@ -282,6 +315,7 @@ class HomeData {
   };
 
   factory HomeData.fromJson(Map<String, dynamic> j) => HomeData(
+    activeBookingsTotal: openBookingCount(j['activeBookingsTotal']),
     activeBooking: j['activeBooking'] == null
         ? null
         : ActiveBookingSummary.fromJson(
@@ -304,7 +338,9 @@ class HomeData {
   );
 }
 
-/// `GET /home` (aggregate, assumed in docs/05) or composed from bookings / interviews / favourites.
+int openBookingCount(Object? value) => value is int && value > 0 ? value : 0;
+
+/// Home aggregate from `GET /customers/me/home`.
 abstract interface class HomeRepository {
   Future<HomeData> fetch();
 }

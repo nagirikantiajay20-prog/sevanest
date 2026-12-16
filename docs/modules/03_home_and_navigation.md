@@ -1,5 +1,7 @@
 # Module 03 — Main Shell & Home
 
+The Home API selects `activeBooking` in order of priority. An active service comes first, then a confirmed booking, then the newest unfinished booking. `activeBookingsTotal` counts all open bookings. Show the count on View all when there are several. Preserve `todayAttendance` and `upcomingInterview` independently, including on earlier servers where a different booking may be featured.
+
 > **Deployed API (2026-10-13/15, see DECISIONS):** Home = `GET /customers/me/home` (aggregate); unread count from `GET /notifications/unread-count`. The routes in the Backend line below are the original assumption. Live Home shows the new-customer view until bookings exist for the customer.
 
 **Goal:** persistent bottom navigation + Home as launch surface. No fake metrics (AGENTS §13).

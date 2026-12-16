@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,8 +43,9 @@ class _State extends ConsumerState<RatingScreen> {
   var _notEligible = false;
   String? _error;
 
-  /// One key per form: a retry after a lost answer returns the first rating, never a second.
-  final _key = const Uuid().v4();
+  // Retries must match the original request, including the trimmed review and offered tags.
+  String? _lastPayload;
+  late String _key;
 
   @override
   void dispose() {
@@ -73,6 +76,16 @@ class _State extends ConsumerState<RatingScreen> {
       for (final t in offered)
         if (_tags.contains(t.code)) t.code,
     ];
+    final payload = jsonEncode([
+      widget.bookingId,
+      score,
+      _comment.text.trim(),
+      tags,
+    ]);
+    if (payload != _lastPayload) {
+      _lastPayload = payload;
+      _key = const Uuid().v4();
+    }
     setState(() {
       _sending = true;
       _error = null;
@@ -87,6 +100,7 @@ class _State extends ConsumerState<RatingScreen> {
             tags: tags,
             idempotencyKey: _key,
           );
+      if (!mounted) return;
       ref
         ..invalidate(bookingRatingProvider(widget.bookingId))
         ..invalidate(myRatingsProvider)
@@ -98,6 +112,8 @@ class _State extends ConsumerState<RatingScreen> {
       setState(() {
         if (e.code == 'RATING_ALREADY_EXISTS') {
           _alreadyRated = true;
+        } else if (e.code == 'IDEMPOTENCY_IN_PROGRESS') {
+          _error = l10n.wcErrInProgress;
         } else {
           _error = l10n.errorGeneric;
         }
@@ -105,7 +121,10 @@ class _State extends ConsumerState<RatingScreen> {
     } on ValidationFailure catch (e) {
       if (!mounted) return;
       setState(() {
-        if (e.code == 'RATING_NOT_ELIGIBLE') {
+        if (e.code == 'IDEMPOTENCY_KEY_REUSED') {
+          _lastPayload = null;
+          _error = l10n.wcErrKeyReused;
+        } else if (e.code == 'RATING_NOT_ELIGIBLE') {
           _notEligible = true;
         } else if (e.code == 'RATING_SCORE_OUT_OF_SCALE') {
           _score = null;

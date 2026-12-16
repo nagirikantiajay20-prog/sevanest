@@ -321,10 +321,24 @@ void main() {
       expect(find.text('About the job'), findsOneWidget);
     });
 
+    testWidgets('SRCH-13 partial draft returns to the missing timing step', (
+      t,
+    ) async {
+      final env = await open(t);
+      await env.go('/workers/cook-4');
+      await settle(t);
+      await tapKey(t, 'worker_request_interview_btn');
+      expect(env.where, '/discover/timing');
+    });
+
     testWidgets('SRCH-13 with a requirement it opens /interviews/new', (
       t,
     ) async {
       final env = await open(t);
+      env.draftNotifier
+        ..setTiming(initialTiming(TimingVariant.fullTime))
+        ..setStartDate(DateTime(2026, 10, 10))
+        ..setBudget(const Budget(period: BudgetPeriod.monthly, flexible: true));
       await env.go('/workers/cook-2');
       await settle(t);
       await tapKey(t, 'worker_request_interview_btn');

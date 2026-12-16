@@ -8,11 +8,11 @@ Status: `OPEN` | `ANSWERED` | `ASSUMED(temporary)`. Update here; never bury in c
 | 2 | Backend status enums (interview, booking, payment, replacement, ticket) | Backend | OPEN | mappers w/ unknown fallback |
 | 3 | Payment provider | Product | ASSUMED | Razorpay adapter behind `PaymentService` |
 | 4 | Booking/platform fee & trial pricing | Product | OPEN | from backend quote only |
-| 5 | Refund & cancellation rules | Product/Legal | OPEN | text from backend; no hardcoding |
+| 5 | Refund and cancellation wording | Product/Legal | OPEN | Client approval pending. Hide policy links while `GET /app-config` has no approved policy text or links. |
 | 6 | Replacement eligibility | Product | OPEN | `allowedActions` from backend |
 | 7 | Trial rules (paid? duration?) | Product | OPEN | |
 | 8 | Matching algorithm / sort order | Backend | OPEN | render backend order |
-| 9 | Attendance mechanism | Product | OPEN | render backend statuses only |
+| 9 | Attendance statuses and monthly counts | Backend | ANSWERED | India calendar. Five statuses count toward `recorded` (present, absent, late, leave, exception). No half days. |
 | 10 | Verification provider & what "verified" means to customers | Ops | OPEN | badge from backend; copy TBD |
 | 11 | KYC info visible to customers | Legal | OPEN | none beyond badge |
 | 12 | Rating scale & review constraints | Product | ASSUMED | 1–5 + optional text |
@@ -43,10 +43,15 @@ Status: `OPEN` | `ANSWERED` | `ASSUMED(temporary)`. Update here; never bury in c
 | 37 | Error codes: unsupported service area; address used by an active booking; whether the area must match `/service-areas` | Backend | OPEN | Handled generically (field error / 409 dialog) |
 | 38 | Can a default address be deleted / unset? Does the first address auto-default? | Backend | PARTIAL | UI pre-selects "default" for the first address; switch is disabled on the current default . Backend dev (2026-11-30): deleting the default leaves none; unset still not offered |
 | 39 | GPS "use current location", reverse geocoding and map pin | Product | OPEN | Needs a location + geocoding provider (#15). Not built |
-| 40 | Rating scale (`RATING_SCALE_MAX`, up to 10) and the `minRating` filter | Backend | OPEN | Star filter not built; the card shows the raw average. Need the configured scale (e.g. from `/app-config`) before showing stars or filtering |
-| 41 | Customer-facing endpoint for a worker's reviews (`/workers/:id/reviews` in the module doc) | Backend | OPEN | Only `/ratings` (my own) and worker-side `/workers/me/ratings` exist. Reviews screen runs on a mock |
+| 40 | Rating scale and minimum rating | Backend | RESOLVED | GET /reference-data returned ratingScaleMax 5 on dev. Search supports minRating. |
+| 41 | Customer reviews endpoint | Backend | RESOLVED | Verified GET /search/workers/{workerId}/ratings on dev on 14 December 2026. The selected worker had no reviews. |
 | 42 | `GET /shortlist` entry shape (card inline vs wrapped) and whether `meta.total` is returned | Backend | OPEN | Parser accepts inline, `card` or `worker`; paging stops when `total` is missing |
 | 43 | "Others" / custom service request (BUG-CUST-014) | Product / Backend | ANSWERED (backend dev, 2026-11-30; not verified against a live server) | Category code `OTHER`; description sent as `requirementNote`; no worker -> `canRequestAdminMatching` -> `POST /bookings` without `workerId`. Description is required in the app only (server optional) |
+| 44 | How should a truly flexible service window be represented? | Backend | OPEN | Search now supports `weekdays` for recurring work. Creating a booking requires a time pair. The current flexible interview flow uses the worker's first returned window. |
+| 45 | Same-day notice for interview slots | Backend | OPEN | At 15:31:23 IST on 14 December, GET /search/workers/{workerId}/slots returned 16:00 on that date. The published description specifies one hour of notice. Which behavior is intended? |
+| 46 | Round 2 staging verification | Ops and backend | OPEN | Confirm the running staging revision and endpoint. Render and Supabase setup, Razorpay test mode and webhook, test bookings and admin access are pending. Keep credentials outside the customer app. |
+| 47 | Can the delivery log link the reported December worker declines to their original matches and distinguish timeout from manual decline? | Backend | OPEN | The new wording is on main at `afc528a`. Staging delivery and the original event history remain unverified. Check the full booking ID, event ID and timestamps. Earlier customer app builds displayed the ID suffix, while new notifications use the prefix. |
+| 48 | Reconcile approved Babysitter and Cleaning Helper choices with the dev catalog's allowedEngagements | Product and backend | OPEN | See [journey review](reports/WORKER_SEARCH_INTERVIEW_REVIEW.md). Existing approved overrides remain in place. |
 
 ## Worker search and interview audit (2026-12-14)
 

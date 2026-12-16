@@ -178,14 +178,13 @@ void main() {
       await _tap(t, 'ticket_category_c1');
       await t.enterText(k('ticket_description_field'), _text);
       await t.pump();
+      final chip = k('ticket_related_chip');
+      expect(
+        find.descendant(of: chip, matching: find.textContaining('BK_204')),
+        findsOneWidget,
+      );
       await t.tap(
-        find.descendant(
-          of: find.ancestor(
-            of: find.textContaining('bk_2048'.substring(3)),
-            matching: find.byType(Row),
-          ),
-          matching: find.byIcon(Icons.close_rounded),
-        ),
+        find.descendant(of: chip, matching: find.byIcon(Icons.close_rounded)),
       );
       await _settle(t);
       await _tap(t, 'ticket_submit_btn');

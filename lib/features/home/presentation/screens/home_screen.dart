@@ -310,9 +310,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     return [
       HomeAttendance(attendance: data.todayAttendance),
-      if (data.activeBooking != null || data.upcomingInterview != null) ...[
+      if (data.activeBooking != null ||
+          data.activeBookingsTotal > 0 ||
+          data.upcomingInterview != null) ...[
         ActivityCard(
           booking: data.activeBooking,
+          activeBookingsTotal: data.activeBookingsTotal,
           interview: data.upcomingInterview,
           now: DateTime.now(),
         ),

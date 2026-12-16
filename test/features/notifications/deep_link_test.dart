@@ -442,11 +442,46 @@ void displayTests() {
         ..add(msg)
         ..add(msg);
       await settle(t);
-      expect(d.shown, hasLength(2));
+      expect(d.shown.single.body, 'Booking #B1 · There');
+      expect(d.shown.single.data, msg.data);
       expect(find.byKey(const Key('notif_banner_1')), findsNothing);
       expect(inbox.acks.map((a) => a.status), ['RECEIVED', 'DISPLAYED']);
     },
   );
+
+  for (final system in [true, false]) {
+    testWidgets(
+      'Detailed decline keeps one booking reference, system display $system',
+      (t) async {
+        final d = _FakeDisplay(shows: system);
+        final (_, _, push) = await boot(t, d);
+        const decline = PushMessage(
+          title: 'Worker did not respond in time',
+          body:
+              'The matched worker did not respond in time for booking #725DB7 (service date: 7 Nov 2026). We are finding another worker for you.',
+          data: {
+            'notificationId': 'timeout01',
+            'event': 'WORKER_DECLINED',
+            'routeType': 'booking',
+            'routeId': '725db7a1-f171-4cba-8801-38d71aff0011',
+          },
+        );
+        push.foreground
+          ..add(decline)
+          ..add(decline);
+        await settle(t);
+        if (system) {
+          expect(d.shown.single.body, decline.body);
+          expect(d.shown.single.title, decline.title);
+          expect(d.shown.single.data, decline.data);
+        } else {
+          expect(find.text(decline.body!), findsOneWidget);
+          expect(find.textContaining('#725DB7'), findsOneWidget);
+          expect(find.textContaining('FF0011'), findsNothing);
+        }
+      },
+    );
+  }
 
   testWidgets('foreground: display refused -> banner, no DISPLAYED ack', (
     t,

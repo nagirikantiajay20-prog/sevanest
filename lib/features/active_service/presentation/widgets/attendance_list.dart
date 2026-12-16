@@ -15,7 +15,6 @@ String attendanceLabel(AppLocalizations l, AttendanceStatus s) => switch (s) {
   AttendanceStatus.present => l.attendancePresent,
   AttendanceStatus.absent => l.attendanceAbsent,
   AttendanceStatus.late => l.attendanceLate,
-  AttendanceStatus.halfDay => l.attendanceHalfDay,
   AttendanceStatus.leave => l.attendanceLeave,
   AttendanceStatus.exception => l.attendanceException,
   AttendanceStatus.unknown => l.attendanceUnknown,
@@ -25,7 +24,6 @@ String attendanceLabel(AppLocalizations l, AttendanceStatus s) => switch (s) {
 (Color, Color) _badge(AttendanceStatus s) => switch (s) {
   AttendanceStatus.present => (AppColors.tealD6EFEA, AppColors.teal0B5A53),
   AttendanceStatus.late ||
-  AttendanceStatus.halfDay ||
   AttendanceStatus.exception => (AppColors.warnBg, AppColors.orange8A4B06),
   AttendanceStatus.absent => (AppColors.rose100, AppColors.rose800),
   AttendanceStatus.leave ||
@@ -143,6 +141,12 @@ class _RowState extends State<_Row> {
     final e = widget.entry;
     final day = e.day;
     final times = checkTimes(l10n, e);
+    final recorder = switch (e.recordedBy) {
+      AttendanceRecorder.worker => l10n.attendanceByWorker,
+      AttendanceRecorder.customer => l10n.attendanceByCustomer,
+      AttendanceRecorder.admin => l10n.attendanceByAdmin,
+      null => null,
+    };
     final (fill, ink) = _badge(e.status);
     final small = AppText.body.copyWith(fontSize: 14, color: dsText);
     return InkWell(
@@ -190,10 +194,10 @@ class _RowState extends State<_Row> {
             ),
             if (times != null)
               Text(times, key: Key('attendance_times_${e.date}'), style: small),
-            if (e.recordedByCustomer)
+            if (recorder != null)
               Text(
-                l10n.attendanceReportedByYou,
-                key: Key('attendance_by_you_${e.date}'),
+                recorder,
+                key: Key('attendance_recorder_${e.date}'),
                 style: small,
               ),
             if (_open && e.note != null)

@@ -50,8 +50,9 @@ class NotificationListNotifier
     final page = await ref
         .read(notificationRepositoryProvider)
         .list(unreadOnly: unreadOnly);
+    final ids = <String>{};
     return const PagedState<AppNotification>().appended(
-      page.items,
+      page.items.where((item) => ids.add(item.id)).toList(),
       page.nextCursor,
     );
   }
@@ -85,7 +86,13 @@ class NotificationListNotifier
       final page = await ref
           .read(notificationRepositoryProvider)
           .list(unreadOnly: unreadOnly, cursor: cur.nextCursor);
-      state = AsyncData(cur.appended(page.items, page.nextCursor));
+      final ids = cur.items.map((item) => item.id).toSet();
+      state = AsyncData(
+        cur.appended(
+          page.items.where((item) => ids.add(item.id)).toList(),
+          page.nextCursor,
+        ),
+      );
     } on Object catch (e) {
       state = AsyncData(cur.failedMore(e));
     }

@@ -16,8 +16,12 @@ No eligibility endpoint, no tags, no `rebook`. See BACKEND_REQUESTS 28-36.
 **Rules:** no face-recognition/GPS attendance (V2). Show **only** statuses backend provides. Rating only when `allowedActions` has `rate`.
 
 ## Screen 10.1 — Active Service (`/services/current`)
-Entry points: Home active card (via booking detail), Booking detail "View active service". If no `bookingId` and exactly one active booking → use it; if several → picker list.
-Elements: worker card, service/engagement, schedule, location, "Today" status block, attendance list (date, status label, remark if any), action row.
+Home's active card, today's attendance and Booking detail open the associated service. Account opens the current services list. When no ID is supplied, check further pages before showing an empty result. Open a single result directly once the full list is known.
+
+Booking detail offers `service_start_btn` for a confirmed booking with `start` from the agreed India date. Confirm arrival before sending `POST /bookings/{id}/start`. Both Booking detail and Active Service offer `service_complete_btn` with `complete` on an active booking. Confirm that the entire service has ended before sending `POST /bookings/{id}/complete`. Use an idempotency key and re-read the booking after either action. An inactive link shows the current status and offers the booking or an eligible rating.
+The attendance list shows each date, status, check times, recorder role and optional note. Display the role from `recordedBy` only for `WORKER`, `CUSTOMER` or `ADMIN`. The summary counts present, absent, exception, late and leave. Prefer the server's `recorded` total.
+
+For a missing day, keep the request key for retries of the same booking, day and trimmed note within the form. Changing any of those fields uses a separate key. On `IDEMPOTENCY_KEY_REUSED`, leave the report open for review and a manual retry. On `IDEMPOTENCY_IN_PROGRESS`, keep its key. Refresh attendance on `ATTENDANCE_ALREADY_RECORDED`. On `BOOKING_NOT_ACTIVE`, disable submission and refresh the booking.
 | Element | Key | Visible when | On tap | Result |
 |---|---|---|---|---|
 | Worker card | `service_worker_card` | always | — | **push `/workers/:id`** |

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
@@ -19,15 +21,32 @@ final bookingRepositoryProvider = Provider<BookingRepository>((ref) {
         );
 });
 
+/// Timed reads only. The backend decides whether the service has started.
+void refreshAtServiceBoundary(Ref ref, DateTime? boundary) {
+  if (boundary == null) return;
+  final delay = boundary.difference(ref.read(nowProvider)());
+  final timer = Timer(delay, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+}
+
 /// One booking. Re-read after every action and on app resume.
 final bookingProvider = FutureProvider.autoDispose.family<Booking, String>((
   ref,
   id,
-) {
+) async {
   ref.watch(mockApiProvider);
   final cancel = CancelToken();
   ref.onDispose(cancel.cancel);
-  return ref.read(bookingRepositoryProvider).get(id, cancel: cancel);
+  final booking = await ref
+      .read(bookingRepositoryProvider)
+      .get(id, cancel: cancel);
+  if (ref.mounted) {
+    refreshAtServiceBoundary(
+      ref,
+      booking.nextServiceRefresh(ref.read(nowProvider)()),
+    );
+  }
+  return booking;
 });
 
 /// The customer's bookings, newest first. Current / Past is a filter over this one list because
@@ -37,7 +56,19 @@ class BookingListNotifier extends AsyncNotifier<PagedState<Booking>> {
   Future<PagedState<Booking>> build() async {
     ref.watch(mockApiProvider);
     final page = await ref.read(bookingRepositoryProvider).list();
+    if (ref.mounted) _schedulePage(page);
     return const PagedState<Booking>().appended(page.items, page.nextCursor);
+  }
+
+  void _schedulePage(BookingPage page) {
+    final now = ref.read(nowProvider)();
+    final starts =
+        page.items
+            .map((b) => b.nextServiceRefresh(now))
+            .whereType<DateTime>()
+            .toList()
+          ..sort();
+    refreshAtServiceBoundary(ref, starts.firstOrNull);
   }
 
   Future<void> refresh() async {
@@ -54,9 +85,12 @@ class BookingListNotifier extends AsyncNotifier<PagedState<Booking>> {
     if (cur == null || !cur.canLoadMore) return;
     state = AsyncData(cur.loadingMore());
     try {
-      final page = await ref
+      final request = ref;
+      final page = await request
           .read(bookingRepositoryProvider)
           .list(cursor: cur.nextCursor);
+      if (!request.mounted) return;
+      _schedulePage(page);
       state = AsyncData(cur.appended(page.items, page.nextCursor));
     } on Object catch (e) {
       state = AsyncData(cur.failedMore(e));

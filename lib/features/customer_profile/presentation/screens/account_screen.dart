@@ -156,6 +156,12 @@ class AccountScreen extends ConsumerWidget {
                 () => context.push(Routes.interviews),
               ),
               row(
+                'account_active_services_btn',
+                Icons.home_work_outlined,
+                l10n.serviceActiveList,
+                () => context.push(Routes.serviceCurrent),
+              ),
+              row(
                 'account_history_btn',
                 Icons.history_rounded,
                 l10n.accountHistory,

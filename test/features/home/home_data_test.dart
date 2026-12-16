@@ -78,17 +78,42 @@ void main() {
           ShortlistPreview(workerId: 'w', name: 'A', service: 'Cook'),
         ],
         unreadCount: 2,
+        activeBookingsTotal: 3,
       );
       final back = HomeData.fromJson(d.toJson());
       expect(back.activeBooking?.stage, BookingStage.active);
+      expect(back.activeBooking?.reference, 'SN-1');
       expect(back.activeBooking?.initials, 'LD');
       expect(back.upcomingInterview?.startsAt, now);
       expect(back.shortlist.single.workerId, 'w');
       expect(back.unreadCount, 2);
+      expect(back.activeBookingsTotal, 3);
+      expect(back.asCached().activeBookingsTotal, 3);
       expect(back.isNewUser, isFalse);
       expect(const HomeData().isNewUser, isTrue);
     });
   });
+
+  test(
+    'Old Home snapshots update a suffix reference and tolerate missing totals',
+    () {
+      final snapshot = HomeData.fromJson({
+        'activeBooking': {
+          'id': '725db7a1-f171-4cba-8801-38d71aff0011',
+          'reference': 'FF0011',
+          'stage': 'active',
+          'workerName': 'Asha',
+          'service': 'Cook',
+          'engagement': '',
+          'startLabel': '',
+        },
+        'shortlist': <dynamic>[],
+      });
+      expect(snapshot.activeBooking?.reference, '725DB7');
+      expect(snapshot.activeBookingsTotal, 0);
+      expect(snapshot.isNewUser, isFalse);
+    },
+  );
 
   group('HomeRepositoryMock', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));

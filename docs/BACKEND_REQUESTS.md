@@ -129,10 +129,10 @@ Razorpay yet (no keys), only against mocks and the documented shapes.
     Razorpay SDK gets `key = keyId`, `order_id = orderId`, `amount`, `currency`. `verify` takes
     `providerPaymentId = razorpay_payment_id` and `signature = razorpay_signature`; `razorpay_order_id`
     is not sent. CLOSED (2026-10-14): the `fake` gateway is removed (it only worked in backend tests);
-    staging runs Razorpay test mode (`PAYMENT_PROVIDER=razorpay`, test key). The backend paid a booking
+    the earlier staging run used Razorpay test mode (`PAYMENT_PROVIDER=razorpay`, test key). The backend paid a booking
     end to end with it: order -> Razorpay checkout -> verify 200 SUCCEEDED -> booking CONFIRMED. A
     checkout that is not `razorpay` with a `keyId` still ends in "didn't go through" (`CHECKOUT_UNSUPPORTED`).
-    Live test customers: +919999900001 / +919999900002, OTP 123456 (set `SEVANEST_LIVE`).
+    Update 2026-12-15. The current staging setup and test bookings are pending (OPEN_QUESTIONS 46).
 21. **Receipt - answered.** `GET /payments/{id}/receipt` (409 `RECEIPT_NOT_AVAILABLE` before payment,
     404 for another customer). The app renders it. UPDATE 2026-10-14: `GET /payments/{id}/receipt/pdf`
     is added (same 404/409 errors; a payment receipt, NOT a GST tax invoice, which waits on the client).
@@ -197,10 +197,11 @@ Items 28-36 above are answered. Built in the app:
 - **28 customer attendance:** works for the customer's own bookings (others 404).
 - **29 statuses:** `LATE` and `LEAVE` exist; every row has `checkInAt` / `checkOutAt` (null until the worker taps).
   The summary adds `late`, `leave`, `scheduledWindow {from,to}` and `worker`. Shown as badges, "In 8:25 AM · Out
-  12:05 PM", "Scheduled 8 AM - 12 PM". Unknown statuses still read "Updated". **Q-101:** LATE / LEAVE / the times
-  await client sign-off.
+  12:05 PM", "Scheduled 8 AM - 12 PM". Unknown statuses still read "Updated". The 2026-12-15 clarification
+  confirms that `recorded` sums present, absent, late, leave and exception. The API rejects `HALF_DAY`.
 - **30 customer exception:** built as "Report a missing day" on the active service screen (ACTIVE booking only, day
-  from the start date to today, note 1-500; 409 = day already has an entry).
+  from the start date through today in India, note 1-500). A 409 distinguishes `ATTENDANCE_ALREADY_RECORDED`
+  from `BOOKING_NOT_ACTIVE`.
 - **31 history:** `GET /customers/me/booking-history` (`year`, `category`, `search`, `status`) and `/summary`
   (`totalServices`, `distinctWorkers`, `totalSpentMinor`, `currency`). **Q-104:** "total spent" includes money still
   held; the app shows the server's number as "total spent".
@@ -459,6 +460,8 @@ Numbers match our message.
 - **021 (decided):** direct phone call at `CONFIRMED` only (app rule). **Pending:** `InterviewWorkerView.phone` is not in `docs/openapi.json`, and `GET /interviews/{interviewId}` is typed `InterviewView` (no `worker`). The app reads `worker.phone` from the detail and, when it has no `worker`, from `GET /interviews?status=CONFIRMED`. Confirm the field is deployed and whether the detail route returns it.
 
 ## Interview / Trial availability and customer phone (2026-11-08)
+
+> **Update on 14 December 2026.** The interview eligibility dependency below is resolved on dev. CreateBookingDto now accepts `forInterview: true`. The customer app uses it for the interview or trial parent booking. Both writes and request readback were verified for an interview. [Journey review](reports/WORKER_SEARCH_INTERVIEW_REVIEW.md)
 
 - **Observed:** a Trial for 7 Nov 4 PM (worker shown free 4-7 PM) was refused with "The worker is not available for this requirement." That text is the backend's, not the app's. The app sends two writes: `POST /bookings` (with `workerId`, the customer's requirement hours as `availableFrom/availableTo`, or the worker's own window when the requirement is flexible) and then `POST /interviews {bookingId,type,preferredAt}`. The wording ("requirement") and the 422 `WORKER_NOT_ELIGIBLE` code point at the **booking** step, which checks the worker against the requirement hours, not the interview time. `GET /search/workers/{id}/slots` (the interview rule) had already listed 4 PM as free.
 - **BLOCKED (backend decision):** an interview needs a MATCHED booking, and `POST /bookings` applies the regular requirement-availability check. To make Interview independent of service availability the backend must either (a) skip the requirement-hours eligibility check when the booking is created only to host an `INTERVIEW`, or (b) allow `POST /interviews` for a worker without a prior MATCHED booking. The app cannot do this: sending different hours would change the customer's real requirement.

@@ -1,5 +1,7 @@
 # Module 13 — Notifications (Push, Centre, Deep Links)
 
+For `WORKER_DECLINED`, display the supplied title and full inbox body. The server distinguishes non-response from rejection and decides which names, dates and reasons can be shown. For legacy messages, add the booking reference from the validated destination when missing. Never infer the actor, reason or link from text. Keep the full route ID for navigation.
+
 > **Built on the real contract (docs/backend_openapi_2026-10-13.json), which overrides the routes assumed below.**
 > Backend: `GET /notifications` (`unreadOnly`, paged; item `{id, event, title, body, route:{type,id}, readAt, createdAt}`), `POST /notifications/{id}/read`, `POST /notifications/read-all`, `GET /notifications/unread-count`, `PUT /auth/device-token {token, platform: ANDROID|IOS}` (binds the token to the session; `DELETE /auth/device-token` unbinds the current session only; logout calls it, then deletes the token on the device).
 > Deep links: ONE mapper (`routeForNotification` / `routeForPushData`); entities open through `/open?to=<route>`, which reads the entity fresh. Push is behind `PushService` (Firebase when configured, no-op otherwise). Not built, no backend support: settings sheet, per-row mark-unread / delete. See BACKEND_REQUESTS 51-54.

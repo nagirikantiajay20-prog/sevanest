@@ -12,6 +12,7 @@ import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/replacement/data/replacement_repository_mock.dart';
 import 'package:sevanest_customer/features/replacement/domain/replacement.dart';
 import 'package:sevanest_customer/features/replacement/presentation/providers/replacement_providers.dart';
@@ -20,6 +21,7 @@ import 'package:sevanest_customer/features/worker_search/data/worker_search_repo
 import 'package:sevanest_customer/features/worker_search/domain/worker_search.dart';
 
 import '../../helpers/discover_harness.dart';
+import '../../helpers/fakes.dart' show FakeHomeRepository;
 
 Future<void> settle(WidgetTester t) async {
   for (var i = 0; i < 3; i++) {
@@ -1173,6 +1175,57 @@ void main() {
   });
 
   group('withdraw (REP-11)', () {
+    for (final withdraw in [false, true]) {
+      testWidgets(
+        'replacement updates Home on ${withdraw ? "withdraw" : "create"}',
+        (t) async {
+          if (withdraw) rep.items['rp1'] = _r(id: 'rp1');
+          final env = await open(
+            t,
+            withdraw ? '/replacements/rp1' : '/replacements/new?bookingId=b1',
+          );
+          final home =
+              env.container.read(homeRepositoryProvider) as FakeHomeRepository;
+          final sub = env.container.listen(homeProvider, (_, _) {});
+          addTearDown(sub.close);
+          await env.container.read(homeProvider.future);
+          final before = home.fetchCalls;
+          if (withdraw) {
+            await tapKey(t, 'replacement_withdraw_btn');
+            await tapKey(t, 'replacement_withdraw_confirm_btn');
+            expect(rep.cancelCalls, 1);
+          } else {
+            await submitReason(t, 'worker_change_reason_WORK_QUALITY');
+            await tapKey(t, 'replacement_submit_btn');
+            await tapKey(t, 'replacement_confirm_btn');
+            expect(rep.createCalls, 1);
+          }
+          expect(home.fetchCalls, greaterThan(before));
+        },
+      );
+    }
+
+    testWidgets('pending withdrawal does not claim the request changed', (
+      t,
+    ) async {
+      rep.items['rp1'] = _r(id: 'rp1');
+      rep.cancelFails = const ConflictFailure(
+        'pending',
+        'IDEMPOTENCY_IN_PROGRESS',
+      );
+      await open(t, '/replacements/rp1');
+      await tapKey(t, 'replacement_withdraw_btn');
+      await tapKey(t, 'replacement_withdraw_confirm_btn');
+      expect(
+        find.text(
+          'Your request is still being processed. Please wait a moment.',
+        ),
+        findsOneWidget,
+      );
+      expect(k('replacement_banner_cancelled'), findsNothing);
+      expect(rep.cancelCalls, 1);
+    });
+
     testWidgets('Cancel request asks first, then cancels once', (t) async {
       rep.items['rp1'] = _r(id: 'rp1');
       await open(t, '/replacements/rp1');
@@ -1497,6 +1550,32 @@ void main() {
         expect(k('replacement_alt_cook-5'), findsOneWidget);
       },
     );
+
+    testWidgets('pending selection keeps the worker and the retry key', (
+      t,
+    ) async {
+      rep.items['rp1'] = ready();
+      rep.selectFails = const ConflictFailure(
+        'pending',
+        'IDEMPOTENCY_IN_PROGRESS',
+      );
+      await open(t, '/replacements/rp1');
+      await tapKey(t, 'replacement_alt_cook-5');
+      await tapKey(t, 'replacement_select_btn');
+      await tapKey(t, 'replacement_select_confirm_btn');
+      expect(
+        find.text(
+          'Your request is still being processed. Please wait a moment.',
+        ),
+        findsOneWidget,
+      );
+      rep.selectFails = null;
+      await tapKey(t, 'replacement_select_btn');
+      await tapKey(t, 'replacement_select_confirm_btn');
+      expect(rep.selectCalls, 2);
+      expect(rep.selectKeys.toSet(), hasLength(1));
+      expect(find.text('Replacement confirmed'), findsOneWidget);
+    });
 
     testWidgets('Offline: Confirm locked with the design hint, Retry selects', (
       t,

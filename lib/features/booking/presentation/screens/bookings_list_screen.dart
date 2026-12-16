@@ -139,14 +139,10 @@ class _Tile extends StatelessWidget {
   const _Tile(this.booking);
   final Booking booking;
 
-  /// Payment state the backend's status implies; nothing before a worker is confirmed.
+  /// The booking supplies receipt eligibility, including refunded payments.
   String? _payment(AppLocalizations l10n) => switch (booking.status) {
     BookingStatus.pendingPayment => l10n.bookingPayUnpaid,
-    BookingStatus.confirmed ||
-    BookingStatus.active ||
-    BookingStatus.replacementRequested ||
-    BookingStatus.replaced ||
-    BookingStatus.completed => l10n.bookingPayPaid,
+    _ when booking.canViewReceipt => l10n.bookingReceiptAvailable,
     _ => null,
   };
 

@@ -6,6 +6,7 @@ import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/sn_button.dart';
 import 'package:sevanest_customer/features/active_service/presentation/providers/service_providers.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 import 'package:uuid/uuid.dart';
@@ -30,9 +31,9 @@ class RaiseExceptionSheet extends ConsumerStatefulWidget {
 
 class _State extends ConsumerState<RaiseExceptionSheet> {
   final _note = TextEditingController();
-  // One key per report: a retry of the same day and note reuses it, an edited one gets a new key.
-  String? _key;
-  String? _sentReport;
+  // A retry of the same payload must keep its key after an ambiguous response.
+  final _keys = <(String, String, String), String>{};
+  bool _inactive = false;
   DateTime? _date;
   var _sending = false;
   String? _error;
@@ -49,62 +50,72 @@ class _State extends ConsumerState<RaiseExceptionSheet> {
   Future<void> _pick() async {
     final d = await showDatePicker(
       context: context,
-      initialDate: widget.today,
+      initialDate: _date ?? widget.today,
+      currentDate: widget.today,
       firstDate: widget.first.isAfter(widget.today)
           ? widget.today
           : widget.first,
       lastDate: widget.today,
     );
-    if (d != null) setState(() => _date = d);
+    if (mounted && d != null && d != _date) {
+      setState(() {
+        _date = d;
+        _error = null;
+      });
+    }
   }
 
   Future<void> _send() async {
     final date = _date;
     final note = _note.text.trim();
-    if (date == null || note.isEmpty || _sending) return;
+    if (date == null || note.isEmpty || _sending || _inactive) return;
+    final day = _iso(date);
+    final payload = (widget.bookingId, day, note);
+    final key = _keys.putIfAbsent(payload, () => const Uuid().v4());
     final l10n = AppLocalizations.of(context);
     setState(() {
       _sending = true;
       _error = null;
     });
-    final report = '${_iso(date)}|$note';
-    if (report != _sentReport) {
-      _sentReport = report;
-      _key = const Uuid().v4();
-    }
     try {
       await ref
           .read(attendanceRepositoryProvider)
           .raiseException(
             widget.bookingId,
-            date: _iso(date),
+            date: day,
             note: note,
-            idempotencyKey: _key!,
+            idempotencyKey: key,
           );
       if (mounted) Navigator.of(context).pop(true);
     } on Object catch (e) {
-      if (mounted) {
-        final code = e is ConflictFailure ? e.code : null;
-        final notActive = code == 'BOOKING_NOT_ACTIVE';
-        // The day already has an entry the list may not show yet. Other 409s (an in-progress
-        // repeat, an unknown code) keep their own message instead of claiming a duplicate.
-        final exists =
-            code == 'ATTENDANCE_ALREADY_RECORDED' ||
-            code == 'ATTENDANCE_EXISTS';
-        if (exists || notActive) {
-          ref
-            ..invalidate(attendanceProvider(widget.bookingId))
-            ..invalidate(attendanceSummaryProvider(widget.bookingId))
-            ..invalidate(bookingProvider(widget.bookingId));
-        }
-        setState(
-          () => _error = notActive
-              ? l10n.exceptionNotActive
-              : exists
-              ? l10n.exceptionExists
-              : failureMessage(l10n, e),
-        );
+      if (!mounted) return;
+      final id = widget.bookingId;
+      if (e is ConflictFailure && e.code == 'BOOKING_NOT_ACTIVE') {
+        _inactive = true;
+        ref
+          ..invalidate(bookingProvider(id))
+          ..invalidate(bookingListProvider)
+          ..invalidate(homeProvider);
+      } else if (e is ConflictFailure &&
+          e.code == 'ATTENDANCE_ALREADY_RECORDED') {
+        ref
+          ..invalidate(attendanceProvider(id))
+          ..invalidate(attendanceSummaryProvider(id))
+          ..invalidate(homeProvider);
+      } else if (e is ValidationFailure && e.code == 'IDEMPOTENCY_KEY_REUSED') {
+        // Wait for explicit review and resubmission with a fresh key.
+        _keys.remove(payload);
       }
+      setState(
+        () => _error = switch (e) {
+          ConflictFailure(code: 'BOOKING_NOT_ACTIVE') => l10n.exceptionInactive,
+          ConflictFailure(code: 'ATTENDANCE_ALREADY_RECORDED') =>
+            l10n.exceptionExists,
+          ValidationFailure(code: 'IDEMPOTENCY_KEY_REUSED') =>
+            l10n.exceptionKeyReused,
+          _ => failureMessage(l10n, e),
+        },
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -137,16 +148,16 @@ class _State extends ConsumerState<RaiseExceptionSheet> {
               label: Text(
                 _date == null ? l10n.exceptionDate : formatDate(_date!, locale),
               ),
-              onPressed: _sending ? null : _pick,
+              onPressed: _sending || _inactive ? null : _pick,
             ),
             const SizedBox(height: AppSpacing.sm),
             TextField(
               key: const Key('exception_note_field'),
               controller: _note,
-              enabled: !_sending,
+              enabled: !_sending && !_inactive,
               maxLength: 500,
               maxLines: 3,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _error = null),
               decoration: InputDecoration(labelText: l10n.exceptionNote),
             ),
             if (_error != null)
@@ -160,7 +171,11 @@ class _State extends ConsumerState<RaiseExceptionSheet> {
               key: const Key('exception_submit_btn'),
               label: l10n.exceptionSubmit,
               isLoading: _sending,
-              onPressed: _date == null || _note.text.trim().isEmpty
+              onPressed:
+                  _inactive ||
+                      _sending ||
+                      _date == null ||
+                      _note.text.trim().isEmpty
                   ? null
                   : _send,
             ),

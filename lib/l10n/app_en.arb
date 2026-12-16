@@ -362,6 +362,8 @@
     }
   },
   "homeViewAll": "View all",
+  "homeViewOpenBookings": "View all ({count})",
+  "@homeViewOpenBookings": {"placeholders": {"count": {"type": "int"}}},
   "homeSupportShortcut": "Need help with something?",
   "homeSupportShortcutBody": "Our support team is here for you.",
   "homeTopRated": "Top rated near you",
@@ -1155,6 +1157,22 @@
   "bookingTimeline": "Progress",
   "bookingPayNow": "Complete payment",
   "bookingViewService": "View active service",
+  "serviceStart": "Start service",
+  "serviceComplete": "Complete service",
+  "serviceStartQuestion": "Has your worker arrived?",
+  "serviceStartConfirm": "Start booking #{ref} only when your worker has arrived and is ready to begin.",
+  "@serviceStartConfirm": {"placeholders": {"ref": {"type": "String"}}},
+  "serviceCompleteQuestion": "End this booking?",
+  "serviceCompleteConfirm": "This ends booking #{ref} and stops attendance for all future days. Only continue if the entire service is finished.",
+  "@serviceCompleteConfirm": {"placeholders": {"ref": {"type": "String"}}},
+  "serviceTooEarly": "You can start this service on the agreed start date.",
+  "serviceUnconfirmed": "We couldn't confirm the change. Refresh the booking to check its status.",
+  "serviceChanged": "This booking has changed. Check its latest status before continuing.",
+  "serviceInactive": "This booking has no active service. Open the booking to see its current status.",
+  "serviceStartHint": "You can start this service on the agreed date once your worker arrives.",
+  "serviceStartsAt": "{date} at {time} IST",
+  "@serviceStartsAt": {"placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}},
+  "serviceActiveList": "Active services",
   "bookingRate": "Rate worker",
   "bookingReplace": "Request replacement",
   "bookingCancel": "Cancel booking",
@@ -1167,6 +1185,7 @@
   "bookingPreviousLink": "See the replaced booking",
   "bookingPaymentDue": "Payment due",
   "bookingPaymentNone": "No payment due",
+  "bookingReceiptAvailable": "Receipt available",
   "cancelSheetTitle": "Cancel this booking?",
   "cancelSheetReason": "Why are you cancelling?",
   "cancelReasonFound": "I found another worker",
@@ -1290,7 +1309,7 @@
       }
     }
   },
-  "interviewWorkerNotEligible": "This worker can't take this request for the hours in your requirement. Your choices are saved: change the requirement hours or pick another worker.",
+  "interviewWorkerNotEligible": "This worker is unavailable for your request. Review your requirements or choose another worker.",
   "interviewDuplicate": "You already have an open request with this worker.",
   "interviewComplete": "Mark as completed",
   "interviewSchedule": "Choose a time",
@@ -1324,7 +1343,7 @@
   "payViewReceipt": "View receipt",
   "payFailedTitle": "Payment didn't go through",
   "payFailedBody": "We couldn't complete your payment. You can try again.",
-  "payFailedDebitNote": "If any amount was debited, it will be refunded automatically.",
+  "payFailedDebitNote": "If you were charged, contact support before trying again.",
   "payRetry": "Try again",
   "payGetHelp": "Get help",
   "payClose": "Close",
@@ -1379,6 +1398,7 @@
   "txnMethodEmi": "EMI",
   "txnNoReceipt": "Issued once the payment succeeds",
   "txnNeedHelp": "Need help with this payment?",
+  "txnRefundAmount": "Refund amount",
   "payPayWith": "Pay with",
   "payFastest": "Fastest",
   "payMethodUpiNote": "Google Pay, PhonePe, Paytm and more",
@@ -1441,7 +1461,12 @@
   "serviceTodayTitle": "Today",
   "serviceTodayNone": "Not recorded yet",
   "serviceTodayUnavailable": "Couldn't load today's status",
-  "serviceMonthTitle": "This month",
+  "serviceMonthTitle": "This month · {recorded} recorded",
+  "@serviceMonthTitle": {
+    "placeholders": {
+      "recorded": {"type": "int"}
+    }
+  },
   "serviceBookingLink": "Booking details",
   "serviceSupport": "Report an issue",
   "attendanceTitle": "Attendance",
@@ -1451,6 +1476,9 @@
   "attendanceAbsent": "Absent",
   "attendanceException": "Exception",
   "attendanceUnknown": "Updated",
+  "attendanceByWorker": "Recorded by the worker",
+  "attendanceByCustomer": "Recorded by you",
+  "attendanceByAdmin": "Recorded by an administrator",
   "historyTitle": "Service history",
   "historyEmptyTitle": "No past services yet",
   "historyEmptyBody": "Completed and cancelled services will show up here.",
@@ -2042,7 +2070,8 @@
   "exceptionNote": "What happened",
   "exceptionSubmit": "Send report",
   "exceptionExists": "That day already has an entry.",
-  "exceptionNotActive": "This service is not active, so a missing day can't be reported.",
+  "exceptionInactive": "You can only report a missing day while the service is active.",
+  "exceptionKeyReused": "The previous request was for a different report. Check the date and note, then send again.",
   "exceptionSent": "Thanks, we've recorded it.",
   "ratingReviewTooLong": "Your review is too long. Please shorten it to {max} characters.",
   "@ratingReviewTooLong": {
@@ -2327,7 +2356,7 @@
   "interviewNowPickTime": "Now pick a time",
   "interviewReadyToSend": "Ready to send",
   "interviewSentTitle": "Request sent",
-  "interviewSentBody": "We have asked {name} for your {kind} on {when}. You will get a notification when they reply.",
+  "interviewSentBody": "Your {kind} request for {when} was sent to {name}. The time is pending their reply.",
   "@interviewSentBody": {
     "placeholders": {
       "name": {

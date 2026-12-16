@@ -55,7 +55,7 @@ void main() {
         final b = Booking.fromJson(
           _booking(s, paymentId: 'p1', allowed: const []),
         )!;
-        expect(b.actions, contains(BookingAction.receipt), reason: s);
+        expect(b.canViewReceipt, isTrue, reason: s);
       }
     });
 
@@ -63,15 +63,15 @@ void main() {
       final b = Booking.fromJson(
         _booking('ACTIVE', paymentId: null, allowed: const ['replace']),
       )!;
-      expect(b.actions, isNot(contains(BookingAction.receipt)));
+      expect(b.canViewReceipt, isFalse);
       expect(b.actions, contains(BookingAction.replace));
     });
 
     test('older response without paymentId keeps the status rule', () {
       final b = Booking.fromJson(_booking('ACTIVE', allowed: const []))!;
-      expect(b.actions, contains(BookingAction.receipt));
+      expect(b.canViewReceipt, isTrue);
       final done = Booking.fromJson(_booking('COMPLETED', allowed: const []))!;
-      expect(done.actions, isNot(contains(BookingAction.receipt)));
+      expect(done.canViewReceipt, isFalse);
     });
 
     test('active service link follows status, replace follows the backend', () {
@@ -90,7 +90,7 @@ void main() {
 
   group('R2-SVC-002/003 attendance', () {
     test('every contract status maps', () {
-      expect(attendanceStatusFrom('HALF_DAY'), AttendanceStatus.halfDay);
+      expect(attendanceStatusFrom('HALF_DAY'), AttendanceStatus.unknown);
       for (final s in ['PRESENT', 'ABSENT', 'LATE', 'LEAVE', 'EXCEPTION']) {
         expect(attendanceStatusFrom(s), isNot(AttendanceStatus.unknown));
       }
@@ -105,12 +105,12 @@ void main() {
         'note': 'Did not come',
         'recordedBy': 'CUSTOMER',
       })!;
-      expect(e.recordedByCustomer, isTrue);
+      expect(e.recordedBy, AttendanceRecorder.customer);
       final w = AttendanceEntry.fromJson({
         'date': '2026-12-14',
         'status': 'PRESENT',
       })!;
-      expect(w.recordedByCustomer, isFalse);
+      expect(w.recordedBy, isNull);
     });
   });
 }

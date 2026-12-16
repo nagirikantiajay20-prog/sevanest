@@ -86,10 +86,10 @@ class LocalPushDisplay implements PushDisplay {
             importance: Importance.max,
             priority: Priority.high,
             icon: 'ic_stat_notification',
-            // Expanding the notification shows the whole message, not one line.
-            styleInformation: m.body == null
-                ? null
-                : BigTextStyleInformation(m.body!),
+            styleInformation:
+                m.data['event'] == 'WORKER_DECLINED' && m.body != null
+                ? BigTextStyleInformation(m.body!)
+                : null,
           ),
           iOS: const DarwinNotificationDetails(
             presentAlert: true,

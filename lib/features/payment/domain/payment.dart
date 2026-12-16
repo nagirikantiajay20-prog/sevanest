@@ -36,9 +36,7 @@ String paymentStatusCode(PaymentStatus s) => switch (s) {
   PaymentStatus.unknown => '',
 };
 
-/// `checkout` of `POST /payments`: `{ gateway, keyId, orderId, amount, currency }`. Staging runs
-/// Razorpay test mode (`gateway: razorpay`, a test `keyId`); the old `fake` gateway is gone, and
-/// anything else is refused by [isRazorpay].
+/// Checkout returned by POST /payments or GET /payments/{id} for an open payment.
 class PaymentCheckout {
   const PaymentCheckout({
     required this.gateway,
@@ -89,6 +87,8 @@ PaymentMethod? paymentMethodFrom(Object? code) =>
 
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
 
+int? _refundMinor(Object? value) => value is int && value >= 0 ? value : null;
+
 class Payment {
   const Payment({
     required this.id,
@@ -106,8 +106,8 @@ class Payment {
     this.failureCode,
     this.failureReason,
     this.refundStatus,
-    this.refundedAt,
     this.refundAmountMinor,
+    this.refundedAt,
   });
 
   final String id;
@@ -121,7 +121,7 @@ class Payment {
   final DateTime? paidAt;
   final DateTime? createdAt;
 
-  /// Public gateway data from `POST /payments`; null once the payment is past checkout.
+  /// Public gateway data for an open payment.
   final PaymentCheckout? checkout;
 
   /// Null until the gateway answers.
@@ -140,14 +140,10 @@ class Payment {
 
   /// The gateway's refund state and when the refund went through; null until a refund exists.
   final String? refundStatus;
+  final int? refundAmountMinor;
   final DateTime? refundedAt;
 
-  /// Paise. The server sends it only for REFUND_PENDING / REFUNDED (equal to [amountMinor]); null
-  /// otherwise and on older responses, where no refund amount is shown.
-  final int? refundAmountMinor;
-
-  /// The customer can open the checkout: `PENDING` with a checkout (`CREATED` has none yet and is
-  /// started again with `POST /payments`).
+  /// An open order can resume only when the server supplies checkout details.
   bool get canPay =>
       (status == PaymentStatus.pending || status == PaymentStatus.created) &&
       checkout != null;
@@ -175,8 +171,8 @@ class Payment {
     failureCode: failureCode,
     failureReason: failureReason,
     refundStatus: refundStatus,
-    refundedAt: refundedAt,
     refundAmountMinor: refundAmountMinor,
+    refundedAt: refundedAt,
   );
 
   /// Nothing more will happen to the money without the customer (or support) acting.
@@ -216,13 +212,11 @@ class Payment {
       failureCode: _str(j['failureCode']),
       failureReason: _str(j['failureReason']),
       refundStatus: _str(j['refundStatus']),
+      refundAmountMinor: _refundMinor(j['refundAmountMinor']),
       refundedAt: DateTime.tryParse('${j['refundedAt']}'),
-      refundAmountMinor: _minor(j['refundAmountMinor']),
     );
   }
 }
-
-int? _minor(Object? v) => v is num ? v.toInt() : null;
 
 /// `GET /payments/{id}/receipt`: only once the payment has succeeded (409 `RECEIPT_NOT_AVAILABLE`
 /// before that). There is no PDF; the app renders it.
@@ -238,8 +232,8 @@ class Receipt {
     this.paymentMethodDetail,
     this.gatewayReference,
     this.status = PaymentStatus.unknown,
-    this.refundedAt,
     this.refundAmountMinor,
+    this.refundedAt,
   });
 
   final String receiptNumber;
@@ -252,8 +246,8 @@ class Receipt {
   final String? paymentMethodDetail;
   final String? gatewayReference;
   final PaymentStatus status;
-  final DateTime? refundedAt;
   final int? refundAmountMinor;
+  final DateTime? refundedAt;
 
   static Receipt? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -276,8 +270,8 @@ class Receipt {
       paymentMethodDetail: _str(j['paymentMethodDetail']),
       gatewayReference: _str(j['gatewayReference']),
       status: paymentStatusFrom(j['status']),
+      refundAmountMinor: _refundMinor(j['refundAmountMinor']),
       refundedAt: DateTime.tryParse('${j['refundedAt']}'),
-      refundAmountMinor: _minor(j['refundAmountMinor']),
     );
   }
 }

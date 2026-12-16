@@ -1,7 +1,10 @@
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/home/domain/home_data.dart';
 import 'package:sevanest_customer/features/home/presentation/home_widgets.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
@@ -51,45 +54,69 @@ class HomeAttendance extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 24),
       child: HomeCard(
         radius: 22,
-        child: Row(
-          key: const Key('home_attendance'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: AppColors.tealWash,
-              foregroundImage: a.photoUrl == null
-                  ? null
-                  : ResizeImage(NetworkImage(a.photoUrl!), width: 160),
-              onForegroundImageError: a.photoUrl == null ? null : (_, _) {},
-              child: Text(
-                a.workerName.isEmpty ? '' : a.workerName[0].toUpperCase(),
-                style: AppText.heading.copyWith(color: AppColors.teal),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.homeAttendanceTitle, style: AppText.meta),
-                  Text(
-                    a.workerName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.card.copyWith(fontWeight: FontWeight.w800),
+            Row(
+              key: const Key('home_attendance'),
+              children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.tealWash,
+                  foregroundImage: a.photoUrl == null
+                      ? null
+                      : ResizeImage(NetworkImage(a.photoUrl!), width: 160),
+                  onForegroundImageError: a.photoUrl == null ? null : (_, _) {},
+                  child: Text(
+                    a.workerName.isEmpty ? '' : a.workerName[0].toUpperCase(),
+                    style: AppText.heading.copyWith(color: AppColors.teal),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.homeAttendanceTitle, style: AppText.meta),
+                      if (a.bookingId.isNotEmpty)
+                        Text(
+                          l10n.homeBookingRef(
+                            Booking.shortReference(a.bookingId),
+                          ),
+                          key: const Key('home_attendance_reference'),
+                          style: AppText.meta,
+                        ),
+                      Text(
+                        a.workerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.card.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.end,
+                    style: AppText.label.copyWith(color: color),
+                  ),
+                ),
+              ],
             ),
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.end,
-                style: AppText.label.copyWith(color: color),
+            if (a.bookingId.isNotEmpty)
+              TextButton.icon(
+                key: const Key('home_attendance_open_btn'),
+                onPressed: () => context.push(
+                  '${Routes.serviceCurrent}?bookingId=${Uri.encodeComponent(a.bookingId)}',
+                ),
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: Text(l10n.bookingViewService),
               ),
-            ),
           ],
         ),
       ),

@@ -12,6 +12,7 @@ import 'package:sevanest_customer/features/authentication/presentation/widgets/a
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/domain/worker_change.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/replacement/domain/replacement.dart';
 import 'package:sevanest_customer/features/replacement/presentation/providers/replacement_providers.dart';
 import 'package:sevanest_customer/features/replacement/presentation/replacement_labels.dart';
@@ -146,11 +147,12 @@ class _State extends ConsumerState<ReplacementRequestScreen> {
 
   /// The request is made: open its status.
   void _markCreated(Replacement r) {
+    if (!mounted) return;
     ref
+      ..invalidate(homeProvider)
       ..invalidate(bookingProvider(_id))
       ..invalidate(bookingListProvider)
       ..invalidate(openReplacementProvider(_id));
-    if (!mounted) return;
     setState(() {
       _created = r;
       _offline = false;

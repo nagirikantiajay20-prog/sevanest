@@ -160,6 +160,7 @@ void main() {
         ),
       );
       final h = await repo.fetch();
+      expect(h.activeBookingsTotal, 2);
       expect(h.activeBooking!.workerName, 'Ramesh K.');
       expect(h.activeBooking!.initials, 'RK');
       expect(h.activeBooking!.verified, isTrue);

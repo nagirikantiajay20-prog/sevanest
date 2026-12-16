@@ -1,4 +1,5 @@
 import 'package:sevanest_customer/app/router/routes.dart';
+import 'package:sevanest_customer/features/booking/domain/booking.dart';
 
 /// `InboxItemView.route`: the deep link `{type, id}` of a notification.
 class NotificationTarget {
@@ -31,6 +32,11 @@ class AppNotification {
   final DateTime createdAt;
 
   bool get isRead => readAt != null;
+  String? get bookingReference => notificationBookingReference(
+    routeForNotification(target?.type, target?.id),
+    title: title,
+    body: body,
+  );
 
   /// Events whose message carries details (reason, service date) that must not be cut off.
   bool get showsFullBody => event == 'WORKER_DECLINED';
@@ -117,6 +123,27 @@ abstract interface class NotificationRepository {
 
 /// An id that can go into a path: the backend's ids are uuids or short tokens.
 final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+/// Supplement legacy messages only. Never derive a destination from message text.
+String? notificationBookingReference(
+  String route, {
+  String? title,
+  String? body,
+}) {
+  final match = RegExp(
+    r'^/(?:bookings|ratings)/([A-Za-z0-9_-]{1,64})$',
+  ).firstMatch(route);
+  if (match == null) return null;
+  final reference = Booking.shortReference(match[1]!);
+  final included = RegExp(
+    '#${RegExp.escape(reference)}(?![A-Za-z0-9_-])',
+    caseSensitive: false,
+  );
+  if (included.hasMatch(title ?? '') || included.hasMatch(body ?? '')) {
+    return null;
+  }
+  return reference;
+}
 
 /// THE one place a notification or push payload becomes a route (docs/modules/13). The payload is
 /// only a hint: the screen it opens reads the entity fresh. Unknown type, or a missing or odd id,
