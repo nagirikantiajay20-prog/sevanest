@@ -1,10 +1,10 @@
 // Module 13: push lifecycle. NOT-05 (token on sign-in, on refresh, dropped on logout), NOT-06 (the
 // permission pre-prompt), NOT-07 (permission denied: the app works, Account says Off).
 // Firebase itself cannot run here (no config files): everything goes through the fake PushService.
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/session/auth_state.dart';
 import 'package:sevanest_customer/features/notifications/domain/push_service.dart';

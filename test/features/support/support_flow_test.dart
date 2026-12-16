@@ -1,7 +1,7 @@
 // Module 12 flows (SUP-12, Flow J): Support -> New ticket -> Submit -> Detail -> a status update
 // after a refresh; and payment failed -> Get help -> ticket created -> ticket detail -> reply.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/payment/data/payment_services.dart';
 import 'package:sevanest_customer/features/payment/domain/payment.dart';
 import 'package:sevanest_customer/features/payment/presentation/providers/payment_providers.dart';

@@ -1,8 +1,8 @@
 // Network images: a failed or expired link must never throw into the UI, and decode sizes stay bounded.
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/addresses/presentation/widgets/home_photo_field.dart';
 
 import '../helpers/fakes.dart';

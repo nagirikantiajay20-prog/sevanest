@@ -1,7 +1,7 @@
 // AGENTS §68 Flow A (AUTH-17): launch -> login -> OTP -> profile setup (with home address) -> Home,
 // in one run on the real app + router with fake backends.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/addresses/presentation/providers/address_providers.dart';
 import 'package:sevanest_customer/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:sevanest_customer/features/authentication/presentation/screens/otp_screen.dart';

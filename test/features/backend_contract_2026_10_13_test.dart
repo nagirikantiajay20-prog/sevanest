@@ -184,6 +184,18 @@ void main() {
       expect((await repo.fetch()).activeBooking!.verified, isFalse);
     });
 
+    test('a CONFIRMED booking is at the Confirmed step, not Matched', () async {
+      final repo = HomeRepositoryRemote(
+        dio(
+          (o) async => jsonBody(
+            '{"activeBooking":{"id":"bk-1","status":"CONFIRMED"}}',
+            200,
+          ),
+        ),
+      );
+      expect((await repo.fetch()).activeBooking!.stage, BookingStage.confirmed);
+    });
+
     test(
       'sends If-None-Match after the first load and reuses the body on 304',
       () async {

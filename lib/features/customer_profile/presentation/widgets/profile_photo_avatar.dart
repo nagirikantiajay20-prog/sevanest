@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
@@ -223,6 +223,9 @@ class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar> {
       try {
         await ref.read(profilePhotoProvider.notifier).remove();
         message = l10n.profilePhotoDeleted;
+      } on NotFoundFailure {
+        // This server has no delete route yet: the photo stays, and no success is claimed.
+        message = l10n.profilePhotoDeleteUnavailable;
       } on AppFailure catch (f) {
         message = failureMessage(l10n, f);
       }

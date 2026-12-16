@@ -53,6 +53,7 @@ class PaymentFlowState {
     this.bookingStatus,
     this.notice,
     this.bookingId,
+    this.reconciled = false,
   });
 
   final PayPhase phase;
@@ -72,10 +73,17 @@ class PaymentFlowState {
   final PayNotice? notice;
   final String? bookingId;
 
+  /// The unresolved payment has been looked at again (a manual check, or the first automatic
+  /// checks) and is still unpaid. Until then paying again is not offered.
+  final bool reconciled;
+
   /// The checkout may be opened again on the same order: its earlier result was never seen, the
   /// gateway did not report it paid, and the checkout for this payment is at hand.
   bool get canPayAgain =>
-      phase == PayPhase.pending && resumed && (payment?.canPay ?? false);
+      phase == PayPhase.pending &&
+      resumed &&
+      reconciled &&
+      (payment?.canPay ?? false);
 
   PaymentFlowState copyWith({
     PayPhase? phase,
@@ -89,6 +97,7 @@ class PaymentFlowState {
     PayNotice? notice,
     bool clearNotice = false,
     String? bookingId,
+    bool? reconciled,
   }) => PaymentFlowState(
     phase: phase ?? this.phase,
     payment: payment ?? this.payment,
@@ -98,6 +107,7 @@ class PaymentFlowState {
     bookingStatus: clearBooking ? null : bookingStatus ?? this.bookingStatus,
     notice: clearNotice ? null : notice ?? this.notice,
     bookingId: bookingId ?? this.bookingId,
+    reconciled: reconciled ?? this.reconciled,
   );
 }
 
@@ -128,7 +138,12 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   final _checkouts = <String, Payment>{};
   final _reacquireKeys = <String, String>{};
   bool _reconcileFirst =
-      false; // after "pay again": read the status before the checkout
+      false; // after "pay again" or a cancel: read the status before the checkout
+
+  /// A checkout was closed as cancelled: the Pay button is back, but the payment is still looked
+  /// at for a while, because the gateway may have taken the money all the same.
+  bool _watching = false;
+
   /// Bumped by every new attempt; an answer that belongs to an earlier one is dropped.
   int _generation = 0;
   bool _confirming = false; // the SDK reported a payment: never "can pay" again
@@ -172,6 +187,7 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     _paymentId = null;
     _confirming = false;
     _reconcileFirst = false;
+    _watching = false;
     if (!_disposed) state = const PaymentFlowState();
   }
 
@@ -240,6 +256,7 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     _confirming = false;
     _restarted = false;
     _reconcileFirst = false;
+    _watching = false;
     _emit(PaymentFlowState(bookingId: bookingId));
     await _load();
   }
@@ -368,7 +385,13 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
 
   void _unresolved() {
     final wasPending = state.phase == PayPhase.pending;
-    _emit(state.copyWith(phase: PayPhase.pending));
+    _watching = false;
+    _emit(
+      state.copyWith(
+        phase: PayPhase.pending,
+        reconciled: wasPending ? null : false,
+      ),
+    );
     if (!wasPending) _pollIndex = 0;
     _schedule();
   }
@@ -376,6 +399,7 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   Future<void> _settle(Payment p) async {
     final generation = _generation;
     _timer?.cancel();
+    _watching = false;
     if (_unverifiedId == p.id) _unverified = null;
     await _store.clearFor(p.id);
     if (_disposed) return;
@@ -414,6 +438,8 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     }
     _busy = true;
     final generation = ++_generation;
+    _timer?.cancel(); // no status read while the checkout is open
+    _watching = false;
     try {
       _emit(state.copyWith(phase: PayPhase.paying));
       if (_reconcileFirst) {
@@ -422,7 +448,13 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
         if (_stale(generation)) return;
         if (read == null) {
           _confirming = true;
-          _emit(state.copyWith(phase: PayPhase.pending, resumed: true));
+          _emit(
+            state.copyWith(
+              phase: PayPhase.pending,
+              resumed: true,
+              reconciled: false,
+            ),
+          );
           _pollIndex = 0;
           _schedule();
           return;
@@ -478,12 +510,18 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     if (q == null) {
       // Could not ask: keep the attempt, say so, check again when we can.
       _confirming = true;
-      _emit(state.copyWith(phase: PayPhase.pending, resumed: true));
+      _emit(
+        state.copyWith(
+          phase: PayPhase.pending,
+          resumed: true,
+          reconciled: false,
+        ),
+      );
       _pollIndex = 0;
       _schedule();
     } else if (!q.canPay && q.status != PaymentStatus.created) {
       await _show(q); // paid anyway, failed, or still being confirmed
-    } else if (cancelled) {
+    } else if (cancelled && q.gatewayReference == null) {
       await _store.clearFor(p.id);
       if (_stale(generation)) return;
       _emit(
@@ -494,6 +532,12 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
           notice: PayNotice.cancelled,
         ),
       );
+      // Closing the gateway's own error page reads as "cancelled" even when the money went
+      // through: keep looking, and read again before the checkout is opened another time.
+      _reconcileFirst = true;
+      _watching = true;
+      _pollIndex = 0;
+      _schedule();
     } else {
       // The SDK reported an error but the backend has not failed it: it may still land (a UPI
       // app can return without a result). Confirm, and let the customer retry on the same order.
@@ -525,8 +569,15 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
   /// "Check again": one status read now, and the schedule restarts.
   Future<void> refresh() async {
     _pollIndex = 0;
-    await _check(mayReacquire: true);
+    final answered = await _check(mayReacquire: true);
+    if (answered) _markReconciled();
     _schedule();
+  }
+
+  void _markReconciled() {
+    if (!_disposed && state.phase == PayPhase.pending && !state.reconciled) {
+      _emit(state.copyWith(reconciled: true));
+    }
   }
 
   /// Customer says it was not paid: back to the checkout (same order).
@@ -543,10 +594,10 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
 
   /// One status read. If an SDK result has not reached the backend yet it is sent again with the
   /// same idempotency key; otherwise the payment is read. Overlapping calls are dropped.
-  Future<void> _check({bool mayReacquire = false}) async {
+  Future<bool> _check({bool mayReacquire = false}) async {
     final p = state.payment;
     final generation = _generation;
-    if (_checking == generation || p == null) return;
+    if (_checking == generation || p == null) return false;
     _checking = generation;
     try {
       if (state.phase == PayPhase.success) {
@@ -555,7 +606,15 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
           state = state.copyWith(bookingStatus: status);
           if (bookingIsConfirmed(status)) refreshAfterPayment(ref, p.bookingId);
         }
-        return;
+        return true;
+      }
+      if (state.phase == PayPhase.ready) {
+        // Watching after a cancel: only a settled answer changes what is on screen.
+        final read = _watching ? await _read(p.id) : null;
+        if (!_stale(generation) && !_busy && (read?.isSettled ?? false)) {
+          await _show(read!);
+        }
+        return read != null;
       }
       Payment? latest;
       final sdk = _unverifiedId == p.id ? _unverified : null;
@@ -568,16 +627,20 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
             idempotencyKey: _verifyKey ??= _key(),
           );
           _unverified = null;
-        } on ValidationFailure {
-          // PAYMENT_VERIFICATION_FAILED: the signature was refused and nothing changed.
+        } on ValidationFailure catch (e) {
+          // Another 400 says nothing about the money: treat it like a lost answer.
           _unverified = null;
           latest = await _read(p.id);
-          if (_stale(generation)) return;
-          if (!(latest?.isSettled ?? false)) {
+          if (_stale(generation)) return false;
+          // The signature was refused and nothing changed. With no status to show for it the
+          // payment stays unresolved.
+          if (e.code == 'PAYMENT_VERIFICATION_FAILED' &&
+              latest != null &&
+              !latest.isSettled) {
             _reportedPaid.remove(p.id);
             await _store.clearFor(p.id);
             _emit(state.copyWith(phase: PayPhase.failed));
-            return;
+            return true;
           }
         } on Object {
           // A lost answer or a repeat in flight: the payment may well have gone through.
@@ -586,20 +649,22 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
       } else {
         latest = await _read(p.id);
       }
-      if (_stale(generation)) return;
+      if (_stale(generation)) return false;
       if (latest == null) {
         if (state.phase != PayPhase.pending) {
           _emit(state.copyWith(phase: PayPhase.pending));
         }
-        return; // unread, not failed
+        return false; // unread, not failed
       }
       await _show(latest, mayReacquire: mayReacquire);
+      return true;
     } finally {
       if (_checking == generation) _checking = null;
     }
   }
 
   bool get _waiting =>
+      (state.phase == PayPhase.ready && _watching) ||
       state.phase == PayPhase.pending ||
       (state.phase == PayPhase.success &&
           !bookingIsConfirmed(state.bookingStatus));
@@ -616,7 +681,11 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
       return;
     }
     _timer = Timer(delays[_pollIndex++], () async {
-      await _check();
+      final answered = await _check();
+      // The first two automatic checks (or all there are) count as reconciliation.
+      if (answered && _pollIndex >= delays.length.clamp(0, 2)) {
+        _markReconciled();
+      }
       _schedule();
     });
   }
@@ -626,7 +695,12 @@ class PaymentFlow extends Notifier<PaymentFlowState> {
     if (_disposed || _busy || !_waiting) return;
     _pollIndex = 0;
     _timer?.cancel();
-    unawaited(_check(mayReacquire: true).then((_) => _schedule()));
+    unawaited(
+      _check(mayReacquire: true).then((answered) {
+        if (answered) _markReconciled();
+        _schedule();
+      }),
+    );
   }
 }
 

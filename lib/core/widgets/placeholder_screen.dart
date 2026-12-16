@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Temporary body for routes whose module is not built yet. Delete usages as each module lands.
 class PlaceholderScreen extends StatelessWidget {

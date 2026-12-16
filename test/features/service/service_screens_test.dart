@@ -3,10 +3,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/widgets/sn_button.dart';
 import 'package:sevanest_customer/features/active_service/domain/attendance.dart';
@@ -420,7 +420,10 @@ void main() {
     testWidgets('a 409 on the day shows the reason and keeps the form', (
       t,
     ) async {
-      att.raiseFails = const ConflictFailure('exists');
+      att.raiseFails = const ConflictFailure(
+        'exists',
+        'ATTENDANCE_ALREADY_RECORDED',
+      );
       await open(t, '/services/current?bookingId=a1');
       await tapKey(t, 'service_report_missing_btn');
       await t.tap(k('exception_date_btn'));
@@ -495,7 +498,10 @@ void main() {
     });
 
     testWidgets('a 409 re-reads attendance so the entry shows', (t) async {
-      att.raiseFails = const ConflictFailure('exists');
+      att.raiseFails = const ConflictFailure(
+        'exists',
+        'ATTENDANCE_ALREADY_RECORDED',
+      );
       await fillDay(t, 'Did not come');
       final before = att.pageCalls;
       await t.tap(k('exception_submit_btn'));
@@ -1210,6 +1216,7 @@ void main() {
     for (final (stage, expected) in [
       (BookingStage.active, '/services/current?bookingId=bk_2048'),
       (BookingStage.trial, '/bookings/bk_2048'),
+      (BookingStage.confirmed, '/bookings/bk_2048'),
     ]) {
       testWidgets('Home active card, ${stage.name} stage, opens $expected', (
         t,

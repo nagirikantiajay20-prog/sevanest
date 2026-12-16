@@ -59,6 +59,9 @@ abstract interface class PushDisplay {
 
   /// The customer tapped a notification this class drew.
   Stream<PushMessage> get onTap;
+
+  /// The notification drawn by this class that launched the app from a terminated state.
+  Future<PushMessage?> launchMessage();
 }
 
 class NoopPushDisplay implements PushDisplay {
@@ -67,6 +70,8 @@ class NoopPushDisplay implements PushDisplay {
   Future<bool> show(PushMessage m) async => false;
   @override
   Stream<PushMessage> get onTap => const Stream.empty();
+  @override
+  Future<PushMessage?> launchMessage() async => null;
 }
 
 /// Used when Firebase is not configured (no `google-services.json` / `GoogleService-Info.plist`)

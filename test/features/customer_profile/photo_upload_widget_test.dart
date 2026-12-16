@@ -5,9 +5,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/features/addresses/presentation/widgets/home_photo_field.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
@@ -357,6 +357,31 @@ void main() {
         expect(repo.uploads, 1);
       },
     );
+
+    testWidgets('a server without the delete route keeps the photo', (t) async {
+      repo
+        ..initial = ProfilePhoto(bytes: _validPng)
+        ..failRemove = const NotFoundFailure();
+      await pumpProfile(t);
+      await t.tap(find.byKey(const Key('profile_photo_btn')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('profile_photo_delete_option')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('profile_photo_delete_confirm_btn')));
+      await t.pumpAndSettle();
+      expect(repo.removals, 1);
+      expect(
+        find.text(
+          "Photo deletion isn't available right now. Your photo is unchanged.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('AB'), findsOneWidget);
+      expect(
+        t.widget<CircleAvatar>(find.byType(CircleAvatar)).foregroundImage,
+        isNotNull,
+      );
+    });
 
     testWidgets('no Delete option while the server cannot delete', (t) async {
       repo

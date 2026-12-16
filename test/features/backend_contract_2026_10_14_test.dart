@@ -232,6 +232,13 @@ void main() {
           'date': '2026-10-10',
           'status': 'HALF_DAY',
         })!.status,
+        AttendanceStatus.halfDay,
+      );
+      expect(
+        AttendanceEntry.fromJson({
+          'date': '2026-10-10',
+          'status': 'SOMETHING_NEW',
+        })!.status,
         AttendanceStatus.unknown,
       );
     });

@@ -428,6 +428,19 @@ class BookingRepositoryMock implements BookingRepository {
   });
 
   @override
+  Future<void> start(String id, {required String idempotencyKey}) => mockCall(
+    _state(),
+    () => _move(id, {BookingStatus.confirmed}, BookingStatus.active),
+  );
+
+  @override
+  Future<void> complete(String id, {required String idempotencyKey}) =>
+      mockCall(
+        _state(),
+        () => _move(id, {BookingStatus.active}, BookingStatus.completed),
+      );
+
+  @override
   Future<Booking> cancel(String id, String reason) => mockCall(
     _state(),
     () => _move(id, {

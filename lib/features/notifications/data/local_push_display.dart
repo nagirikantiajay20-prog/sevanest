@@ -23,20 +23,8 @@ class LocalPushDisplay implements PushDisplay {
           ),
         ),
         onDidReceiveNotificationResponse: (r) {
-          final p = r.payload;
-          if (p == null) return;
-          try {
-            final j = jsonDecode(p) as Map<String, dynamic>;
-            _tap.add(
-              PushMessage(
-                title: j['t'] as String?,
-                body: j['b'] as String?,
-                data: Map<String, dynamic>.from(j['d'] as Map),
-              ),
-            );
-          } on Object {
-            // unreadable payload: nothing to open
-          }
+          final m = decode(r.payload);
+          if (m != null) _tap.add(m);
         },
       );
       await _plugin
@@ -56,6 +44,33 @@ class LocalPushDisplay implements PushDisplay {
     }
   }();
 
+  /// The payload [show] attaches, back as a message; null when absent or unreadable.
+  static PushMessage? decode(String? payload) {
+    if (payload == null) return null;
+    try {
+      final j = jsonDecode(payload) as Map<String, dynamic>;
+      return PushMessage(
+        title: j['t'] as String?,
+        body: j['b'] as String?,
+        data: Map<String, dynamic>.from(j['d'] as Map),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<PushMessage?> launchMessage() async {
+    if (!await _init()) return null;
+    try {
+      final d = await _plugin.getNotificationAppLaunchDetails();
+      if (d == null || !d.didNotificationLaunchApp) return null;
+      return decode(d.notificationResponse?.payload);
+    } on Object {
+      return null;
+    }
+  }
+
   @override
   Future<bool> show(PushMessage m) async {
     if (!await _init()) return false;
@@ -64,15 +79,19 @@ class LocalPushDisplay implements PushDisplay {
         id: ++_seq,
         title: m.title,
         body: m.body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'sevanest_high_importance',
             'SevaNest alerts',
             importance: Importance.max,
             priority: Priority.high,
             icon: 'ic_stat_notification',
+            // Expanding the notification shows the whole message, not one line.
+            styleInformation: m.body == null
+                ? null
+                : BigTextStyleInformation(m.body!),
           ),
-          iOS: DarwinNotificationDetails(
+          iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentSound: true,
           ),

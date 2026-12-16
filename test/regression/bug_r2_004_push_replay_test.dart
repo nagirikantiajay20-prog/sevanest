@@ -1,9 +1,9 @@
 // BUG-R2-004 / R2-AUTH-011: a notification tap already acted on must not navigate again after
 // logout, on the same account or another one. Real app and router, fake push provider.
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/session/auth_state.dart';
 import 'package:sevanest_customer/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:sevanest_customer/features/notifications/domain/push_service.dart';

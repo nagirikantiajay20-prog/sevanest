@@ -297,6 +297,7 @@
   },
   "homeStageMatched": "Matched",
   "homeStageTrial": "Trial",
+  "homeStageConfirmed": "Confirmed",
   "homeStageActive": "Active",
   "homeViewBooking": "View booking",
   "homeInterviewWith": "Interview with {name}",
@@ -1370,6 +1371,7 @@
   "txnMethodRow": "Paid with",
   "txnReferenceRow": "Reference",
   "txnRefundedOnRow": "Refunded on",
+  "txnRefundAmountRow": "Refund amount",
   "txnMethodUpi": "UPI",
   "txnMethodCard": "Card",
   "txnMethodNetbanking": "Net banking",
@@ -1963,6 +1965,25 @@
   "dayYesterday": "Yesterday",
   "attendanceLate": "Late",
   "attendanceLeave": "On leave",
+  "attendanceHalfDay": "Half day",
+  "serviceStartAction": "Start service",
+  "serviceStartTitle": "Start the service?",
+  "serviceStartBody": "This marks your service as active.",
+  "serviceStarted": "Service started.",
+  "serviceCompleteAction": "Complete service",
+  "serviceCompleteTitle": "Complete the service?",
+  "serviceCompleteBody": "This marks your service as completed and ends it.",
+  "serviceCompleted": "Service completed.",
+  "serviceActionKeep": "Not now",
+  "serviceStartTooEarly": "It's too early to start this service.",
+  "serviceStartTooEarlyOn": "It's too early to start this service. Its start date is {date}.",
+  "@serviceStartTooEarlyOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "serviceActionUnconfirmed": "We couldn't confirm that. Check the booking status before trying again.",
+  "attendanceReportedByYou": "Reported by you",
   "attendanceCheckIn": "In {time}",
   "@attendanceCheckIn": {
     "placeholders": {
@@ -2021,6 +2042,7 @@
   "exceptionNote": "What happened",
   "exceptionSubmit": "Send report",
   "exceptionExists": "That day already has an entry.",
+  "exceptionNotActive": "This service is not active, so a missing day can't be reported.",
   "exceptionSent": "Thanks, we've recorded it.",
   "ratingReviewTooLong": "Your review is too long. Please shorten it to {max} characters.",
   "@ratingReviewTooLong": {
@@ -2422,6 +2444,7 @@
   "profilePhotoDeleteConfirmTitle": "Delete photo?",
   "profilePhotoDeleteConfirmBody": "Your profile photo will be removed and replaced with your initials.",
   "profilePhotoDeleteConfirmBtn": "Delete",
+  "profilePhotoDeleteUnavailable": "Photo deletion isn't available right now. Your photo is unchanged.",
   "profilePhotoDeleted": "Photo removed",
   "profilePhotoDeleteUnsupported": "Deleting a saved photo isn't supported by the server yet. You can replace it with another photo.",
   "addressErrCityEmpty": "Please enter your city to continue.",

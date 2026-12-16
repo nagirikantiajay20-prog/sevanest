@@ -1,4 +1,4 @@
-enum BookingStage { matched, trial, active }
+enum BookingStage { matched, trial, confirmed, active }
 
 class ActiveBookingSummary {
   const ActiveBookingSummary({

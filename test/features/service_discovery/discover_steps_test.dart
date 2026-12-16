@@ -1,10 +1,10 @@
 // WIDGET tests: requirement builder steps 1-3 (docs/modules/04 DISC-01..10, screens 06-08).
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/services/location_service.dart';

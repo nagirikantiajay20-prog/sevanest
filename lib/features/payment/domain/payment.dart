@@ -107,6 +107,7 @@ class Payment {
     this.failureReason,
     this.refundStatus,
     this.refundedAt,
+    this.refundAmountMinor,
   });
 
   final String id;
@@ -141,6 +142,10 @@ class Payment {
   final String? refundStatus;
   final DateTime? refundedAt;
 
+  /// Paise. The server sends it only for REFUND_PENDING / REFUNDED (equal to [amountMinor]); null
+  /// otherwise and on older responses, where no refund amount is shown.
+  final int? refundAmountMinor;
+
   /// The customer can open the checkout: `PENDING` with a checkout (`CREATED` has none yet and is
   /// started again with `POST /payments`).
   bool get canPay =>
@@ -171,6 +176,7 @@ class Payment {
     failureReason: failureReason,
     refundStatus: refundStatus,
     refundedAt: refundedAt,
+    refundAmountMinor: refundAmountMinor,
   );
 
   /// Nothing more will happen to the money without the customer (or support) acting.
@@ -211,9 +217,12 @@ class Payment {
       failureReason: _str(j['failureReason']),
       refundStatus: _str(j['refundStatus']),
       refundedAt: DateTime.tryParse('${j['refundedAt']}'),
+      refundAmountMinor: _minor(j['refundAmountMinor']),
     );
   }
 }
+
+int? _minor(Object? v) => v is num ? v.toInt() : null;
 
 /// `GET /payments/{id}/receipt`: only once the payment has succeeded (409 `RECEIPT_NOT_AVAILABLE`
 /// before that). There is no PDF; the app renders it.
@@ -230,6 +239,7 @@ class Receipt {
     this.gatewayReference,
     this.status = PaymentStatus.unknown,
     this.refundedAt,
+    this.refundAmountMinor,
   });
 
   final String receiptNumber;
@@ -243,6 +253,7 @@ class Receipt {
   final String? gatewayReference;
   final PaymentStatus status;
   final DateTime? refundedAt;
+  final int? refundAmountMinor;
 
   static Receipt? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -266,6 +277,7 @@ class Receipt {
       gatewayReference: _str(j['gatewayReference']),
       status: paymentStatusFrom(j['status']),
       refundedAt: DateTime.tryParse('${j['refundedAt']}'),
+      refundAmountMinor: _minor(j['refundAmountMinor']),
     );
   }
 }

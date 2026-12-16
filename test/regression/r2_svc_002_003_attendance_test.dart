@@ -61,7 +61,7 @@ void main() {
 
   test('history: an unknown status reads as unknown, never a guess', () async {
     answer = (_) => jsonBody(
-      '{"data":[{"id":"a","date":"2026-11-03","status":"HALF_DAY"}],"meta":{"total":1}}',
+      '{"data":[{"id":"a","date":"2026-11-03","status":"SOMETHING_NEW"}],"meta":{"total":1}}',
       200,
     );
     expect(

@@ -1,8 +1,8 @@
 // WIDGET tests: Start date (screen 10, step 5 of 6). "Today" is Fri 9 Oct 2026 (the design date).
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/requirement_draft.dart';

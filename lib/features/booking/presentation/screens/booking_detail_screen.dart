@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
@@ -12,10 +12,12 @@ import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/presentation/booking_labels.dart';
 import 'package:sevanest_customer/features/booking/presentation/booking_navigation.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/service_action_provider.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/booking_detail_parts.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/cancel_sheet.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/find_another_sheet.dart';
 import 'package:sevanest_customer/features/booking/presentation/widgets/hire_again_button.dart';
+import 'package:sevanest_customer/features/booking/presentation/widgets/service_step_flow.dart';
 import 'package:sevanest_customer/features/home/presentation/providers/home_providers.dart';
 import 'package:sevanest_customer/features/interview_trial/domain/interview.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/interview_labels.dart';
@@ -212,6 +214,7 @@ class _State extends ConsumerState<BookingDetailScreen>
         pending == null &&
         (lookup == null || lookup.hasValue || lookup.hasError);
     final primary = b == null ? null : _primary(l10n, b, canSchedule);
+    final sending = ref.watch(serviceActionProvider(widget.bookingId));
     return FindGlassPage(
       title: l10n.bookingDetailTitle,
       backLabel: l10n.back,
@@ -261,7 +264,8 @@ class _State extends ConsumerState<BookingDetailScreen>
                 clock: DiscoverClock.of(ctx),
                 label: primary.label,
                 loadingLabel: primary.label,
-                loading: false,
+                loading:
+                    sending && primary.key == const Key('booking_start_btn'),
                 breathe: true,
                 icon: primary.icon ?? Icons.arrow_forward_rounded,
                 radius: 18,
@@ -293,6 +297,14 @@ class _State extends ConsumerState<BookingDetailScreen>
         () => context.push(
           '${Routes.bookingConfirm}?interviewId=${Uri.encodeComponent(b.id)}',
         ),
+      );
+    }
+    if (a.contains(BookingAction.start)) {
+      return _Primary(
+        const Key('booking_start_btn'),
+        l10n.serviceStartAction,
+        () => runServiceStep(context, ref, b, ServiceStep.start),
+        icon: Icons.play_arrow_rounded,
       );
     }
     // Worker matched, nothing booked yet: the next step is the interview/trial request.
@@ -687,6 +699,12 @@ class _Body extends ConsumerWidget {
                     () => context.push(
                       '${Routes.serviceCurrent}?bookingId=${Uri.encodeComponent(b.id)}',
                     ),
+                  ),
+                if (a.contains(BookingAction.complete))
+                  outline(
+                    'booking_complete_btn',
+                    l10n.serviceCompleteAction,
+                    () => runServiceStep(context, ref, b, ServiceStep.complete),
                   ),
                 if (a.contains(BookingAction.rate) &&
                     primaryKey != const Key('booking_rate_btn'))

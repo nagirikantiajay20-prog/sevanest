@@ -100,6 +100,13 @@
 - [x] 11.4 Regression run - `flutter analyze` clean; full suite green (955 passed, 12 skipped live tests).
 - [ ] 11.5-11.7 BLOCKED (owner tasks): real FCM delivery (Firebase projects), iOS build and signing (Mac), release keystore / signed AAB, store listings, device test pass (NOT-11).
 
+## 2026-12-16 backend updates pass (payment popup, interviews, photo delete)
+
+- Payment: a checkout closed as "cancelled" is still polled and re-read before reopening; "Pay again" waits for a status check; only `PAYMENT_VERIFICATION_FAILED` fails a verification; `[pay-diag]` log lines (status, code, requestId, SDK code). Razorpay popup NOT reproduced (needs a phone).
+- Interviews: expired start refused with a message, lost cancel answer re-read, no minimum notice in the dev mock.
+- Profile photo: `DELETE /customers/me/photo` wired. NOT verified live (needs a signed-in DEV customer).
+- Not run: live tests, device tests.
+
 ## Live backend switch (2026-10-13)
 stg / prod use the real repositories for categories, worker search + profile, shortlist, guidance (none published) and Home (new-customer view until bookings/interviews exist). Dev starts on mocks; the dev menu has a Live / Mock switch. Remaining external blockers are listed in `docs/BACKEND_REQUESTS.md`; 1.2 (iOS schemes, Firebase files, release keystore) and 3.1 (profile photo) cannot be finished from this repo.
 

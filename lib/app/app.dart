@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/app_router.dart';
 import 'package:sevanest_customer/app/theme/app_theme.dart';
 import 'package:sevanest_customer/core/widgets/offline_banner.dart';

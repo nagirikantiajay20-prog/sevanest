@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Backend vocabulary (`/reference-data` engagements): FULL_TIME PART_TIME LIVE_IN DAILY HOURLY
 /// SHIFT ONE_TIME MONTHLY (MONTHLY added by the backend 2026-11-13).

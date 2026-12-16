@@ -178,7 +178,6 @@ void main() {
     test('across several polls that carry no checkout', () async {
       make(delay: const Duration(milliseconds: 10));
       await openAndPay();
-      expect(payAgainShown(), isTrue);
       // Wait for the polls themselves: a loaded machine fires timers late.
       for (var i = 0; i < 200 && api.gets < 3; i++) {
         await wait(10);
@@ -231,6 +230,7 @@ void main() {
     test('Pay again reuses the same order', () async {
       make();
       await openAndPay();
+      await flow().refresh(); // Pay again follows a status check
       flow().payAgain();
       await flow().pay();
       expect(sdk.orders, ['order_pay_1', 'order_pay_1']);
@@ -262,7 +262,7 @@ void main() {
       make();
       await openAndPay();
       expect(st().phase, PayPhase.pending);
-      expect(payAgainShown(), isTrue);
+      expect(payAgainShown(), isFalse); // not before the status was checked
       await flow().refresh();
       expect(payAgainShown(), isTrue);
     });
@@ -359,6 +359,7 @@ void main() {
     test('a late poll cannot overwrite a retry in progress', () async {
       make();
       await openAndPay();
+      await flow().refresh(); // Pay again follows a status check
       api.getGate = Completer<void>();
       final late = flow().refresh(); // poll in flight
       await wait();
@@ -394,6 +395,7 @@ void main() {
       () async {
         make();
         await openAndPay();
+        await flow().refresh(); // unpaid at that moment
         api.status['pay_1'] = PaymentStatus.succeeded;
         flow().payAgain();
         await flow().pay();
@@ -405,6 +407,7 @@ void main() {
     test('rapid Pay again taps open one checkout', () async {
       make();
       await openAndPay();
+      await flow().refresh();
       flow().payAgain();
       flow().payAgain();
       sdk.gate = Completer<void>();

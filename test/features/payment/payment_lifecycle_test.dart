@@ -440,6 +440,7 @@ void main() {
         expect(st().resumed, isTrue);
         expect(repo.verifyKeys, isEmpty);
         expect(await stored(), 'pay_1');
+        await flow().refresh(); // Pay again follows a status check
         flow().payAgain();
         expect(st().phase, PayPhase.ready);
       },

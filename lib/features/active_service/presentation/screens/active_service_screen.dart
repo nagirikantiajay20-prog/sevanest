@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
@@ -15,6 +15,8 @@ import 'package:sevanest_customer/features/authentication/presentation/widgets/a
 import 'package:sevanest_customer/features/booking/domain/booking.dart';
 import 'package:sevanest_customer/features/booking/presentation/booking_labels.dart';
 import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/service_action_provider.dart';
+import 'package:sevanest_customer/features/booking/presentation/widgets/service_step_flow.dart';
 import 'package:sevanest_customer/features/interview_trial/presentation/widgets/interview_detail_parts.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/replacement/presentation/replacement_links.dart';
@@ -408,6 +410,12 @@ class _Body extends ConsumerWidget {
                       ),
                     ),
                   ),
+                if (a.contains(BookingAction.complete))
+                  outline(
+                    'service_complete_btn',
+                    l10n.serviceCompleteAction,
+                    () => runServiceStep(context, ref, b, ServiceStep.complete),
+                  ),
                 if (a.contains(BookingAction.replace))
                   outline(
                     'service_replace_btn',
@@ -451,6 +459,7 @@ class _MonthCard extends StatelessWidget {
     final counts = [
       (l10n.attendancePresent, summary.present),
       (l10n.attendanceLate, summary.late),
+      if (summary.halfDay > 0) (l10n.attendanceHalfDay, summary.halfDay),
       (l10n.attendanceAbsent, summary.absent),
       (l10n.attendanceLeave, summary.leave),
       (l10n.attendanceException, summary.exception),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 
 /// The only place fonts are chosen. The design uses Sitka Heading (a Windows font, not

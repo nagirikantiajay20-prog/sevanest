@@ -1,9 +1,9 @@
 // Gap-closing: Log out (2.4), "Use my current location" in the address form (3.2), and the
 // live/mock switch for the repositories that now have a backend contract.
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/config/app_config.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/core/services/location_service.dart';

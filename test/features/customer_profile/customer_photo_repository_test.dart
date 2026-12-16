@@ -68,20 +68,36 @@ void main() {
     expect((await repo.current())?.url, 'https://img.test/a');
   });
 
+  CustomerPhotoRepositoryRemote deleting(
+    String body,
+    int status, [
+    List<String>? seen,
+  ]) => CustomerPhotoRepositoryRemote(
+    Dio(BaseOptions(baseUrl: 'https://api.test/v1'))
+      ..httpClientAdapter = FakeAdapter((o) async {
+        seen?.add('${o.method} ${o.path}');
+        return jsonBody(body, status);
+      }),
+  );
+
+  test('remote remove: 204 with an empty body succeeds', () async {
+    final seen = <String>[];
+    final repo = deleting('', 204, seen);
+    expect(repo.canRemove, isTrue);
+    await repo.remove();
+    expect(seen, ['DELETE /customers/me/photo']);
+  });
+
   test(
-    'remote remove fails explicitly with PHOTO_DELETE_NOT_SUPPORTED instead of faking deletion',
+    'remote remove: a missing route or a server error is a failure',
     () async {
-      final api = Dio(BaseOptions(baseUrl: 'https://api.test/v1'));
-      final repo = CustomerPhotoRepositoryRemote(api);
       await expectLater(
-        repo.remove(),
-        throwsA(
-          isA<ValidationFailure>().having(
-            (e) => e.code,
-            'code',
-            'PHOTO_DELETE_NOT_SUPPORTED',
-          ),
-        ),
+        deleting('{"code":"NOT_FOUND"}', 404).remove(),
+        throwsA(isA<NotFoundFailure>()),
+      );
+      await expectLater(
+        deleting('{"code":"INTERNAL"}', 500).remove(),
+        throwsA(isA<ServerFailure>()),
       );
     },
   );

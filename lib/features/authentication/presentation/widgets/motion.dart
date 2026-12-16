@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:material_ui/material_ui.dart';
 
 /// Shared by the splash and login screens, whose animations are all pure functions of one clock
 /// (milliseconds since the screen appeared).

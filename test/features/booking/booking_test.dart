@@ -2,10 +2,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_mock.dart';
@@ -55,6 +55,14 @@ class _Spy implements BookingRepository {
   Object? listFails;
   Completer<void>? gate;
   Booking? forced;
+
+  @override
+  Future<void> start(String id, {required String idempotencyKey}) =>
+      inner.start(id, idempotencyKey: idempotencyKey);
+
+  @override
+  Future<void> complete(String id, {required String idempotencyKey}) =>
+      inner.complete(id, idempotencyKey: idempotencyKey);
 
   @override
   Future<Booking> create(BookingRequest r, {required String idempotencyKey}) =>
@@ -930,7 +938,9 @@ void main() {
         t,
         overrides: [bookingRepositoryProvider.overrideWithValue(_Spy())],
       );
-      await env.go(route);
+      // Not `go`: it settles, which can outlast the 300 ms mock latency.
+      env.unawaitedPush(route);
+      await t.pump();
       await t.pump(const Duration(milliseconds: 50));
       final b = find.descendant(
         of: find.byKey(const Key('confirm_pay_btn')),

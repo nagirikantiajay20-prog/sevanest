@@ -279,7 +279,8 @@ List<InterviewSlot> generateInterviewSlots({
   final isToday =
       DateTime(date.year, date.month, date.day) ==
       DateTime(now.year, now.month, now.day);
-  final earliest = isToday ? now.hour * 60 + now.minute + 60 : 0;
+  // No minimum notice: any start strictly after now.
+  final earliest = isToday ? now.hour * 60 + now.minute + 1 : 0;
   return [
     for (var m = from; m + 60 <= to; m += 60)
       if (m >= earliest) InterviewSlot(slotId(m)),

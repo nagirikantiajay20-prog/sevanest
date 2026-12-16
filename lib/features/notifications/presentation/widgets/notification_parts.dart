@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/localization/time_format.dart';
@@ -141,8 +141,10 @@ class NotificationCard extends StatelessWidget {
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
                               n.body,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: n.showsFullBody ? null : 2,
+                              overflow: n.showsFullBody
+                                  ? null
+                                  : TextOverflow.ellipsis,
                               style: AppText.body.copyWith(
                                 fontSize: 14,
                                 height: 1.4,

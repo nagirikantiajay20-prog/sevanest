@@ -2,9 +2,9 @@
 // docs/reports/CUSTOMER_APP_UI_UX_AUDIT.md "Visual QA pass 3"). Each test checks what a person sees (one-line
 // labels, whole words, targets on screen) at 1.3x text, not how it is built. Real fonts are loaded
 // because the default test font is far wider than Inter.
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';

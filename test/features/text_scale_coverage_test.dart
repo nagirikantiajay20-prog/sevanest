@@ -1,7 +1,7 @@
 // Gap-closing widget tests: worker reviews empty state, and OTP / Budget / Start date / Confirm
 // worker at text scale 1.3 (no overflow, primary action reachable and >= 44 dp).
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/timing.dart';
 

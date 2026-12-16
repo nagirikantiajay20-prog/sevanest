@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
@@ -15,6 +15,7 @@ String attendanceLabel(AppLocalizations l, AttendanceStatus s) => switch (s) {
   AttendanceStatus.present => l.attendancePresent,
   AttendanceStatus.absent => l.attendanceAbsent,
   AttendanceStatus.late => l.attendanceLate,
+  AttendanceStatus.halfDay => l.attendanceHalfDay,
   AttendanceStatus.leave => l.attendanceLeave,
   AttendanceStatus.exception => l.attendanceException,
   AttendanceStatus.unknown => l.attendanceUnknown,
@@ -24,6 +25,7 @@ String attendanceLabel(AppLocalizations l, AttendanceStatus s) => switch (s) {
 (Color, Color) _badge(AttendanceStatus s) => switch (s) {
   AttendanceStatus.present => (AppColors.tealD6EFEA, AppColors.teal0B5A53),
   AttendanceStatus.late ||
+  AttendanceStatus.halfDay ||
   AttendanceStatus.exception => (AppColors.warnBg, AppColors.orange8A4B06),
   AttendanceStatus.absent => (AppColors.rose100, AppColors.rose800),
   AttendanceStatus.leave ||
@@ -188,6 +190,12 @@ class _RowState extends State<_Row> {
             ),
             if (times != null)
               Text(times, key: Key('attendance_times_${e.date}'), style: small),
+            if (e.recordedByCustomer)
+              Text(
+                l10n.attendanceReportedByYou,
+                key: Key('attendance_by_you_${e.date}'),
+                style: small,
+              ),
             if (_open && e.note != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

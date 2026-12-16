@@ -32,6 +32,9 @@ class AppNotification {
 
   bool get isRead => readAt != null;
 
+  /// Events whose message carries details (reason, service date) that must not be cut off.
+  bool get showsFullBody => event == 'WORKER_DECLINED';
+
   AppNotification markedRead(DateTime at) => AppNotification(
     id: id,
     event: event,
@@ -161,11 +164,16 @@ String routeForPushData(Map<String, dynamic> data) {
       _s(route['id']) ?? _s(route['entityId']),
     );
   }
-  final type = _s(data['routeType']) ?? _s(data['type']);
-  final target = routeForNotification(
-    type,
-    _s(data['routeId']) ?? _s(data['entityId']) ?? _s(data['id']),
-  );
+  var type = _s(data['routeType']) ?? _s(data['type']);
+  var id = _s(data['routeId']) ?? _s(data['entityId']) ?? _s(data['id']);
+  // Older payloads carry only `bookingId`. A `routeType` for another entity always wins.
+  final bookingId = _s(data['bookingId']);
+  if (bookingId != null &&
+      (type == null || (type.toLowerCase() == 'booking' && id == null))) {
+    type = 'booking';
+    id = bookingId;
+  }
+  final target = routeForNotification(type, id);
   // A finished booking has no rating-prompt type: the event says it (BACKEND_REQUESTS 52). The
   // rating screen checks eligibility itself.
   if (_s(data['event']) == 'BOOKING_COMPLETED' &&

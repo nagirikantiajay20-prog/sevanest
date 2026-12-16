@@ -4,9 +4,9 @@
 // A real device is needed for the Firebase side (NOT-11): see docs/PROGRESS.md.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/features/notifications/domain/push_service.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_prefs.dart';
@@ -208,6 +208,29 @@ void main() {
       },
     );
 
+    testWidgets('cold start from a notification the app drew itself', (
+      t,
+    ) async {
+      useTestPhone(t);
+      final display = _FakeDisplay()..launch = msgFor('booking', 'bk_2048');
+      await t.pumpWidget(
+        testRootApp(
+          store: InMemorySessionStore((access: 'a', refresh: 'r')),
+          repo: FakeAuthRepository()..onProfile = () async => true,
+          push: push,
+          support: support,
+          notifications: inbox,
+          overrides: [pushDisplayProvider.overrideWithValue(display)],
+        ),
+      );
+      await settle(t);
+      final env = DiscoverEnv(
+        t,
+        ProviderScope.containerOf(t.element(find.byType(MaterialApp).first)),
+      );
+      expect(env.where, '/bookings/bk_2048');
+    });
+
     testWidgets('an unknown type opens the centre, a missing id too', (
       t,
     ) async {
@@ -379,6 +402,10 @@ class _FakeDisplay implements PushDisplay {
 
   @override
   Stream<PushMessage> get onTap => tap.stream;
+
+  PushMessage? launch;
+  @override
+  Future<PushMessage?> launchMessage() async => launch;
 }
 
 void displayTests() {

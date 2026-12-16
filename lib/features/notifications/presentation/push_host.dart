@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/app_router.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
@@ -15,6 +15,7 @@ import 'package:sevanest_customer/features/notifications/presentation/providers/
 import 'package:sevanest_customer/features/notifications/presentation/providers/notification_providers.dart';
 import 'package:sevanest_customer/features/notifications/presentation/providers/push_providers.dart';
 import 'package:sevanest_customer/features/notifications/presentation/push_prompt.dart';
+import 'package:sevanest_customer/features/payment/presentation/providers/payment_providers.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 
 /// Push plumbing above the router (docs/modules/13):
@@ -83,7 +84,9 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
         ),
       );
     if (ref.read(pushTapLedgerProvider).claimLaunch()) {
-      final first = await service.initialMessage();
+      var first = await service.initialMessage();
+      // The app may also have been launched from a notification it drew itself in the foreground.
+      first ??= await ref.read(pushDisplayProvider).launchMessage();
       if (!mounted) return;
       if (first != null) _onTapped(first);
     }
@@ -116,7 +119,9 @@ class _State extends ConsumerState<PushHost> with WidgetsBindingObserver {
   void _refreshBookings() => ref
     ..invalidate(bookingListProvider)
     ..invalidate(interviewListProvider)
-    ..invalidate(homeProvider);
+    ..invalidate(homeProvider)
+    // A payment push settles the "still confirming" banner too.
+    ..invalidate(unconfirmedPaymentProvider);
 
   /// Delivery telemetry for a push that carries `notificationId`; never blocks or throws.
   void _ack(PushMessage m, String status) {
@@ -328,7 +333,9 @@ class _Banner extends StatelessWidget {
                       if (message.body != null)
                         Text(
                           message.body!,
-                          maxLines: 2,
+                          maxLines: message.data['event'] == 'WORKER_DECLINED'
+                              ? 6
+                              : 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.bodyMedium,
                         ),

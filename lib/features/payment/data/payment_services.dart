@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:sevanest_customer/features/payment/data/payment_diagnostics.dart';
 import 'package:sevanest_customer/features/payment/data/payment_repository_mock.dart';
 import 'package:sevanest_customer/features/payment/domain/payment.dart';
 
@@ -45,6 +46,7 @@ class RazorpayPaymentService implements PaymentService {
       ..on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse r) {
         final id = r.paymentId;
         final sig = r.signature;
+        PaymentDiagnostics.record('sdk-success', {'paymentId': payment.id});
         finish(
           id == null || sig == null
               ? const PaymentSdkFailed('INCOMPLETE_RESPONSE')
@@ -53,6 +55,16 @@ class RazorpayPaymentService implements PaymentService {
       })
       ..on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) {
         // 0 = NETWORK_ERROR, 2 = user pressed back (Razorpay codes).
+        final error = r.error?['error'] ?? r.error;
+        PaymentDiagnostics.record('sdk-error', {
+          'paymentId': payment.id,
+          'sdkCode': r.code,
+          if (error is Map) ...{
+            'reason': error['reason'],
+            'step': error['step'],
+            'source': error['source'],
+          },
+        });
         finish(
           r.code == 2
               ? const PaymentCancelled()
@@ -61,10 +73,12 @@ class RazorpayPaymentService implements PaymentService {
       })
       // The checkout closes with no success or error. Not paid as far as we know: the flow reads
       // the payment from the server before offering anything.
-      ..on(
-        Razorpay.EVENT_EXTERNAL_WALLET,
-        (_) => finish(const PaymentSdkFailed('EXTERNAL_WALLET')),
-      );
+      ..on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {
+        PaymentDiagnostics.record('sdk-external-wallet', {
+          'paymentId': payment.id,
+        });
+        finish(const PaymentSdkFailed('EXTERNAL_WALLET'));
+      });
     try {
       rz.open({
         'key': c.keyId,
@@ -74,6 +88,7 @@ class RazorpayPaymentService implements PaymentService {
         'name': 'SevaNest',
       });
     } on Object {
+      PaymentDiagnostics.record('sdk-open-failed', {'paymentId': payment.id});
       finish(const PaymentSdkFailed('OPEN_FAILED'));
     }
     return done.future;

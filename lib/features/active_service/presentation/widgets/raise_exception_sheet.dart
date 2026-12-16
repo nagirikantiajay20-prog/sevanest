@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
 import 'package:sevanest_customer/core/widgets/sn_button.dart';
 import 'package:sevanest_customer/features/active_service/presentation/providers/service_providers.dart';
+import 'package:sevanest_customer/features/booking/presentation/providers/booking_providers.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/schedule_format.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';
 import 'package:uuid/uuid.dart';
@@ -83,17 +84,25 @@ class _State extends ConsumerState<RaiseExceptionSheet> {
       if (mounted) Navigator.of(context).pop(true);
     } on Object catch (e) {
       if (mounted) {
+        final code = e is ConflictFailure ? e.code : null;
+        final notActive = code == 'BOOKING_NOT_ACTIVE';
+        // The day already has an entry the list may not show yet. Other 409s (an in-progress
+        // repeat, an unknown code) keep their own message instead of claiming a duplicate.
         final exists =
-            e is ConflictFailure && e.code != 'IDEMPOTENCY_IN_PROGRESS';
-        // The day has an entry the list does not show yet.
-        if (exists) {
+            code == 'ATTENDANCE_ALREADY_RECORDED' ||
+            code == 'ATTENDANCE_EXISTS';
+        if (exists || notActive) {
           ref
             ..invalidate(attendanceProvider(widget.bookingId))
-            ..invalidate(attendanceSummaryProvider(widget.bookingId));
+            ..invalidate(attendanceSummaryProvider(widget.bookingId))
+            ..invalidate(bookingProvider(widget.bookingId));
         }
         setState(
-          () =>
-              _error = exists ? l10n.exceptionExists : failureMessage(l10n, e),
+          () => _error = notActive
+              ? l10n.exceptionNotActive
+              : exists
+              ? l10n.exceptionExists
+              : failureMessage(l10n, e),
         );
       }
     } finally {

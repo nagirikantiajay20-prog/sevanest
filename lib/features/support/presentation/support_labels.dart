@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/widgets/sn_badge.dart';
 import 'package:sevanest_customer/features/support/domain/support.dart';
 import 'package:sevanest_customer/l10n/gen/app_localizations.dart';

@@ -52,6 +52,8 @@ enum BookingAction {
   interviewComplete,
   confirmWorker,
   reopenMatching,
+  start,
+  complete,
   cancel,
   pay,
   viewService,
@@ -73,6 +75,8 @@ BookingAction? _actionByName(String a) =>
       'interview-complete' => BookingAction.interviewComplete,
       'confirm-worker' || 'confirm' => BookingAction.confirmWorker,
       'reopen-matching' || 'decline' => BookingAction.reopenMatching,
+      'start' => BookingAction.start,
+      'complete' => BookingAction.complete,
       'cancel' => BookingAction.cancel,
       'pay' => BookingAction.pay,
       'view-service' => BookingAction.viewService,
@@ -113,11 +117,11 @@ Set<BookingAction> derivedBookingActions(BookingStatus s) => switch (s) {
 };
 
 /// Screens a booking can open. These are navigation, not server actions: the backend's
-/// `CustomerBookingView.allowedActions` never lists them, so they follow the status.
+/// `CustomerBookingView.allowedActions` lists mutating actions only, so they follow the status
+/// (active service) or `paymentId` (receipt, see [Booking.fromJson]).
 Set<BookingAction> bookingScreenLinks(BookingStatus s) => switch (s) {
-  BookingStatus.active => {BookingAction.viewService, BookingAction.receipt},
+  BookingStatus.active => {BookingAction.viewService},
   BookingStatus.replacementRequested => {BookingAction.viewService},
-  BookingStatus.confirmed => {BookingAction.receipt},
   _ => const {},
 };
 
@@ -279,13 +283,18 @@ class Booking {
       },
       note: _s(j['requirementNote']),
       timeline: _timeline(j['timeline'] ?? j['events'] ?? j['history']),
-      actions: listed
-          .where(
-            (a) =>
-                a != BookingAction.replace ||
-                (status == BookingStatus.active && workerId != null),
-          )
-          .toSet(),
+      actions: _withReceipt(
+        listed
+            .where(
+              (a) =>
+                  a != BookingAction.replace ||
+                  (status == BookingStatus.active && workerId != null),
+            )
+            .toSet(),
+        status,
+        hasPaymentField: j.containsKey('paymentId'),
+        paymentId: _s(j['paymentId']),
+      ),
       paymentId: _s(j['paymentId']),
       previousBookingId: _s(
         j['replacesBookingId'] ?? j['previousBookingId'] ?? j['replacedFromId'],
@@ -293,6 +302,25 @@ class Booking {
       createdAt: _date(j['createdAt']),
     );
   }
+}
+
+/// Receipt visibility is `paymentId != null` (the latest SUCCEEDED / REFUND_PENDING / REFUNDED
+/// booking-fee payment), independent of `allowedActions`, which no longer lists read-only views.
+/// An older response with no `paymentId` key keeps the earlier status-based rule.
+Set<BookingAction> _withReceipt(
+  Set<BookingAction> actions,
+  BookingStatus status, {
+  required bool hasPaymentField,
+  required String? paymentId,
+}) {
+  final out = {...actions}..remove(BookingAction.receipt);
+  final show = hasPaymentField
+      ? paymentId != null
+      : actions.contains(BookingAction.receipt) ||
+            status == BookingStatus.active ||
+            status == BookingStatus.confirmed;
+  if (show) out.add(BookingAction.receipt);
+  return out;
 }
 
 /// The backend logs every transition, so a reschedule (SCHEDULED -> SCHEDULED) or a repeated
@@ -418,6 +446,13 @@ abstract interface class BookingRepository {
     required WorkerChangeInput input,
     required String idempotencyKey,
   });
+
+  /// `start`: CONFIRMED -> ACTIVE. Offered only when `allowedActions` has `start`; the server
+  /// decides the date rule (409/422 `START_TOO_EARLY`). The caller re-reads the booking.
+  Future<void> start(String id, {required String idempotencyKey});
+
+  /// `complete`: ACTIVE -> COMPLETED. Offered only when `allowedActions` has `complete`.
+  Future<void> complete(String id, {required String idempotencyKey});
 
   /// `cancel`: the reason is required.
   Future<Booking> cancel(String id, String reason);

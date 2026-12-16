@@ -176,6 +176,25 @@ class BookingRepositoryRemote implements BookingRepository {
   }
 
   @override
+  Future<void> start(String id, {required String idempotencyKey}) =>
+      _transition(id, 'start', idempotencyKey);
+
+  @override
+  Future<void> complete(String id, {required String idempotencyKey}) =>
+      _transition(id, 'complete', idempotencyKey);
+
+  /// No re-read here: a failed read after an accepted POST must not look like a failed action.
+  Future<void> _transition(String id, String action, String key) async {
+    await guarded(
+      () => _dio.post<dynamic>(
+        _item(id, '/$action'),
+        options: Options(headers: {'Idempotency-Key': key}),
+        data: const <String, Object?>{},
+      ),
+    );
+  }
+
+  @override
   Future<Booking> cancel(String id, String reason) =>
       _act(id, 'cancel', {'reason': reason});
 }

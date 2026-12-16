@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -1368,6 +1368,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Trial'**
   String get homeStageTrial;
+
+  /// No description provided for @homeStageConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get homeStageConfirmed;
 
   /// No description provided for @homeStageActive.
   ///
@@ -4927,6 +4933,12 @@ abstract class AppLocalizations {
   /// **'Refunded on'**
   String get txnRefundedOnRow;
 
+  /// No description provided for @txnRefundAmountRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund amount'**
+  String get txnRefundAmountRow;
+
   /// No description provided for @txnMethodUpi.
   ///
   /// In en, this message translates to:
@@ -7423,6 +7435,90 @@ abstract class AppLocalizations {
   /// **'On leave'**
   String get attendanceLeave;
 
+  /// No description provided for @attendanceHalfDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Half day'**
+  String get attendanceHalfDay;
+
+  /// No description provided for @serviceStartAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Start service'**
+  String get serviceStartAction;
+
+  /// No description provided for @serviceStartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the service?'**
+  String get serviceStartTitle;
+
+  /// No description provided for @serviceStartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This marks your service as active.'**
+  String get serviceStartBody;
+
+  /// No description provided for @serviceStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Service started.'**
+  String get serviceStarted;
+
+  /// No description provided for @serviceCompleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete service'**
+  String get serviceCompleteAction;
+
+  /// No description provided for @serviceCompleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the service?'**
+  String get serviceCompleteTitle;
+
+  /// No description provided for @serviceCompleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This marks your service as completed and ends it.'**
+  String get serviceCompleteBody;
+
+  /// No description provided for @serviceCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Service completed.'**
+  String get serviceCompleted;
+
+  /// No description provided for @serviceActionKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get serviceActionKeep;
+
+  /// No description provided for @serviceStartTooEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s too early to start this service.'**
+  String get serviceStartTooEarly;
+
+  /// No description provided for @serviceStartTooEarlyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s too early to start this service. Its start date is {date}.'**
+  String serviceStartTooEarlyOn(String date);
+
+  /// No description provided for @serviceActionUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm that. Check the booking status before trying again.'**
+  String get serviceActionUnconfirmed;
+
+  /// No description provided for @attendanceReportedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Reported by you'**
+  String get attendanceReportedByYou;
+
   /// No description provided for @attendanceCheckIn.
   ///
   /// In en, this message translates to:
@@ -7566,6 +7662,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That day already has an entry.'**
   String get exceptionExists;
+
+  /// No description provided for @exceptionNotActive.
+  ///
+  /// In en, this message translates to:
+  /// **'This service is not active, so a missing day can\'t be reported.'**
+  String get exceptionNotActive;
 
   /// No description provided for @exceptionSent.
   ///
@@ -8874,6 +8976,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get profilePhotoDeleteConfirmBtn;
+
+  /// No description provided for @profilePhotoDeleteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo deletion isn\'t available right now. Your photo is unchanged.'**
+  String get profilePhotoDeleteUnavailable;
 
   /// No description provided for @profilePhotoDeleted.
   ///

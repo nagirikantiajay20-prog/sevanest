@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 
 /// Design card: white, 20 radius, hairline border, soft navy shadow. [tinted] gives the teal

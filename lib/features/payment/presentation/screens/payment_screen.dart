@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
@@ -47,6 +47,9 @@ class _State extends ConsumerState<PaymentScreen> {
   /// The flow outlives screens; until this one has asked it to open, show nothing of an old run.
   bool _opened = false;
 
+  /// This screen's own "cancelled / offline" message is on screen.
+  bool _noticeUp = false;
+
   PaymentFlow get _flow => ref.read(paymentFlowProvider.notifier);
 
   @override
@@ -67,22 +70,23 @@ class _State extends ConsumerState<PaymentScreen> {
 
   void _showNotice(PayNotice notice) {
     final l10n = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(switch (notice) {
-            PayNotice.cancelled => l10n.payCancelledSnack,
-            PayNotice.offline => failureMessage(
-              l10n,
-              const NetworkFailure(null, false, true),
-            ),
-          }),
-          // Above the Pay bar, so the button stays tappable while it shows.
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-        ),
-      );
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final shown = messenger.showSnackBar(
+      SnackBar(
+        content: Text(switch (notice) {
+          PayNotice.cancelled => l10n.payCancelledSnack,
+          PayNotice.offline => failureMessage(
+            l10n,
+            const NetworkFailure(null, false, true),
+          ),
+        }),
+        // Above the Pay bar, so the button stays tappable while it shows.
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+      ),
+    );
+    _noticeUp = true;
+    unawaited(shown.closed.then((_) => _noticeUp = false));
     _flow.clearNotice();
   }
 
@@ -128,6 +132,14 @@ class _State extends ConsumerState<PaymentScreen> {
     final s = ref.watch(paymentFlowProvider);
     ref.listen(paymentFlowProvider.select((f) => f.notice), (_, n) {
       if (n != null) _showNotice(n);
+    });
+    // A "cancelled" message left over from the attempt must not sit on the success card.
+    ref.listen(paymentFlowProvider.select((f) => f.phase), (_, phase) {
+      // Only this screen's own message: anyone else's stays.
+      if (phase == PayPhase.success && _noticeUp) {
+        _noticeUp = false;
+        ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      }
     });
     final flow = _flow;
     final p = s.payment;

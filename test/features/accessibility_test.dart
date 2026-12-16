@@ -1,7 +1,7 @@
 // Module 11.2: text scale 1.3, 44 dp tap targets and spoken labels on the Account rows and the
 // notification centre rows (added in modules 10 and 14).
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_profile.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 

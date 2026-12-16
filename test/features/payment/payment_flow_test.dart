@@ -3,8 +3,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_mock.dart';
@@ -327,6 +327,8 @@ void main() {
         expect(find.text("We're confirming your payment"), findsOneWidget);
         expect(find.text("Payment didn't go through"), findsNothing);
         expect(repo.verifyCalls, 0);
+        // Shown here because the tap's pumping ran the first automatic checks; the gating
+        // itself is covered in test/regression/payment_reconciliation_test.dart.
         expect(k('payment_pay_again_btn'), findsOneWidget);
         // The backend now confirms the failure.
         final p = (await t.runAsync(() => repo.inner.get('pay_700')))!;
@@ -714,6 +716,7 @@ void main() {
         expect(find.text("We're confirming your payment"), findsOneWidget);
         expect(k('payment_pay_btn'), findsNothing);
         expect(k('payment_refresh_btn'), findsOneWidget);
+        await tapKey(t, 'payment_refresh_btn');
         await tapKey(t, 'payment_pay_again_btn');
         expect(k('payment_pay_btn'), findsOneWidget);
         expect(k('payment_pay_again_btn'), findsNothing);

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
@@ -413,6 +413,7 @@ class _BookingTile extends StatelessWidget {
     final stages = [
       (BookingStage.matched, l10n.homeStageMatched),
       (BookingStage.trial, l10n.homeStageTrial),
+      (BookingStage.confirmed, l10n.homeStageConfirmed),
       (BookingStage.active, l10n.homeStageActive),
     ];
     return Material(
@@ -448,7 +449,9 @@ class _BookingTile extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          l10n.homeStageInProgress,
+                          booking.stage == BookingStage.confirmed
+                              ? l10n.homeStageConfirmed
+                              : l10n.homeStageInProgress,
                           style: const TextStyle(
                             color: AppColors.ink,
                             fontWeight: FontWeight.w700,
@@ -632,6 +635,7 @@ class _StageNode extends StatelessWidget {
         const SizedBox(height: 5),
         Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             color: ink,

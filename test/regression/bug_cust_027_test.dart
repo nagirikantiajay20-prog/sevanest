@@ -1,9 +1,9 @@
 // BUG-CUST-027 (request an interview from the shortlist), plus the BUG-CUST-021 cases: the call
 // explanation on a proposed time and scheduling from an existing booking.
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_mock.dart';

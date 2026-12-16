@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Design tokens. Brand values are placeholders until design sign-off (OPEN_QUESTIONS #19).
 abstract final class AppColors {

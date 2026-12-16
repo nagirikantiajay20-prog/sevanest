@@ -84,6 +84,7 @@ class HomeRepositoryRemote implements HomeRepository {
       stage: switch (b.status) {
         BookingStatus.interviewTrialScheduled ||
         BookingStatus.interviewTrialCompleted => BookingStage.trial,
+        BookingStatus.confirmed => BookingStage.confirmed,
         BookingStatus.active ||
         BookingStatus.replacementRequested => BookingStage.active,
         _ => BookingStage.matched,

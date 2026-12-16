@@ -2,13 +2,22 @@ import 'package:sevanest_customer/features/booking/domain/booking.dart';
 
 /// What the backend records for one day. LATE and LEAVE are not in the written spec yet (Q-101,
 /// awaiting client sign-off). Anything else maps to [unknown] and reads "Updated", never a guess.
-enum AttendanceStatus { present, absent, late, leave, exception, unknown }
+enum AttendanceStatus {
+  present,
+  absent,
+  late,
+  halfDay,
+  leave,
+  exception,
+  unknown,
+}
 
 AttendanceStatus attendanceStatusFrom(Object? code) =>
     switch (code is String ? code.toUpperCase() : null) {
       'PRESENT' => AttendanceStatus.present,
       'ABSENT' => AttendanceStatus.absent,
       'LATE' => AttendanceStatus.late,
+      'HALF_DAY' => AttendanceStatus.halfDay,
       'LEAVE' => AttendanceStatus.leave,
       'EXCEPTION' => AttendanceStatus.exception,
       _ => AttendanceStatus.unknown,
@@ -22,9 +31,15 @@ class AttendanceEntry {
     this.note,
     this.checkInAt,
     this.checkOutAt,
+    this.recordedBy,
   });
 
   final String id;
+
+  /// `WORKER`, `CUSTOMER`... as the server sends it; null on older responses.
+  final String? recordedBy;
+
+  bool get recordedByCustomer => recordedBy?.toUpperCase() == 'CUSTOMER';
 
   /// India calendar day, `YYYY-MM-DD`.
   final String date;
@@ -49,6 +64,7 @@ class AttendanceEntry {
       note: note is String && note.isNotEmpty ? note : null,
       checkInAt: _time(j['checkInAt']),
       checkOutAt: _time(j['checkOutAt']),
+      recordedBy: j['recordedBy'] is String ? j['recordedBy'] as String : null,
     );
   }
 }
@@ -73,6 +89,7 @@ class AttendanceSummary {
     required this.exception,
     this.late = 0,
     this.leave = 0,
+    this.halfDay = 0,
     this.scheduledFrom,
     this.scheduledTo,
     this.worker,
@@ -84,6 +101,7 @@ class AttendanceSummary {
   final int exception;
   final int late;
   final int leave;
+  final int halfDay;
 
   /// The booking's own hours (`scheduledWindow {from,to}`), `HH:mm`.
   final String? scheduledFrom;
@@ -101,6 +119,7 @@ class AttendanceSummary {
       exception: n(j['exception']),
       late: n(j['late']),
       leave: n(j['leave']),
+      halfDay: n(j['halfDay'] ?? j['half_day']),
       scheduledFrom: w is Map && w['from'] is String
           ? w['from'] as String
           : null,

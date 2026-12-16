@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/typography.dart';
 import 'package:sevanest_customer/core/analytics/telemetry.dart';
@@ -211,7 +211,24 @@ class _State extends ConsumerState<InterviewRequestScreen>
 
   Future<void> _submitOnce() async {
     // [_sentId]: a tap that lands after the answer but before the success card is drawn.
-    if (_submitting || !_canSubmit) return;
+    if (_submitting) return;
+    final date = _date;
+    final slot = _slot;
+    // The chosen start passed while the form sat open: say so instead of ignoring the tap.
+    if (_sent == null &&
+        date != null &&
+        slot != null &&
+        !isFutureStart(date, slot.startMinutes, _now())) {
+      ref.invalidate(
+        interviewSlotsProvider((workerId: widget.workerId, date: date)),
+      );
+      setState(() {
+        _slot = null;
+        _error = AppLocalizations.of(context).interviewSlotTaken;
+      });
+      return;
+    }
+    if (!_canSubmit) return;
     _submitting = true;
     try {
       await _submit();

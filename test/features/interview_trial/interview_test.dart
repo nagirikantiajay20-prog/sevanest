@@ -3,9 +3,9 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/booking/data/booking_repository_mock.dart';
@@ -56,6 +56,10 @@ class _Spy implements InterviewRepository {
   InterviewRequest? lastRequest;
   var cancelCalls = 0;
   var completeCalls = 0;
+  var getCalls = 0;
+
+  /// The cancel is refused or its answer lost.
+  Object? cancelFails;
   Object? createFails;
 
   /// Fails the first create with this, then behaves.
@@ -125,12 +129,16 @@ class _Spy implements InterviewRepository {
   Future<InterviewPage> list({String? cursor}) => inner.list(cursor: cursor);
 
   @override
-  Future<Interview> get(String id, {CancelToken? cancel}) async =>
-      forced ?? await inner.get(id, cancel: cancel);
+  Future<Interview> get(String id, {CancelToken? cancel}) async {
+    getCalls++;
+    return forced ?? await inner.get(id, cancel: cancel);
+  }
 
   @override
-  Future<Interview> cancel(String id, {String? reason}) {
+  Future<Interview> cancel(String id, {String? reason}) async {
     cancelCalls++;
+    final f = cancelFails;
+    if (f != null) throw f;
     return inner.cancel(id, reason: reason);
   }
 
@@ -362,34 +370,41 @@ void main() {
       final b = Booking.fromJson({
         'id': 'x',
         'status': 'ACTIVE',
+        'paymentId': null,
         'allowedActions': ['cancel', 'bogus'],
       })!;
       expect(b.actions, {BookingAction.cancel});
     });
   });
 
-  test('slots: hourly in the worker window, today needs an hour of notice', () {
-    final later = generateInterviewSlots(
-      date: DateTime(2026, 10, 10),
-      now: DateTime(2026, 10, 9, 10, 30),
-      windowStart: '08:00',
-      windowEnd: '18:00',
-    );
-    expect(later.first.id, '08:00');
-    expect(later.last.id, '17:00');
-    final today = generateInterviewSlots(
-      date: DateTime(2026, 10, 9),
-      now: DateTime(2026, 10, 9, 10, 30),
-      windowStart: '08:00',
-      windowEnd: '18:00',
-    );
-    expect(today.first.id, '12:00'); // 10:30 + 1 h = 11:30 -> next whole hour
-    final noWindow = generateInterviewSlots(
-      date: DateTime(2026, 10, 10),
-      now: DateTime(2026, 10, 9),
-    );
-    expect(noWindow.first.id, '09:00');
-  });
+  test(
+    'slots: hourly in the worker window, today needs only a future start',
+    () {
+      final later = generateInterviewSlots(
+        date: DateTime(2026, 10, 10),
+        now: DateTime(2026, 10, 9, 10, 30),
+        windowStart: '08:00',
+        windowEnd: '18:00',
+      );
+      expect(later.first.id, '08:00');
+      expect(later.last.id, '17:00');
+      final today = generateInterviewSlots(
+        date: DateTime(2026, 10, 9),
+        now: DateTime(2026, 10, 9, 10, 30),
+        windowStart: '08:00',
+        windowEnd: '18:00',
+      );
+      expect(
+        today.first.id,
+        '11:00',
+      ); // no minimum notice: the next start after 10:30
+      final noWindow = generateInterviewSlots(
+        date: DateTime(2026, 10, 10),
+        now: DateTime(2026, 10, 9),
+      );
+      expect(noWindow.first.id, '09:00');
+    },
+  );
 
   test('only listed starts on future dates or later today are available', () {
     const slots = [
@@ -595,6 +610,20 @@ void main() {
         spy.slotGate!.complete();
         await settle(t);
         expect(find.byKey(const Key('interview_slot_10:00')), findsOneWidget);
+      });
+
+      testWidgets('a start that passed while the form was open is refused', (
+        t,
+      ) async {
+        addTearDown(() => testNowMoved = null);
+        final spy = _Spy();
+        await open(t, route: newRoute, spy: spy);
+        await pickDateAndSlot(t);
+        testNowMoved = testNow.add(const Duration(days: 2));
+        await tapKey(t, 'interview_submit_btn');
+        expect(spy.createCalls, 0);
+        expect(find.byKey(const Key('interview_error')), findsOneWidget);
+        expect(submitEnabled(t), isFalse);
       });
 
       testWidgets('last-minute availability change stops both writes', (
@@ -991,6 +1020,21 @@ void main() {
         expect(spy.cancelCalls, 1);
         expect(find.text('Cancelled'), findsOneWidget);
         expect(find.byKey(const Key('interview_cancel_btn')), findsNothing);
+      });
+
+      testWidgets('a cancel with a lost answer reads the interview again', (
+        t,
+      ) async {
+        final spy = _Spy()..cancelFails = const NetworkFailure(null, true);
+        await open(t, route: '/interviews/iv_303', spy: spy);
+        final reads = spy.getCalls;
+        await tapKey(t, 'interview_cancel_btn');
+        await t.tap(find.byKey(const Key('interview_cancel_confirm_btn')));
+        await settle(t);
+        expect(spy.cancelCalls, 1);
+        expect(spy.getCalls, greaterThan(reads));
+        expect(find.text('Cancelled'), findsNothing);
+        expect(find.byKey(const Key('interview_cancel_btn')), findsOneWidget);
       });
 
       testWidgets('Keep request leaves it alone', (t) async {

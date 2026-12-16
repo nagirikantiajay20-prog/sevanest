@@ -6,8 +6,7 @@ import 'package:sevanest_customer/core/network/guarded.dart';
 import 'package:sevanest_customer/features/customer_profile/domain/customer_photo.dart';
 
 /// Mirrors the worker photo contract (`/workers/me/photo`): request a short-lived `PUT` link,
-/// upload the bytes to it, confirm. The customer routes are not in the checked-in OpenAPI yet, so
-/// the request and response shapes are the worker ones (docs/BACKEND_REQUESTS.md).
+/// upload the bytes to it, confirm. `DELETE /customers/me/photo` removes the saved one.
 class CustomerPhotoRepositoryRemote implements CustomerPhotoRepository {
   CustomerPhotoRepositoryRemote(this._dio, {Dio? uploader})
     : _uploader = uploader ?? Dio(uploadBaseOptions());
@@ -66,16 +65,11 @@ class CustomerPhotoRepositoryRemote implements CustomerPhotoRepository {
   }
 
   @override
-  bool get canRemove => false;
+  bool get canRemove => true;
 
   @override
   Future<void> remove() async {
-    // OpenAPI 2026-11 and live dev backend (404 on DELETE /customers/me/photo) do not expose a
-    // customer photo delete route yet; refuse explicitly rather than faking deletion locally.
-    throw const ValidationFailure(
-      'Deleting a saved profile photo is not supported by the server yet.',
-      {},
-      'PHOTO_DELETE_NOT_SUPPORTED',
-    );
+    // 204 with no body; repeating it is harmless. A deployment without the route answers 404.
+    await guarded(() => _dio.delete<dynamic>('/customers/me/photo'));
   }
 }

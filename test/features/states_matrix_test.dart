@@ -1,8 +1,8 @@
 // Module 11.3: loading / error / offline for the screens backed by the mock repositories, driven by
 // the same MockMode the dev menu flips. Screens with their own fakes are covered in their module
 // tests (see the table in docs/PROGRESS.md).
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/mock/mock_api.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';

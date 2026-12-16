@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/app.dart';
 import 'package:sevanest_customer/app/session_reset_host.dart';
 import 'package:sevanest_customer/app/theme/app_theme.dart';
@@ -180,7 +180,7 @@ Widget testRootApp({
     guidanceRepositoryProvider.overrideWithValue(
       guidance ?? FakeGuidanceRepository(),
     ),
-    nowProvider.overrideWithValue(() => testNow),
+    nowProvider.overrideWithValue(() => testNowMoved ?? testNow),
     notificationRepositoryProvider.overrideWithValue(
       notifications ?? FakeNotificationRepository(),
     ),
@@ -525,6 +525,9 @@ class FakeLocationService implements LocationService {
 
 /// Fixed "now" for date rules: Friday 9 Oct 2026, as in the design screens.
 final testNow = DateTime(2026, 10, 9, 10);
+
+/// Set by a test to let time pass while a screen is open; reset it in a tear-down.
+DateTime? testNowMoved;
 
 class FakeScheduleRepository implements ScheduleRepository {
   ScheduleConfig value = ScheduleConfig.fallback;

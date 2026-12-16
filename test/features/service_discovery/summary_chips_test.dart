@@ -1,8 +1,8 @@
 // "Your choices so far" summary cells (ChoicesTicket / ChoicesGrid) must not cut their values with
 // an ellipsis at larger text sizes, wrap instead of overflowing, and stay tappable.
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/choices_ticket.dart';
 import 'package:sevanest_customer/features/service_discovery/presentation/widgets/discover_chrome.dart';
 

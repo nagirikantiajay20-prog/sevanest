@@ -1,8 +1,8 @@
 // Regression tests: native-only notification permission, location failure messages, customer-safe
 // error text, the navy Discard dialog and the 5-minute time picker. Fakes only, no backend.
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/theme/app_theme.dart';
 import 'package:sevanest_customer/core/errors/app_failure.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';

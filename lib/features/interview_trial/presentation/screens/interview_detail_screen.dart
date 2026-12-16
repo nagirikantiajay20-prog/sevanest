@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/localization/failure_message.dart';
@@ -97,6 +97,21 @@ class _State extends ConsumerState<InterviewDetailScreen>
       // Keep the screen in step even before the refetch lands.
       ref.read(interviewProvider(updated.id));
     } on Object catch (e) {
+      // A lost answer may still have changed things (a cancel that landed): read again.
+      if (mounted) {
+        final bookingId = ref
+            .read(interviewProvider(widget.interviewId))
+            .value
+            ?.bookingId;
+        ref
+          ..invalidate(interviewProvider(widget.interviewId))
+          ..invalidate(interviewListProvider)
+          ..invalidate(bookingListProvider)
+          ..invalidate(homeProvider);
+        if (bookingId != null && bookingId.isNotEmpty) {
+          ref.invalidate(bookingProvider(bookingId));
+        }
+      }
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(failureMessage(l10n, e))));

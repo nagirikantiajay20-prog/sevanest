@@ -1,8 +1,8 @@
 // Location step: coverage follows the selected address, an edit that moves an address erases its
 // old GPS position, and the Edit button on the address card.
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/features/addresses/data/address_repository_remote.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';

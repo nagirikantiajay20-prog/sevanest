@@ -1,7 +1,7 @@
 // Step 4.4 Filters: the sheet (apply / reset / close), the badge, and what reaches the search.
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/budget.dart';
 import 'package:sevanest_customer/features/service_discovery/domain/catalog.dart';
 import 'package:sevanest_customer/features/worker_search/data/worker_search_repository_remote.dart';

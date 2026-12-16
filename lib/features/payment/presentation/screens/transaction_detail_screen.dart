@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/app/theme/tokens.dart';
 import 'package:sevanest_customer/core/widgets/async_value_view.dart';
@@ -122,6 +122,8 @@ class _DetailState extends ConsumerState<TransactionDetailScreen> {
             r?.paymentMethodDetail ?? p.paymentMethodDetail,
           );
     final refundedAt = r?.refundedAt ?? p?.refundedAt;
+    // Shown only when the server sends it (REFUND_PENDING / REFUNDED); never derived locally.
+    final refundAmount = r?.refundAmountMinor ?? p?.refundAmountMinor;
 
     return FindGlassPage(
       title: l10n.receiptTitle,
@@ -185,6 +187,13 @@ class _DetailState extends ConsumerState<TransactionDetailScreen> {
                               valueKey: const Key('txn_reference'),
                               onCopy: () => _copy(reference, l10n.txnCopied),
                               copyLabel: l10n.txnCopy,
+                            ),
+                          if (refundAmount != null)
+                            ReceiptRow(
+                              Icons.currency_rupee_rounded,
+                              l10n.txnRefundAmountRow,
+                              minorAmount(refundAmount),
+                              valueKey: const Key('txn_refund_amount'),
                             ),
                           if (refundedAt != null)
                             ReceiptRow(

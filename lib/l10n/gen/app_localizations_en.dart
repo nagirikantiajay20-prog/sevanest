@@ -704,6 +704,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeStageTrial => 'Trial';
 
   @override
+  String get homeStageConfirmed => 'Confirmed';
+
+  @override
   String get homeStageActive => 'Active';
 
   @override
@@ -2737,6 +2740,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txnRefundedOnRow => 'Refunded on';
 
   @override
+  String get txnRefundAmountRow => 'Refund amount';
+
+  @override
   String get txnMethodUpi => 'UPI';
 
   @override
@@ -4091,6 +4097,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attendanceLeave => 'On leave';
 
   @override
+  String get attendanceHalfDay => 'Half day';
+
+  @override
+  String get serviceStartAction => 'Start service';
+
+  @override
+  String get serviceStartTitle => 'Start the service?';
+
+  @override
+  String get serviceStartBody => 'This marks your service as active.';
+
+  @override
+  String get serviceStarted => 'Service started.';
+
+  @override
+  String get serviceCompleteAction => 'Complete service';
+
+  @override
+  String get serviceCompleteTitle => 'Complete the service?';
+
+  @override
+  String get serviceCompleteBody =>
+      'This marks your service as completed and ends it.';
+
+  @override
+  String get serviceCompleted => 'Service completed.';
+
+  @override
+  String get serviceActionKeep => 'Not now';
+
+  @override
+  String get serviceStartTooEarly => 'It\'s too early to start this service.';
+
+  @override
+  String serviceStartTooEarlyOn(String date) {
+    return 'It\'s too early to start this service. Its start date is $date.';
+  }
+
+  @override
+  String get serviceActionUnconfirmed =>
+      'We couldn\'t confirm that. Check the booking status before trying again.';
+
+  @override
+  String get attendanceReportedByYou => 'Reported by you';
+
+  @override
   String attendanceCheckIn(String time) {
     return 'In $time';
   }
@@ -4175,6 +4227,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exceptionExists => 'That day already has an entry.';
+
+  @override
+  String get exceptionNotActive =>
+      'This service is not active, so a missing day can\'t be reported.';
 
   @override
   String get exceptionSent => 'Thanks, we\'ve recorded it.';
@@ -4949,6 +5005,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profilePhotoDeleteConfirmBtn => 'Delete';
+
+  @override
+  String get profilePhotoDeleteUnavailable =>
+      'Photo deletion isn\'t available right now. Your photo is unchanged.';
 
   @override
   String get profilePhotoDeleted => 'Photo removed';

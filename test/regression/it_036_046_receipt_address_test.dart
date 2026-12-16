@@ -1,7 +1,7 @@
 // IT-036: only a successful payment shows the tick on the receipt.
 // IT-046: the requirement wizard shows a saved address's area, once.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sevanest_customer/app/router/routes.dart';
 import 'package:sevanest_customer/features/addresses/domain/address.dart';
 import 'package:sevanest_customer/features/payment/domain/payment.dart';
